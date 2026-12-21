@@ -16,6 +16,13 @@ function capture(t) {
     assert.ok(line.length < 256);
     assert.ok(!line.includes(marker));
     const event = JSON.parse(line);
+    if(event.event==="wayfolk.span"){
+      assert.deepEqual(Object.keys(event).sort(),["durationMs","event","signal","stage","traceId"]);
+      assert.match(event.traceId,uuid);
+      assert.ok(["identity","verification","board","mobile"].includes(event.stage));
+      assert.ok(["ok","exception"].includes(event.signal));
+      return event;
+    }
     assert.deepEqual(Object.keys(event).sort(),
       ["durationMs", "endpoint", "event", "signal", "status", "traceId"]);
     assert.match(event.traceId, uuid);
@@ -99,6 +106,59 @@ test("Both hosted routes record authorization failures without logging client id
       assert.equal(logs().at(-1).traceId,res.headers.get("x-wayfolk-trace"));
       assert.equal(req.bodyUsed,false);
     }
-    assert.equal(logs().length,2);
+    assert.deepEqual(logs().filter(e=>e.stage).map(e=>e.stage),["identity","identity","mobile"]);
+    assert.equal(logs().filter(e=>e.endpoint).length,2);
   } finally { hook.deregister(); }
 });
+
+test("Concurrent stage measurements join only their own HTTP traces without replaying failures",async t=>{
+  const {report}=await import("../scripts/metrics.mjs")
+  const logs=capture(t)
+  let writes=0
+  const [board,mobile]=await Promise.all([
+    observe("board",async span=>{
+      await span("identity",async()=>marker)
+      await span("verification",async()=>true)
+      return span("board",async()=>{writes++;throw Error(marker)})
+    }),
+    observe("mobile",async span=>{
+      await span(marker,()=>null)
+      await span("identity",async()=>marker)
+      return span("mobile",()=>Response.json({ok:true}))
+    }),
+  ])
+  assert.equal(writes,1)
+  assert.equal(board.status,500)
+  assert.equal(mobile.status,200)
+  const rows=logs()
+  const stages=res=>rows.filter(r=>r.stage&&r.traceId===res.headers.get("x-wayfolk-trace")).map(r=>r.stage)
+  assert.deepEqual(stages(board),["identity","verification","board"])
+  assert.deepEqual(stages(mobile),["identity","mobile"])
+  const summary=await report(rows.map(row=>JSON.stringify(row)))
+  assert.equal(summary.correlated,2)
+  assert.equal(summary.invalid,0)
+  assert.equal(summary.http.board.spans.board.exceptions,1)
+  assert.equal(summary.http.mobile.spans.mobile.count,1)
+  assert.ok(!JSON.stringify(summary).includes(marker))
+})
+
+test("Clock failure after a committed action cannot replace its successful response",async t=>{
+  const logs=capture(t)
+  let calls=0,writes=0
+  t.mock.method(performance,"now",()=>{if(++calls===3)throw Error(marker);return calls})
+  const res=await observe("board",span=>span("board",()=>{writes++;return Response.json({ok:true})}))
+  assert.equal(res.status,200)
+  assert.deepEqual(await res.json(),{ok:true})
+  assert.equal(writes,1)
+  assert.deepEqual(logs().map(r=>r.event),["wayfolk.http"])
+})
+
+test("Unavailable trace generator and timing leave the operation and cache policy intact",async t=>{
+  const logs=capture(t)
+  t.mock.method(crypto,"randomUUID",()=>{throw Error(marker)})
+  t.mock.method(performance,"now",()=>{throw Error(marker)})
+  const res=await observe("mobile",span=>span("mobile",()=>Response.json({ok:true})))
+  assert.equal(res.status,200)
+  assert.equal(res.headers.get("cache-control"),"no-store")
+  assert.deepEqual(logs(),[])
+})

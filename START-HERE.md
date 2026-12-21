@@ -161,3 +161,17 @@ The hosted API checks account continuity on marked requests and checks offer dea
 The browser emits local JSON events named wayfolk.dispatch with a fixed signal. A browser signal means the notification constructor succeeded. It cannot prove that the driver saw it. Save only the relevant JSON lines in a private file and run Node 24 with `node scripts/dispatch-report.mjs < events.jsonl` in a shell supporting redirection. This reports batch counts and flags stopped sessions or ten or more retry events in the selected window. These are local investigation cues. No central collection or paging is enabled.
 
 For a UI regression, disable alerts and restore the previous client while retaining server deadline and identity checks. Preserve D1 data and booking receipts. Recheck visibility, expiration and account switching before resuming. Use the dev branch for verification and obtain separate approval for each promotion.
+
+## Sprint 12 · Try the driver flow and inspect diagnostics
+
+Use the Demo board for testing. Select Drive → Route Ride → Try demo route. Turn on Request alerts and choose Go online. Expand Demo session stats. A fresh default demo should show two matches in one alert. Ignore one request, then select Show ignored requests. Matches should return to two without another alert. Review a request and choose Offer a lift. Check Pending in My rides. Switch to the passenger through Demo board → Demo member to approve the offer. These fictional bookings remain in this browser. Earlier bookings can change availability.
+
+The demo counters reset when you go online. They count current matches, grouped alert attempts and previously seen requests that reopened. Demo notifications stay in the app. Early versions' two original sample requests regain missing fictional pins without replacing custom rides or existing pins.
+
+### Local operations
+
+Run `node scripts/metrics.mjs < window.jsonl` on a restricted workstation using a sanitized JSON event per line. Combine only Wayfolk HTTP, span, client and dispatch events. Do not export complete browser or host logs. Input is capped at 512 characters per line and 8,192 distinct trace IDs per window. The collector reports invalid, orphaned, duplicate and overflow events. Split incomplete windows before comparing percentiles.
+
+A server-generated trace ID connects identity, mobile verification and handler timing to the HTTP result. A successful stage can still return a refusal. Check the response status separately. Client signals cover render failures, uncaught errors, rejected promises and navigation load times of at least four seconds. Repeated client signals are limited to once per category per ten seconds. No raw stack, message, location or account identifier belongs in these events. Timing, logging and trace generator failures must leave application outcomes intact.
+
+The command retains its working data only in process memory. Browser signals stay local. There is no browser event upload, external monitoring vendor, continuous central dashboard or pager. Limit source access to authorized operators, discard temporary event files after review and verify platform log retention before enabling a production collector.

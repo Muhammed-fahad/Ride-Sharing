@@ -1,4 +1,5 @@
 "use client";
+import {restoreDemoPins} from "./demo-pins.js"
 import StopInput from "./StopInput.jsx"
 import JourneySummary from "./JourneySummary.jsx"
 import {pendingBookings,dismissBooking} from "./recovery.js"
@@ -154,6 +155,7 @@ function demo() {
     s.rides.push(...seed().rides.filter((r) => r.id.startsWith("example")));
   }
   init(s, true);
+  s.rides=s.rides.map(ride=>restoreDemoPins(ride,start,end))
   for (let r of s.rides)
     if ((r.id.length === 1 || r.id.startsWith("example")) && !r.status)
       r.date = day(1);

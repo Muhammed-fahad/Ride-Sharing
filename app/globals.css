@@ -357,3 +357,11 @@ footer{padding:12px 0 24px;text-align:center}
 .drive label.request-alerts{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
 .drive .request-alerts input{width:20px;height:20px;min-height:20px;accent-color:#115d52}
 .drive .drive-notice{background:#e0f5ee;color:#114e40;padding:12px 16px;border-radius:14px;font-weight:600}
+.demo-stats{margin:12px 0;background:#fff;border:1px solid var(--line);border-radius:16px;padding:0 16px}
+.demo-stats summary{cursor:pointer;font-weight:600;padding:13px 0}
+.demo-stats dl{display:grid;grid-template-columns:repeat(3,1fr);margin:2px 0 10px}
+.demo-stats dl div{text-align:center;display:flex;flex-direction:column-reverse}
+.demo-stats dl div+div{border-left:1px solid var(--line)}
+.demo-stats dt{font-size:.82rem;color:var(--sub)}
+.demo-stats dd{margin:0;font-size:1.45rem;font-weight:700;color:#13564e;font-variant-numeric:tabular-nums}
+.drive .demo-stats p{margin:0 0 14px}

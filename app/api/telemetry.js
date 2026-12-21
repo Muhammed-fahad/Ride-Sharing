@@ -11,12 +11,44 @@ function classify(status) {
   return "ok";
 }
 
+function readClock() {
+  try { return performance.now(); } catch { return null; }
+}
+
+function elapsedMs(started) {
+  const end=readClock();
+  if(!Number.isFinite(started)||!Number.isFinite(end))return null;
+  const ms = Math.round(end - started);
+  return Math.min(600000,Math.max(0,ms||0));
+}
+
+function emit(row) {
+  if(!row.traceId||row.durationMs===null)return;
+  try { console.info(JSON.stringify(row)); }
+  catch { /* Diagnostic output must never change an operation's result. */ }
+}
+
 export async function observe(endpoint, handler) {
-  const traceId = crypto.randomUUID();
-  const started = performance.now();
+  let traceId;
+  try { traceId=crypto.randomUUID(); } catch { /* Skip uncorrelated telemetry. */ }
+  const started = readClock();
+  const stages = endpoint==="board" ? ["identity","verification","board"] :
+    endpoint==="mobile" ? ["identity","mobile"] : [];
+  async function span(stage,run) {
+    if(!stages.includes(stage))return run();
+    const begin=readClock();
+    let outcome="exception";
+    try {
+      const value=await run();
+      outcome="ok";
+      return value;
+    } finally {
+      emit({event:"wayfolk.span",traceId,stage,durationMs:elapsedMs(begin),signal:outcome});
+    }
+  }
   let response, signal;
   try {
-    response = await handler();
+    response = await handler(span);
     signal = classify(response.status);
   } catch {
     // A write may already have committed. Never invoke the handler twice.
@@ -26,22 +58,14 @@ export async function observe(endpoint, handler) {
       { status: 500 },
     );
   }
-  const elapsed = Math.round(performance.now() - started);
-  const durationMs = Math.max(0, Math.min(600000, elapsed || 0));
+  const durationMs=elapsedMs(started);
   // These routes construct their own responses. Keep the body stream intact.
-  response.headers.set("X-Wayfolk-Trace", traceId);
+  if(traceId)response.headers.set("X-Wayfolk-Trace", traceId);
   response.headers.set("Cache-Control", "no-store");
-  try {
-    console.info(JSON.stringify({
-      event: "wayfolk.http",
-      endpoint: endpoint === "board" || endpoint === "mobile" ? endpoint : "other",
-      traceId,
-      status: response.status,
-      durationMs,
-      signal,
-    }));
-  } catch {
-    // A logging failure must not alter a booking outcome.
-  }
+  emit({
+    event: "wayfolk.http",
+    endpoint: endpoint === "board" || endpoint === "mobile" ? endpoint : "other",
+    traceId,status:response.status,durationMs,signal,
+  });
   return response;
 }

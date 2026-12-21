@@ -35,6 +35,7 @@ export default function Driver({live,member,list,rides,groupId,limit,context,det
   const [alerts,setAlerts]=useState(false)
   const [fallback,setFallback]=useState(false)
   const [notice,setNotice]=useState(null)
+  const [stats,setStats]=useState({alerts:0,reopened:0})
   const ledger=useRef(null)
   const notification=useRef(null)
   const permission=useRef(0)
@@ -83,6 +84,7 @@ export default function Driver({live,member,list,rides,groupId,limit,context,det
     setExpanded(null)
     setFix(null)
     ledger.current=createDispatch()
+    if(!live)setStats({alerts:0,reopened:0})
     setNotice(null)
     setVisible(20);setMessage("");setIgnored(new Set());setNow(clock());setOnline(true)
   }
@@ -141,6 +143,7 @@ export default function Driver({live,member,list,rides,groupId,limit,context,det
       return
     }
     const {fresh,rematched}=counts
+    if(!live)setStats(previous=>({alerts:previous.alerts+1,reopened:previous.reopened+rematched}))
     const count=(n,type)=>n?n+" "+type+" request"+(n===1?"":"s"):""
     setNotice({rows:new Map(matches.slice(0,4096).map(r=>[r.id,r.revision])),
       text:[count(fresh-rematched,"new"),count(rematched,"reopened")].filter(Boolean).join(" · ")})
@@ -245,6 +248,15 @@ export default function Driver({live,member,list,rides,groupId,limit,context,det
         <p>Check requests only when parked. The passenger confirms your offer.</p>
         {ready&&alerts&&notice&&matches.length>0&&<p className="drive-notice" role="status">{notice.text}</p>}
         <div className="drive-status" role="status">{!online?"Go online to see requests.":refreshing==="offline"?"Connection lost. Location paused. Reconnecting for up to 30 seconds…":refreshing==="retry"?"Reconnecting… Requests are hidden until the board refreshes.":waiting?"Checking location…":refreshing?"Checking requests…":problem?"Refresh the board to reconnect.":matches.length?matches.length+" matching "+(matches.length===1?"request":"requests")+" · "+ordering:"No matches yet. Listening for new requests…"}</div>
+        {!live&&online&&<details className="demo-stats">
+          <summary>Demo session stats</summary>
+          <dl>
+            <div><dt>Matches</dt><dd>{ready?matches.length:"—"}</dd></div>
+            <div><dt>Alerts</dt><dd>{stats.alerts}</dd></div>
+            <div><dt>Reopened</dt><dd>{stats.reopened}</dd></div>
+          </dl>
+          <p>{alerts?"One alert can cover several requests. Reopened counts requests that became available again.":"Turn on Request alerts to count notifications and reopened requests."} Counts reset each time you go online.</p>
+        </details>}
         {ready&&open&&!matches.length&&next&&<button className="outline" onClick={()=>setExpanded(next)}>Expand to {next/1000} km</button>}
         {matches.slice(0,visible).map((r,i)=><article key={r.id} className="drive-card">
           <div className="drive-row"><b>{new Date(r.date+"T"+r.time+":00+05:30").toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})} IST</b>

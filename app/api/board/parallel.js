@@ -1,0 +1,69 @@
+// Only new offers/requests and isolated pending joins may share an epoch.
+// Any other command (including approval, suspension, expiry sweeps and
+// migrations) requires an exact head and replaces the entire epoch.
+// Every commit, even inside an epoch, gives head a new unpredictable value.
+export function independentChange(action, state, original, next) {
+  if (!original.has("head") || !["post","join"].includes(action?.op)) return null;
+  const post = action.op === "post";
+  const ride = post ? state.rides[0] : state.rides.find(r => r.id === action.id);
+  if (!ride) return null;
+  const id = "rides/" + ride.id;
+  const ownerId = "users/" + ride.owner;
+  if (post === original.has(id) || !next.has(id)) return null;
+  // Fail closed when a command had additional effects, such as a hold
+  // expiring on a different ride or an incident exclusion changing.
+  for (const [key, value] of next) {
+    if (key !== id && (post || key !== ownerId) && original.get(key) !== value) return null;
+  }
+  for (const key of original.keys())
+    if (key !== "head" && !next.has(key)) return null;
+
+  if (post) {
+    // Within an epoch, posts only add rows. A changed count for this author
+    // means duplicate validation must run again against the newer snapshot.
+    return {post, id, owner:ride.owner,
+      priorCount:state.rides.filter(r => r.owner === ride.owner).length - 1};
+  }
+  if (!original.has(ownerId) || !ride.guest || ride.status !== "Pending") return null;
+  const before = JSON.parse(original.get(ownerId));
+  const notice = state.users[ride.owner].activity?.[0];
+  if (!notice || JSON.stringify({...before,activity:[notice,...(before.activity||[])].slice(0,30)}) !== next.get(ownerId))
+    return null;
+  return {post, id, ownerId, notice, beforeRide:original.get(id)};
+}
+
+export function reserveHead(db, change, prior, nonce, intent, now) {
+  if (!change) return {
+    token:nonce,
+    statement: prior
+      ? db.prepare("UPDATE community_records SET payload=? WHERE id='head' AND payload=?").bind(nonce,prior)
+      : db.prepare("INSERT OR IGNORE INTO community_records(id,payload) VALUES('head',?)").bind(nonce)
+  };
+  const epoch = prior.split("|")[0];
+  const prefix = epoch + "|";
+  const token = prefix + nonce;
+  const check = change.post
+    ? "(SELECT count(*) FROM community_records WHERE id GLOB 'rides/*' AND json_extract(payload,'$.owner')=?)=?"
+    : "(SELECT payload FROM community_records WHERE id=?)=?";
+  const bindings = change.post ? [change.owner,change.priorCount] : [change.id,change.beforeRide];
+  // An intent can race on different rides. Its receipt is a separate
+  // dependency even when the ride guard succeeds.
+  const receipt = intent
+    ? " AND NOT EXISTS(SELECT 1 FROM community_records WHERE id=? AND json_extract(payload,'$.until')>?)" : "";
+  const statement = db.prepare(
+    "UPDATE community_records SET payload=? WHERE id='head' AND " +
+    "(payload=? OR (substr(payload,1,length(?))=? AND " + check + "))" + receipt
+  ).bind(token, prior, prefix, prefix, ...bindings, ...(intent?[intent.id,now]:[]));
+  return {token,statement};
+}
+
+// A second seat request can target a different ride from the same driver.
+// Prepend to the current database value so neither notification gets lost.
+export function appendNotice(db, change, token) {
+  return db.prepare(`UPDATE community_records SET payload=json_set(payload,'$.activity',
+    json((SELECT json_group_array(json(item)) FROM (
+      SELECT ? AS item UNION ALL
+      SELECT value FROM json_each(community_records.payload,'$.activity') WHERE key<29
+    )))) WHERE id=? AND (SELECT payload FROM community_records WHERE id='head')=?`)
+    .bind(JSON.stringify(change.notice),change.ownerId,token);
+}

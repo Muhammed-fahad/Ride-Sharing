@@ -1,0 +1,147 @@
+# Wayfolk private pilot
+
+Use Node 24 and npm in this folder. Run npm ci once on a fresh copy. Run npm run verify after changes. It stops on the first failing stage.
+
+1. npm test runs the original community scenarios plus regression tests using Node and a fresh in-memory SQLite database. This works without installing web dependencies on Node 24.
+2. npm run test:d1 runs migrations and concurrent requests in a temporary local Miniflare D1 database using the locked Wrangler installation.
+3. npm run build compiles the application for deployment.
+
+Run npm run dev for the local demo. The demo stores fictional members and rides in the current browser. It cannot sync across devices. The hosted Community board requires trusted sign-in, D1 and personal mobile verification. Keep the local server private. Editing this copy has no effect on the hosted app.
+
+## What to review
+
+- app/page.jsx and app/RideEditor.jsx handle posting, search filters, membership choice, booking actions and updates.
+- app/feed.js scores place names and checks intermediate stops in travel order. It searches joined groups by default. Select Around to include nearby offers within the poster's audience.
+- app/model.js applies ride permissions, validates dates in IST, checks booking revisions and records private updates. Confirmation closes overlapping posts and withdraws competing responses for both participants. The full estimated trip counts even for intermediate pickups. Adjacent rides are allowed. No transfer time is added.
+- app/directory.js manages membership, moderation, merges and invitations.
+- app/api/board/store.js reads the board and writes changed records together. Apply drizzle migrations in sequence before serving the new code. The first successful mutation imports the old board. The old row stays as a snapshot and does not receive later updates. Back up the current database before rollout or rollback. An older server would read obsolete data.
+- test-communities.mjs, tests/wayfolk.test.mjs and tests/d1.mjs cover permissions, search, booking, failures and persistence. Browser checks are separate.
+
+## Sprint 2 walkthrough
+
+1. In the demo, open an offer and request a seat. Check My rides for the pending response. Its deadline is 15 minutes after the request or departure, whichever comes first. Legacy requests without a known start time retain their departure deadline.
+2. Before departure, an expired hold reopens the seat and invalidates the old approval. Reads show the change immediately. The next successful write saves it. The board refreshes periodically and on focus when no dialog is open. Refresh an expired dialog before acting.
+3. Post a trip with a duration of 1 to 1,440 whole minutes. Older rides default to 60 minutes. A confirmed 11.30 pm trip of 90 minutes blocks a 12.30 am trip the next day. A 1 am departure is allowed. Times use IST.
+4. On the shared board, a failed connection or server error triggers one automatic retry for writes. A new post also retries once after a revision race. For uncertain outcomes check My rides before making changes. A same-tab retry with identical details can reuse the original key for 23 hours. Closing the tab or changing the details can create a fresh attempt.
+
+## Pilot limits
+
+A busy board can reject simultaneous edits even on different trips. Refresh and retry after checking My rides. Ordinary posts and seat requests now load selected records. Other mutations still load the full board. Independent posts and seat requests can share a validation epoch after migration. Approvals, moderation, conflicting edits and expiry sweeps still require the exact board revision. The automated tests use simulated identities. Validate hosted multi-account access, recovery from backups, privacy, abuse handling and device compatibility before wider use. Adults self-declare their age. Membership review does not verify identity or driver credentials. Distances use community coordinates or demo examples. Updates appear inside the app.
+
+Keep this export private. It contains project configuration and a hashed owner identifier. For independent hosting replace the identity integration and owner authorization, configure your own project and database, and prevent untrusted identity headers. No live board data or credentials are included.
+
+## Sprint 3 walkthrough
+
+1. On a fresh demo board, search tomorrow from Marathahalli to Bellandur. The pickup estimate uses the driver's minutes from origin and includes the calendar date in IST. The large departure time is still the time at origin. Search by origin departure date. Confirm arrangements directly with the driver.
+2. Open Filters. Full route only requires the search to match the first and last stops. Max extra minutes caps the driver's total detour estimate for the whole trip. A cap excludes multi-stop offers without a known estimate. The app does not calculate routes from GPS or propose unlisted pickups.
+3. Offer a ride and add up to two stops. Enter each stop's elapsed minutes from departure in strictly increasing order. Total duration includes the detour. On review check the times before publishing.
+4. Open another member's visible ride and choose Report this ride. Select a category. Find the status under My rides. An independent board administrator can start review and mark it resolved. Group stewards cannot handle ride reports solely because of that role. The demo uses one browser and simulated identities. Switch to a non-admin member to submit and back to an uninvolved demo admin to review. No external alerts are sent.
+5. Run npm run verify on Node 24. This includes tests/pilot.mjs with a temporary D1 restore. For a search comparison run node tests/benchmark.mjs /path/to/sprint2/app/feed.js with the trusted prior release.
+
+Reports do not provide emergency response, block users, cancel rides or guarantee action. Configure independent safety reviewers before any hosted trial. Do not roll back to the Sprint 2 reader on a database with ride reports. It cannot separate them from directory reports.
+
+
+## Sprint 4 walkthrough
+
+1. Use a fresh demo browser profile. Select Try demo location and change the radius. Demo pins and distances are simulated. Older demo boards may have no pins. Open a matched offer to see the north-up stop map.
+2. On a shared board, Use my location requests one browser fix. The app rounds the fix on device and discards it after five minutes, when the tab is hidden or when you clear it. This replaces the pickup text filter temporarily. The selected destination, origin departure date and community filters still apply. Type a pickup to include rides without pins. The nearest eligible pickup must precede the selected destination. Distances are approximate straight lines. No directions, road traffic or continuous tracking.
+3. To publish an offer, expand Add public stop pins and paste latitude and longitude for each public landmark. Empty pins are allowed. Changing a stop clears its pin. The server rounds pins to three decimal places. They are visible to the ride audience. Never enter a private address or a rider's current position. Check the review map before posting.
+4. On the demo board, report an offer from another member. Demo members 1, 6 and 7 can review if independent. Switch to an eligible member, open My rides and expand Ride reports. Start review, escalate, then switch to another eligible reviewer to claim and resolve. The reporter can check status or request escalation. Reassignment excludes the previous reviewer. No messages leave the app.
+5. Hosted operators can set the server-only WAYFOLK_REVIEWER_IDS binding to comma-separated trusted authenticated user IDs. An empty binding enables no additional reviewers. This role grants no directory administration. Check access with separate signed-in test accounts. An uninvolved board admin also has review privileges. If a reviewer loses their role mid-case, the reporter can escalate for reassignment. Without another eligible reviewer the case waits. These files do not provision accounts or change a deployment.
+
+Run npm run verify to include the new D1 reviewer race and load test. Run npm run test:load to repeat the burst test. It retries failed posts sequentially to check recovery. This is a test procedure. The browser retries a post race automatically only once. Inspect My rides before retrying a failed post manually.
+
+
+## Sprint 5 · Road estimates and concurrent bookings
+
+To try an estimate on the demo board, open an offer with pins. In a new car offer, add one stop. Use these fictional pins in order.
+
+| Stop | Demo pin |
+|---|---|
+| Origin | 0.018, 0.010 |
+| Extra stop | 0.002, 0.001 |
+| Destination | 0.024, 0.015 |
+
+On Details, compare Car and Bike. Choose Use estimated times to fill the total, elapsed stop time and extra minutes. Review before publishing. The schedule remains editable. Changing vehicles or pins requires checking the times again. The road estimate is for the full trip. The driver’s published duration and detour still govern conflicts and filters.
+
+### Shared board coverage
+
+The shared board ships with an empty app/local-roads.json. It never uses demo streets. To enable estimates, an operator can replace the JSON before building with a verified public road network suitable for redistribution. It is bundled into the browser. Never include private locations or credentials.
+
+- nodes is an array of unique [latitude, longitude] pairs matching public stop pins at three decimal places. Maximum 10,000 nodes.
+- edges is an array of [fromIndex, toIndex, metres, carSeconds, bikeSeconds]. Maximum 50,000 edges. Indices start at zero. Add reverse edges only where travel in that direction is allowed. Use positive whole units or null for a prohibited vehicle.
+- The app chooses fastest paths, breaking time ties by shorter distance. It compares all legs in order with a direct endpoint trip. Minutes round up. Missing coverage, missing pins or inaccessible paths leave manual scheduling available. Timings exclude traffic and waiting. No external route provider receives the pins.
+
+### Verification
+
+Run npm run verify with Node 24 after installing the locked dependencies. This runs the unit suite, five local D1 scripts, both load scenarios and the build. For load checks alone use npm run test:load. The separate team archive includes the Playwright scripts. tests/browser-fixtures.mjs accepts synthetic requests on standard input for those local tests only. It does not listen on a network port.
+
+## Sprint 6 · Database reads and booking reliability
+
+Before rollout, back up the database, rehearse the restore and apply 0002_wayfolk_indexes.sql after 0001 through the normal migration runner. The eight indexes use existing JSON fields. Check index storage and write cost on a private staging copy. Sprint 5 code can run with these indexes. To revert, restore the Sprint 5 application first and remove the indexes through a new tracked migration if needed. Preserve current bookings and migration history.
+
+The board query selects candidate rides by membership, participation and sharing settings. Server authorization still filters the response. Ordinary post and join commands load related rows in one statement, then return the authorized view in the guarded write batch. A retry reads current permissions. Initial migration and expired holds that require notifications use the full board. Shared rides, directory data and long posting histories can still increase read cost.
+
+Run npm run verify for the query plans, migration, concurrency, permission, expiry and load checks and build. For the optional paired comparison, install dependencies in a trusted sibling Sprint 5 checkout, then run node tests/performance.mjs ../Wayfolk-sprint5 from this folder, adjusting the path to that checkout. This synthetic SQLite benchmark measures local operations only. Verify hosted latency and retry behaviour before inviting riders.
+
+## Sprint 7 · Customer experience and mobile verification
+
+Start on Demo board. Use the board picker for language and account options. Tamil and Kannada cover the search heading, pickup and drop labels, ride types and several main actions. The remaining interface uses English. The language preference stays in this browser. Location is optional. If a request fails, choose Type a pickup to focus the field. At booking, check the segment and pickup time. Intermediate stops may require a separate meeting point.
+
+The hosted board now requires the existing trusted account and an account-bound mobile check. All hosted board requests, including reviewer and administrator reads, require an unexpired verification. A user who cannot receive SMS can still explore the local demo. New members still choose a display name, attest that they are adults and request group membership. Verification proves temporary phone access only. It does not verify age, employment, driving credentials or unique ownership of a number.
+
+### Private staging setup
+
+1. Use Node 24, install the locked dependencies, run npm run verify and test a restored database. Apply 0003_mobile.sql after 0002. Existing hosted users must verify before their next board request. Ensure the host authenticates incoming requests and strips client-supplied identity headers.
+2. Configure the D1 binding DB, WAYFOLK_VERIFY_URL as an HTTPS adapter endpoint, WAYFOLK_VERIFY_TOKEN as its server-only bearer secret and WAYFOLK_PHONE_KEY as an independent high-entropy server secret of at least 32 characters. Never put secrets in frontend variables or source. With no adapter the app refuses new verifications. This release includes the client for the contract below. The SMS service and managed adapter must be provisioned separately.
+3. The app sends the adapter JSON via POST. For send, accept {op:"send",phone,challenge} and return {sent:true,challenge}. For verify, accept {op:"verify",phone,challenge,code} and return {verified:boolean,challenge}. Echo the exact challenge. The provider must generate and deliver six-digit codes, bind them to the challenge and +91 number, expire them within five minutes, enforce single use and apply abuse and spending limits. Do not log the payloads. No live SMS is sent by tests.
+4. Test the provider in a private sandbox before opening access. Verify failed delivery, slow responses, resend, wrong code, account switch, expiry, recovery, billing limits and deletion. Review translations with native speakers and test physical phones and screen readers.
+5. For emergency rollback restrict hosted traffic first. Sprint 6 lacks the mobile gate. Keep access restricted until equivalent controls are active. The separate table can stay in place. Do not restore an old board over current bookings or restore expired credentials into an active session.
+
+The POST /api/mobile endpoint accepts status, send and verify operations as JSON with x-wayfolk set to 1. The server derives the account from the host. Send and verify use an Indian mobile number in +91 format. Verify also takes the six-digit code as a string. Codes allow five attempts, with one send per minute per account and number, including failed delivery. Verification lasts 24 hours across sessions of that account. This adds a database lookup to each hosted request. Rechecking a session never repeats a booking automatically.
+
+D1 stores the account ID, a keyed phone tag, an opaque challenge, attempt count and timestamps. Raw numbers and codes are excluded from board and verification records. A tag is personal data. Arrange periodic deletion of expired rows and align backup and provider retention before launch. The team archive includes a maintenance query. Do not include mobile verification records in a board export.
+
+## Sprint 8 · Open Ride and Route Ride
+
+In Demo board choose Drive, keep Car and choose Go online. Demo fixtures use a simulated point and a two-day departure window so tomorrow's requests appear. Ignore hides a request only in this session. Show ignored requests restores it. Review request stops availability. Choose Offer a lift to respond. Check My rides for Pending. Switch to the passenger's demo profile to approve it. Until the passenger accepts, the trip is not confirmed. Changing boards or leaving Drive ends availability.
+
+In Route Ride enter distinct stops in travel order, optionally including one via stop. Matching ignores letter case and repeated whitespace. Both requested stops must be on the route in order. This works without GPS or a passenger pin. The entered route stays on the device. This is the default exact-stop mode. See Sprint 10 for opt-in detours.
+
+For passengers, choose Request a ride. Set the origin, destination, public meeting point, time, vehicle and audience. An optional public pickup pin enables Open Ride. Use a public landmark only. Check the rounded coordinates and audience before publishing. Editing the pickup clears the pin. Requests without a pin still work for Route Ride and regular discovery. Posting a pin does not increase the audience.
+
+### Boundaries of the private build
+
+- Live Open Ride asks for location only after Go online. The driver selects a radius between 500 metres and 5 km. Approximate straight-line distances use rounded on-device positions. Fixes over 250 metres in reported uncertainty or older than 15 seconds on arrival are rejected. A missing update expires a fix after 50 seconds. Sampling intervals are 12 seconds while moving and 30 seconds when stationary.
+- Choose a 30-minute, one-hour or three-hour departure window on the shared board. Availability lasts up to 30 minutes per foreground session. Only interact while parked. Leaving Drive, going offline, hiding the page or reviewing a request stops matching. A browser may finish a pending location lookup after cancellation. Its callback is discarded.
+- Requests appear on the Drive screen after the first successful board refresh and subsequent reads about ten seconds apart. A failed read stops availability. This is in-app matching. There is no background tracking, server driver registry, push delivery or availability guarantee. Device location, driver preferences and ignores are not sent to the board. Passenger pickup pins remain visible to the selected audience.
+- Existing group and range choices apply. Change them in Explore. Matches exclude confirmed schedule conflicts, self-posts, closed requests and incompatible vehicle types. Drivers must still check their route and timing before responding. The server enforces booking permissions, revisions and exclusivity, not physical proximity.
+- Run npm run verify on Node 24. The hosted identity and verification setup from Sprint 7 still applies. No new database migration or service secret is required. Roll back to Sprint 7 code if needed. Its board supports the existing pins format. Preserve all live bookings.
+
+## Sprint 9 · Passenger pickup and interrupted bookings
+
+1. In Explore, type a stop. Use the arrow keys and Enter to select a suggestion. Escape closes the list. Save place stores up to 12 stop names per profile. Remove them from Saved places. The list is private to the hosted account. Demo profiles share browser storage and should contain fictional details only. A saved name does not create a pin. Posting a ride publishes the chosen stop names to the selected audience, even if you picked a saved label.
+2. Choose Request a ride, select your approved group and expand Choose on map. Try Campus gate in the demo. Tap the map, choose a numbered landmark or use arrows to adjust the pin. Shift plus arrows pans. Zoom and re-centre controls change the view. Use pickup pin applies a rounded selection to the form. Changing pickup clears its pin. Check the public meeting point and audience before posting.
+3. Hosted maps use the selected group's coordinates and up to 24 total local landmarks. If none are available, start with a manually entered public landmark pin. The map is a north-up coordinate grid, without external street tiles, live geocoding or traffic. The optional app/public-landmarks.json catalogue ships empty. Each row uses group (approved group ID), name (public stop label of at most 50 characters) and point (latitude and longitude). All entries ship with the public client bundle. Include only vetted, redistributable public data. Never embed member details, homes or private group data. No external map credentials are required.
+4. Review the journey summary for the intended stops and estimated pickup and arrival in IST. A passenger's budget and a driver's requested contribution are proposals. Confirm the amount before travelling. A partial trip shows the full-trip price caveat. Straight-line distance, when available, is separate from the existing road estimate.
+5. If an update is interrupted, use Check booking status. It checks a receipt for the current signed-in account and refreshes My rides without submitting a second booking. Recorded means the update went through. The current ride may still be pending, expired or cancelled. An absent receipt is inconclusive. Check your account and refresh before retrying. Dismiss reminder never changes a booking.
+
+### Recovery and release limits
+
+The browser retains at most eight opaque, unconfirmed booking references for up to 23 hours in the current tab. The server retains account-bound receipts for 24 hours. No draft, route or raw booking body is in the reminder. With blocked storage the in-memory fallback cannot survive reload. Closing a tab or changing device may lose reminders. A refresh never sends a queued command. Unsubmitted forms are not restored. Use My rides to recover posted bookings across devices.
+
+Run npm run verify on Node 24. The release check covers selected credential patterns, map module data access and unit-suite inclusion. API handlers emit structured wayfolk.http events with an opaque request ID, status, endpoint, elapsed milliseconds and a bounded outcome. Unexpected UI rendering failures show a reload prompt and emit a generic browser event. External monitoring, remote crash collection and paging remain unconfigured.
+
+Sprint 9 needs no new package, database migration or secret. Back up current data before any private rollout. To revert, restore the Sprint 8 app, retain the mobile verification gate and preserve live ride data. Older clients cannot check interruption reminders, and older profile edits can discard saved labels. Protect those records during rollback.
+
+## Sprint 10 · Nearby pickups and detour limits
+
+In Drive, choose Open Ride. Select the earliest departure and the upper time limit. These move with the current time. Select nearest pickup or soonest arrival. Road times require exact covered points. Reachable pickups rank first by travel time, then unknown times by distance, then potentially late arrivals with a warning. All times exclude traffic and waiting. Without coverage the list uses straight-line proximity. Only the first 20 results appear initially. Choose Show more requests for the next 20.
+
+If the current search is empty, you can expand by one step up to 5 km. Undo expansion restores the starting radius. Going offline resets it. This changes neither membership nor passenger visibility. A passenger can also include a public destination pin. Editing that destination clears the pin. Check the rounded coordinates and selected audience before posting.
+
+On the demo board, choose Drive → Route Ride → Try demo route → Go online. The fictional network lets you try 5, 10 or 15 extra minutes of driving. Exact ordered names remain the default with no pins required. Extra stops need compatible public pins, a forward path through the original stops and sufficient time allowance. On the way means zero additional modeled driving time. Verify meeting points directly before agreeing to travel.
+
+The hosted road file ships empty. Hosted matching therefore uses nearest pickups and exact route stops until a vetted network is configured. No background notification, external location service, new secret, database migration or dependency is included. Roll back with the Sprint 9 source while retaining D1 records, settings and verification. Recheck visibility and bookings after rollback.
+
+Run npm run verify with Node 24. To repeat the isolated matching comparison, run node tests/matching-performance.mjs /path/to/extracted/sprint9/Wayfolk with a trusted Sprint 9 source directory. It imports the reference matcher and checks ordered IDs for each query before reporting local timings.

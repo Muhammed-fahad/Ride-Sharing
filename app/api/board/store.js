@@ -1,0 +1,304 @@
+import {commandRows} from "./commands.js";
+import {independentChange,reserveHead,appendNotice} from "./parallel.js";
+import { day, view, update } from "../../model.js";
+
+// Read one consistent snapshot. Retain the original board as a read-only migration source.
+const legacySQL = ` UNION ALL SELECT 'legacy',data FROM board WHERE id=1
+ AND NOT EXISTS(SELECT 1 FROM community_records WHERE id='head')`;
+const readSQL = "SELECT id,payload FROM community_records WHERE id NOT GLOB 'receipt/*'" + legacySQL;
+
+// Conservative candidates only. view() is always the final authority, including
+// duplicate memberships, nearby/parent visibility and expiring pending holds.
+// ?1 = authenticated user, ?2 = trusted admin bit, ?3 = today's date in IST.
+// Keep the table's original order (including first-match duplicate links).
+const scopedSQL = `WITH
+  mine AS (SELECT payload FROM community_records WHERE id='users/'||?1),
+  memberships AS (
+    SELECT json_extract(value,'$.gid') AS gid FROM mine,
+      json_each(mine.payload,'$.groups') WHERE type='object'
+  ),
+  managed AS (
+    SELECT json_extract(payload,'$.gid') AS gid FROM community_records
+    WHERE id GLOB 'links/*' AND json_extract(payload,'$.user')=?1
+      AND json_extract(payload,'$.status')='Confirmed'
+      AND json_extract(payload,'$.manager')!=0
+  ),
+  review AS MATERIALIZED (
+    SELECT payload FROM community_records WHERE id GLOB 'links/*'
+      AND (?2 OR json_extract(payload,'$.user')=?1
+           OR json_extract(payload,'$.gid') IN managed)
+  ),
+  ride_rows AS (
+    SELECT rowid FROM community_records WHERE id GLOB 'rides/*'
+      AND json_extract(payload,'$.owner')=?1
+    UNION ALL SELECT rowid FROM community_records WHERE id GLOB 'rides/*'
+      AND json_extract(payload,'$.guest')=?1
+    UNION ALL SELECT rowid FROM community_records WHERE id GLOB 'rides/*'
+      AND json_extract(payload,'$.limit')=0 AND json_extract(payload,'$.p.gid') IN memberships
+    UNION ALL SELECT rowid FROM community_records WHERE id GLOB 'rides/*'
+      AND json_extract(payload,'$.limit') IS NOT 0
+  ),
+  people AS (
+    SELECT 'users/'||json_extract(payload,'$.user') FROM review
+    UNION ALL SELECT 'users/'||value FROM review,json_each(review.payload,'$.votes')
+  )
+SELECT id,CASE
+  WHEN id GLOB 'users/*' AND id!='users/'||?1
+    THEN CASE WHEN json_type(payload,'$.name') IS NULL THEN '{}'
+              ELSE json_object('name',json_extract(payload,'$.name')) END
+  WHEN id GLOB 'links/*' AND NOT ?2 AND json_extract(payload,'$.user')!=?1
+       AND json_extract(payload,'$.gid') NOT IN managed
+    THEN json_object('user',json_extract(payload,'$.user'),'gid',json_extract(payload,'$.gid'),
+                     'status',json_extract(payload,'$.status'))
+  ELSE payload END AS payload
+FROM community_records
+WHERE rowid IN (
+  SELECT * FROM ride_rows
+  UNION ALL SELECT rowid FROM community_records
+    WHERE id='head' OR id='users/'||?1 OR id IN people OR id GLOB 'links/*'
+    OR id GLOB 'dir/*' OR id GLOB 'flags/*' OR id GLOB 'invites/*'
+) AND CASE
+  WHEN id GLOB 'users/*' THEN id='users/'||?1 OR id IN people
+  WHEN id GLOB 'flags/*' THEN json_extract(payload,'$.user')=?1
+    OR (CASE WHEN json_extract(payload,'$.kind')='ride' THEN ?4 ELSE ?2 END)
+  WHEN id GLOB 'invites/*' THEN ?2 OR json_extract(payload,'$.gid') IN managed
+  WHEN id GLOB 'rides/*' THEN CASE
+    WHEN json_extract(payload,'$.archived')=1 THEN 0
+    WHEN json_extract(payload,'$.owner')=?1 OR json_extract(payload,'$.guest')=?1 THEN 1
+    WHEN json_extract(payload,'$.status')='Confirmed' AND json_type(payload,'$.guest')='text' AND json_extract(payload,'$.guest')!='' THEN 0
+    WHEN json_extract(payload,'$.date')<?3
+      AND date(json_extract(payload,'$.date'),'+0 days')=json_extract(payload,'$.date')
+      AND json_extract(payload,'$.time') GLOB '[0-2][0-9]:[0-5][0-9]'
+      AND json_extract(payload,'$.time')<'24:00' THEN 0
+    WHEN json_extract(payload,'$.limit')=0 AND json_type(payload,'$.p.gid')='text' AND json_extract(payload,'$.p.gid')!=''
+      THEN json_extract(payload,'$.p.gid') IN memberships
+    ELSE 1 END
+  ELSE id='head' OR id GLOB 'links/*' OR id GLOB 'dir/*'
+END ORDER BY rowid`;
+
+// Scoped data cannot be committed. Return only the final authorized projection.
+function viewQuery(db, userId, admin, safety) {
+  const query = "SELECT id,payload FROM (" + scopedSQL + ")" + legacySQL;
+  return db.prepare(query).bind(userId, admin ? 1 : 0, day(), safety ? 1 : 0);
+}
+
+async function readView(db, userId, admin, safety) {
+  const {results} = await viewQuery(db,userId,admin,safety).all();
+  return view(hydrate(results).state, userId, admin, safety);
+}
+
+const sets = ["rides", "links", "dir", "flags", "invites"];
+// Include only the requested receipt, from the same snapshot as the head.
+export async function readState(db, receiptId) {
+  const query = receiptId
+    ? db.prepare(readSQL + " UNION ALL SELECT id,payload FROM community_records WHERE id=?").bind(receiptId)
+    : db.prepare(readSQL);
+  const { results } = await query.all();
+  return hydrate(results, receiptId);
+}
+
+function hydrate(results, receiptId) {
+  const original = new Map(results.map(({ id, payload }) => [id, payload]));
+  if (!original.has("head"))
+    return {
+      state: JSON.parse(original.get("legacy") || '{"users":{},"rides":[]}'),
+      original: new Map(),
+    };
+  let receipt;
+  if (receiptId && original.has(receiptId)) {
+    receipt = JSON.parse(original.get(receiptId));
+    original.delete(receiptId);
+  }
+  const state = {
+    users: {},
+    rides: [],
+    dir: [],
+    links: [],
+    flags: [],
+    invites: [],
+  };
+  for (const [id, body] of original) {
+    if (id === "head") continue;
+    const split = id.indexOf("/"),
+      type = id.slice(0, split);
+    if (type === "users") state.users[id.slice(split + 1)] = JSON.parse(body);
+    else if (sets.includes(type)) state[type].push(JSON.parse(body));
+  }
+  return receipt ? { state, original, receipt } : { state, original };
+}
+export async function commitState(db, snapshot, intent, action) {
+  return (await writeBatch(db,snapshot,intent,action)).committed;
+}
+
+async function writeBatch(db, { state, original, partial }, intent, action, responseQuery) {
+  if (partial && !["post","join"].includes(action?.op)) throw Error("Incomplete board");
+  const next = new Map();
+  for (const [id, p] of Object.entries(state.users))
+    next.set("users/" + id, JSON.stringify(p));
+  for (const type of sets)
+    for (const row of state[type] || [])
+      next.set(
+        type + "/" + (type === "invites" ? row.gid : row.id),
+        JSON.stringify(row),
+      );
+  // Partial snapshots may only insert a post, or update the requested ride,
+  // the owner's notifications and incident exclusions on that ride.
+  if (partial) {
+    const joining=action.op==="join";
+    const ride=joining ? state.rides.find(r=>r.id===action.id) : state.rides[0];
+    const allowed=new Set(["rides/"+ride.id]);
+    if (joining) {
+      allowed.add("users/"+ride.owner);
+      for (const flag of state.flags) if (flag.rideId===ride.id) allowed.add("flags/"+flag.id);
+    }
+    for (const [id,payload] of next) {
+      if (original.get(id)!==payload && !allowed.has(id)) throw Error("Unexpected board change");
+    }
+  }
+  const change = independentChange(action,state,original,next);
+  const now = Date.now();
+  const {token,statement} = reserveHead(db,change,original.get("head"),crypto.randomUUID(),intent,now);
+  const changes = [statement];
+  // D1 batches are atomic. All mutations use this writer's unique revision as a condition.
+  const guard = "(SELECT payload FROM community_records WHERE id='head')=?";
+  for (const [id, payload] of next)
+    if (id === change?.ownerId) changes.push(appendNotice(db,change,token));
+    else if (original.get(id) !== payload)
+      changes.push(
+        db
+          .prepare(
+            "INSERT INTO community_records(id,payload) SELECT ?,? WHERE " +
+              guard +
+              " ON CONFLICT(id) DO UPDATE SET payload=excluded.payload",
+          )
+          .bind(id, payload, token),
+      );
+  for (const id of original.keys())
+    if (!partial && id !== "head" && !next.has(id))
+      changes.push(
+        db
+          .prepare("DELETE FROM community_records WHERE id=? AND " + guard)
+          .bind(id, token),
+      );
+  if (intent) {
+    // Expired keys are reusable. Never evict an unexpired receipt or write
+    // one independently of the mutation (including on a lost head race).
+    changes.push(
+      db.prepare(
+        "DELETE FROM community_records WHERE id GLOB 'receipt/*' AND " +
+        guard + " AND json_extract(payload,'$.until') BETWEEN 0 AND ?",
+      ).bind(token, now),
+      db.prepare(
+        "INSERT INTO community_records(id,payload) SELECT ?,? WHERE " + guard,
+      ).bind(intent.id, JSON.stringify({ digest: intent.digest, until: now + 86400000 }), token),
+    );
+  }
+  // Read after the guarded updates inside the same transaction. Discard
+  // this view on conflicts, even when a concurrent writer used the same key.
+  if (responseQuery) changes.push(responseQuery);
+  const rows = await db.batch(changes);
+  return {committed:rows[0].meta.changes === 1, records:responseQuery && rows.at(-1).results};
+}
+function result(body, status = 200) {
+  return Response.json(body, {
+    status,
+    headers: { "cache-control": "private, no-store" },
+  });
+}
+async function digest(parts) {
+  const bytes = new TextEncoder().encode(JSON.stringify(parts));
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(hash), (x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+async function replay(db, snapshot, intent, userId, admin, safety) {
+  if (!snapshot.receipt || snapshot.receipt.until <= Date.now()) return null;
+  if (snapshot.receipt.digest !== intent.digest)
+    return result({ error: "This request key was used for a different action." }, 409);
+  // Never serve a cached response. Membership and admin access can change.
+  return result(snapshot.partial ? await readView(db,userId,admin,safety) :
+    view(snapshot.state, userId, admin, safety));
+}
+
+async function readForAction(db, userId, action, receiptId) {
+  if (action.op === "post" || action.op === "join") {
+    const rows = await commandRows(db,userId,action,receiptId);
+    if (rows) return {...hydrate(rows.results,receiptId),partial:true,sweepTime:rows.time};
+  }
+  return readState(db,receiptId);
+}
+
+const requestKey=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export async function handleBoard(req, db, user, admin, safety = admin) {
+  if (!user || req.headers.get("x-wayfolk") !== "1")
+    return result({ error: "Sign in required." }, 401);
+  let action;
+  try {
+    action = await req.json();
+  } catch {
+    return result({ error: "Invalid request." }, 400);
+  }
+  if (
+    !action ||
+    typeof action.op !== "string" ||
+    JSON.stringify(action).length > 4096
+  )
+    return result({ error: "Invalid action." }, 400);
+  const { userId } = user;
+  if (action.op === "read") {
+    if (action.checkBooking===undefined) return result(await readView(db,userId,admin,safety));
+    const ref=action.checkBooking;
+    if (typeof ref!=="string" || !requestKey.test(ref)) return result({error:"Invalid booking reference."},400);
+    const id="receipt/"+await digest([userId,ref]);
+    const receipt=await db.prepare("SELECT json_extract(payload,'$.until') AS expiry FROM community_records WHERE id=?").bind(id).first();
+    // A receipt confirms the original update only. Always fetch current access and state.
+    return result({...await readView(db,userId,admin,safety),recorded:!!receipt&&receipt.expiry>Date.now()});
+  }
+  const key = req.headers.get("idempotency-key");
+  let intent;
+  if (key !== null) {
+    if (!requestKey.test(key))
+      return result({ error: "Invalid request key." }, 400);
+    // Bind to the authenticated account and original JSON, before update
+    // normalizes fields. No raw key, user ID, action or reply in receipts.
+    const [id, fingerprint] = await Promise.all([
+      digest([userId, key]), digest([userId, key, action]),
+    ]);
+    intent = { id: "receipt/" + id, digest: fingerprint };
+  }
+  const snapshot = await readForAction(db,userId,action,intent?.id);
+  const repeated = await replay(db,snapshot, intent, userId, admin, safety);
+  if (repeated) return repeated;
+  try {
+    update(snapshot.state, userId, action, admin, safety, snapshot.sweepTime);
+  } catch (e) {
+    return result(
+      { error: e instanceof TypeError ? "Check your entries." : e.message },
+      400,
+    );
+  }
+  const fresh = action.op==="post" || action.op==="join";
+  const {committed,records} = await writeBatch(db,snapshot,intent,action,
+    fresh ? viewQuery(db,userId,admin,safety) : null);
+  if (!committed) {
+    if (intent) {
+      const current = await readForAction(db,userId,action,intent.id);
+      const concurrent = await replay(db,current, intent, userId, admin, safety);
+      if (concurrent) return concurrent;
+    }
+    return result(
+      {
+        error:
+          "Another member just updated the board. Refresh before trying again.",
+        code: "BOARD_CHANGED",
+      },
+      409,
+    );
+  }
+  // Some SQLite adapters expose only change counts for batched statements.
+  if (fresh) {
+    if (!records?.length) return result(await readView(db,userId,admin,safety));
+    return result(view(hydrate(records).state,userId,admin,safety));
+  }
+  return result(view(snapshot.state, userId, admin, safety));
+}

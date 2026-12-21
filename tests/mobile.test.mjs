@@ -1,0 +1,87 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
+import {readFileSync,readdirSync} from "node:fs";
+import {handleMobile,isVerified} from "../app/api/mobile/service.js";
+
+const phone="+919000000001", code="007900";
+function setup() {
+  let now=1000;
+  const sql=new DatabaseSync(":memory:");
+  sql.exec(readFileSync("drizzle/"+readdirSync("drizzle").find(x=>x.startsWith("0003")&&x.endsWith(".sql")),"utf8"));
+  const DB={prepare(s){return {bind(...args){
+    const stmt=sql.prepare(s);
+    return {first:()=>stmt.get(...args),run:()=>({meta:stmt.run(...args)})};
+  }}}};
+  const env={DB,WAYFOLK_VERIFY_URL:"https://fake.invalid",WAYFOLK_PHONE_KEY:"a".repeat(32),WAYFOLK_VERIFY_TOKEN:"mock"};
+  const calls=[];
+  const request=async (_,options)=>{
+    const body=JSON.parse(options.body);
+    calls.push(body.op);
+    return Response.json({challenge:body.challenge,sent:true,verified:body.code===code});
+  };
+  const api=(op,account="a",values={},provider=request,header="1")=>
+    handleMobile(new Request("https://fake.invalid",{method:"POST",headers:{
+      "content-type":"application/json","x-wayfolk":header},
+      body:JSON.stringify({phone,op,...values})}),env,account,provider,()=>now);
+  return {api,env,calls,advance:ms=>now+=ms,verified:()=>isVerified(DB,"a",now),
+    rows:()=>JSON.stringify(sql.prepare("SELECT * FROM mobile_verification").all())};
+}
+
+test("Mobile gate requires a hosted user, header, configured adapter and valid input",async()=>{
+  const {api,env,calls}=setup();
+  assert.equal((await api("send",null)).status,401);
+  assert.equal((await api("send","a",{},null,"")).status,401);
+  assert.equal((await api("send","a",{phone:"123"})).status,400);
+  assert.equal((await api("verify","a",{code:123456})).status,400);
+  env.WAYFOLK_VERIFY_URL="http://fake.invalid";
+  assert.deepEqual(await (await api("status")).json(),{verified:false,available:false});
+  assert.equal((await api("send")).status,503);
+  assert.deepEqual(calls,[]);
+});
+test("Mobile gate binds account and number, consumes once and expires after 24 hours",async()=>{
+  const {api,verified,advance,calls,rows}=setup();
+  assert.equal((await api("send")).status,200);
+  assert.equal((await api("verify","b",{code})).status,400);
+  assert.equal((await api("verify","a",{code,phone:"+919000000002"})).status,400);
+  assert.deepEqual(calls,["send"]);
+  assert.equal(await verified(),false);
+  const results=await Promise.all([api("verify","a",{code}),api("verify","a",{code})]);
+  assert.deepEqual(results.map(x=>x.status).sort(),[200,400]);
+  assert.equal(await verified(),true);
+  assert.equal(rows().includes(phone),false);
+  assert.equal(rows().includes(code),false);
+  advance(86400000);
+  assert.equal(await verified(),false);
+});
+test("Mobile gate limits concurrent sends per account and number, and five attempts per challenge",async()=>{
+  const {api,calls,advance}=setup();
+  const sent=await Promise.all([api("send"),api("send")]);
+  assert.deepEqual(sent.map(x=>x.status).sort(),[200,429]);
+  assert.equal((await api("send","b")).status,429);
+  assert.equal((await api("send","a",{phone:"+919000000002"})).status,429);
+  await Promise.all(Array.from({length:8},()=>api("verify","a",{code:"123456"})));
+  assert.equal((await api("verify","a",{code})).status,400);
+  assert.equal(calls.length,6);
+  advance(60000);
+  assert.equal((await api("send")).status,200);
+  advance(300000);
+  assert.equal((await api("verify","a",{code})).status,400);
+  assert.equal(calls.length,7);
+});
+test("Mobile gate fails closed on provider failure, mismatched approval or late response",async()=>{
+  const {api,advance,verified}=setup();
+  const failed=await api("send","a",{},()=>{throw Error(phone)});
+  assert.equal(failed.status,503);
+  assert.equal((await failed.text()).includes(phone),false);
+  assert.equal((await api("verify","a",{code})).status,400);
+  advance(60000);
+  await api("send");
+  assert.equal((await api("verify","a",{code},()=>Response.json({verified:true,challenge:"other"}))).status,503);
+  const late=await api("verify","a",{code},(_,opts)=>{
+    advance(300000);
+    return Response.json({verified:true,challenge:JSON.parse(opts.body).challenge});
+  });
+  assert.equal(late.status,400);
+  assert.equal(await verified(),false);
+});

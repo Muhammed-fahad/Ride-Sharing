@@ -1,0 +1,27 @@
+name: Wayfolk dev verification
+on:
+  push:
+    branches: [dev]
+permissions:
+  contents: read
+concurrency:
+  group: wayfolk-dev-checks
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: dev
+    env:
+      WAYFOLK_ENV: dev
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run verify

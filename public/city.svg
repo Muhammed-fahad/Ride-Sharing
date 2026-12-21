@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 650 240">
+<defs>
+<pattern id="windows" width="14" height="11" patternUnits="userSpaceOnUse"><path fill="#eefaff" d="M1 0h9v6H1z"/></pattern>
+<g id="tree"><rect x="-2" y="-43" width="4" height="48" fill="#205963"/><path d="M0-80Q-42-11 0-12Q42-11 0-80" fill="#44b59c"/><path d="M0-60v52l12-28-12 12" fill="#16796c" stroke="#16796c"/></g>
+<g id="tire"><circle r="19" fill="#122b48"/><circle r="10" fill="#a7cfeb"/><circle r="4" fill="#425b77"/></g>
+</defs>
+<circle cx="429" cy="77" r="56" fill="#ffca62"/>
+<path fill="#fff" d="M130 60q4-15 23-14a25 25 0 0 1 48-4q21-4 24 18M480 39q8-12 18-9a19 19 0 0 1 37 0q13-3 19 9"/>
+<path fill="#beddf6" d="M45 192v-63h44V94h34v32h24V80h59v42h27V65h43v62h79V94h56v28h55V71h42v67h100v54"/>
+<path fill="#86b9e7" d="M186 179V89l57-22v112m32 0V27l55 15v137m14 0V83h42v96m146 0V58l45-19v140"/>
+<path fill="url(#windows)" d="M191 175V94l47-18v99m41 0V36l45 12v127m24 0V89h33v86m155 0V63l35-14v126"/>
+<path fill="#5996cc" d="M275 27l-18 13v126h18m55-124 10-4v132h-10m247-131 22 16v115h-22"/>
+<path d="M64 115H650v11H64zm58 11h10v65h-10zm288 0h10v65h-10zm190 0h10v65h-10z" fill="#718fb2"/>
+<path d="M91 114q7-22 30-22h244q23 0 29 22" fill="#fff"/><path d="M95 109h295" stroke="#8966bd" stroke-width="6"/><path d="M114 100h259" stroke="#32547c" stroke-dasharray="19 5" stroke-width="7"/>
+<path d="M0 201q27-35 67-22 14-44 63-28 16-30 71 5 56-12 71 18h180q14-42 52-25 39-48 82-5 46-16 78 21v43H0" fill="#80cfb6"/>
+<use href="#tree" x="153" y="201"/><use href="#tree" x="195" y="214"/><use href="#tree" x="545" y="199"/><use href="#tree" x="604" y="187"/>
+<path d="M20 205h630" stroke="#5788ae" stroke-width="4"/>
+<ellipse cx="364" cy="211" rx="165" ry="6" fill="#a9c6e2"/>
+<path d="M232 188l7-32 43-7 47-39q10-8 31-8h40q21 0 35 12l42 35 34 9q13 4 13 24v15H232" fill="#245bde"/>
+<path d="M300 147l37-31q5-4 17-4h16v35zm81 0v-35h20q14 0 24 9l30 26" fill="#173457"/>
+<path d="M316 140l27-23h20v23m26 0v-23h12q12 0 36 23" fill="#9fd8f6"/>
+<path d="M235 177h287v20H230" fill="#1745ba"/><path d="M492 158l25 5 5 10h-21" fill="#ffdf87"/><path d="M237 159h21l-8 12h-15" fill="#ff825b"/>
+<path d="M390 157h15m-56 0h14" stroke="#b3deff" stroke-width="4"/>
+<use href="#tire" x="289" y="195"/><use href="#tire" x="465" y="195"/>
+<path d="M507 91c-9-10-24-26-24-39a24 24 0 1 1 48 0c0 13-15 29-24 39" fill="#ff704b"/><circle cx="507" cy="52" r="9" fill="#fff"/>
+</svg>

@@ -1,0 +1,11 @@
+.stop-pop{position:fixed;z-index:1200;padding:5px;background:#fff;border:1px solid #d6e0ed;border-radius:16px;box-shadow:0 12px 32px #14274324;overflow:auto;overscroll-behavior:contain;color:#162842;line-height:1.35}
+.stop-pop .stop-save,.stop-pop [role=option]{display:flex;gap:10px;align-items:center;justify-content:flex-start;width:100%;min-height:45px;padding:9px 12px;border-radius:11px;font-size:1rem;font-weight:500;cursor:pointer;text-align:left;background:transparent;border:none}
+.stop-pop .stop-save{color:#174ab8;font-size:.94rem;font-weight:600}
+.stop-pop svg{color:#3864a6;flex:none}
+.stop-pop small{margin-left:auto;font-size:.78rem;color:#45617e}
+.stop-pop [role=option] span{overflow-wrap:anywhere}
+.stop-pop [role=option]:hover,.stop-pop .stop-save:hover{background:#f1f6fb}
+.stop-pop [role=option][aria-selected=true]{background:#e5eeff;color:#163e91;box-shadow:inset 0 0 0 2px #3468bc}
+.stop-pop .stop-save:focus-visible{outline:2px solid #174ab8;outline-offset:-2px}
+.stop-pop [role=status]{padding:10px 12px;color:#4c6075;font-size:.92rem}
+.stop-pop .stop-sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}

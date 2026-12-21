@@ -3,7 +3,7 @@
 import {createInterface} from "node:readline"
 import {Miniflare} from "miniflare"
 import {readFileSync,readdirSync} from "node:fs"
-import {handleBoard} from "../app/api/board/store.js"
+import {serveBoard} from "../app/api/board/store.js"
 import {sync} from "../app/directory.js"
 import {day,update} from "../app/model.js"
 const mf=new Miniflare({modules:true,script:"export default {}",d1Databases:["DB"]})
@@ -27,7 +27,7 @@ try {
    const {who,body,key}=JSON.parse(line)
    if(!accounts.includes(who))throw Error("Unexpected fixture")
    const req=new Request("https://example.test/api/board",{method:"POST",headers:{"x-wayfolk":"1",...(key?{"Idempotency-Key":key}:{})},body})
-   const res=await handleBoard(req,db,{userId:who},false)
+   const res=await serveBoard(req,db,{userId:who},false)
    console.log(JSON.stringify({status:res.status,data:await res.json()}))
  }
 } finally {await mf.dispose()}

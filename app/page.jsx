@@ -9,12 +9,12 @@ import Mobile from "./Mobile.jsx"
 import {translate} from "./journey.js"
 import RoadEstimate from "./RoadEstimate.jsx"
 import StopMap from "./StopMap.jsx"
-import {usePickup} from "./usePickup.js"
+import {privateView as view, privateUpdate as update} from "./private-board.js"
 import { ReportRide, Reports } from "./Reports.jsx"
 import { stopTime } from "./timetable.js"
 import {boardSession} from "./board-session.js"
 import { sendBoard } from "./board-client.js"
-import {searchScope} from './scope.js'
+
 import {discover} from "./feed.js"
 import Directory from "./Directory.jsx";
 import { init } from "./directory.js";
@@ -38,20 +38,19 @@ import {
 } from "lucide-react";
 import {
   holdExpired, HOLD_MINUTES, departure,
-  view,
-  update,
+
   level,
   distance,
   day,
   hubs,
-  scope,
+
   places,
   groups,
   current,
   area,
   examples,
 
-  stops,
+
   key,
 } from "./model.js";
 const start = places[0],
@@ -88,7 +87,7 @@ function seed() {
         time: ["", "18:05", "18:15", "18:30", "18:45", "18:10", "18:35"][i],
         date: day(1),
         cost: [0, 45, 30, 50, 40, 50, 45][i],
-        limit: 4,
+        limit: 0,
         point: "Main gate, visitor pickup",
       });
   });
@@ -192,7 +191,7 @@ export default function Page() {
   const [from, F] = useState(start),
     [to, O] = useState(end),
     [when, W] = useState(day(1)),
-    [limit, A] = useState(3),
+    [pickupTime,setPickupTime]=useState("18:00"),
     [vehicle, V] = useState("Any vehicle"),
     [kind, K] = useState("offer");
   const [fullRoute,setFullRoute]=useState(false)
@@ -213,43 +212,34 @@ export default function Page() {
     return ()=>{document.body.style.overflow=scroll;(prior?.isConnected?prior:document.getElementById("drive-availability"))?.focus?.({preventScroll:true})}
   },[modal])
   const lock=useRef(false);
-  const [groupId,setGroupId]=useState('discover')
+  const [driveQuery,setDriveQuery]=useState(null)
   const [exactFrom,setExactFrom]=useState(false),[exactTo,setExactTo]=useState(false)
   const dateRef=useRef(null)
-  const [search, setSearch] = useState(false);
+  const [submitted,setSearch]=useState(false)
   const [idx, G] = useState(0),
     [directory, showDir] = useState(false);
   const { me, rides } = data,
     member = React.useMemo(()=>current(me,idx),[me,idx]),
     list = React.useMemo(()=>groups(me),[me]);
-  const gps=usePickup(!drive&&!!member&&!mine&&!directory&&tab==="offer"&&(!modal||modal==="ride"),live,()=>{
-    setSearch(true)
-    setExactFrom(false)
-  })
-  const near=gps.near
-  const ranges = [
-    ...scope.slice(
-      0,
-      member?.demo && hubs.includes(member?.area) || member?.lat != null ? 5 : 2,
-    ),
-    ...(member?.parent ? [scope[5]] : []),
-  ];
-  const nearLimit=member?.lat!=null||member?.demo&&hubs.includes(member?.area)?3:1
-  const eligible=React.useMemo(()=>discover(rides,member,{tab,limit,vehicle,maxDetourMinutes,search:false,memberships:list,groupId}).rides,[rides,member,list,tab,limit,vehicle,groupId,maxDetourMinutes])
+  const groupId=member?.gid, limit=0
+  const query=React.useMemo(()=>({gid:groupId,from,to,kind:tab,date:when,time:pickupTime}),
+    [groupId,from,to,tab,when,pickupTime])
+  const search=submitted===query
+  const activeQuery=drive?(online?driveQuery:undefined):search&&!mine&&!directory?query:undefined
   const suggestions = [
     ...new Set(
-      [...list.map((x) => x.co), ...places, ...eligible.flatMap(stops)].filter(
+      [...list.map((x) => x.co), ...places].filter(
         Boolean,
       ),
     ),
   ];
   function choose(i, g = list[i]) {
-    gps.clear();showDir(false);
+    showDir(false);
     setSearch(false);
-    G(i);setGroupId(g.gid);setExactFrom(false);setExactTo(false)
+    G(i);setExactFrom(false);setExactTo(false)
     F(g.type === "Workplace" ? g.area : g.co);
     O(end);
-    A(0);
+
     V("Any vehicle");setExtra("");setFullRoute(false);
     M(false);
     T("offer");
@@ -259,8 +249,8 @@ export default function Page() {
   }
   function requireMobile(){
     exitDrive();setPending([]);setNotice("")
-    gps.clear();R(null);N("");L(false);I("0");D(view(seed(),"0",true))
-    setGroupId("discover");G(0);M(false);showDir(false);setSearch(false)
+    R(null);N("");L(false);I("0");D(view(seed(),"0",true))
+    G(0);M(false);showDir(false);setSearch(false)
     F(start);O(end);setExactFrom(false);setExactTo(false)
     setRecheck(true);open("mobile")
   }
@@ -276,6 +266,7 @@ export default function Page() {
     Y(true);
     E("");
     if (a.op !== "post") a.activeId = a.op==="join" ? selected?.viaGroup?.gid : member?.gid;
+    if (!switching && (a.op==="read"||a.op==="join"||a.op==="reportRide")) a.query??=a.op==="read"?activeQuery:selected?.query??activeQuery
     try {
       let d;
       if (real) {
@@ -285,7 +276,7 @@ export default function Page() {
         let s = demo();
         if (a.op !== "read") update(s, user, a, user === "0",demoReviewer(user));
         if(a.op!=="read")localStorage.setItem("wayfolk-v1", JSON.stringify(s));
-        d = view(s, user, user === "0",demoReviewer(user));
+        d = view(s, user, user === "0",demoReviewer(user),a.query);
       }
       if(switching)try{sessionStorage.setItem('wayfolk-board',real?'live':'demo')}catch{}
       L(real);
@@ -294,9 +285,9 @@ export default function Page() {
       B("");
       const gs = groups(d.me);
       if (!gs.length) {
-        setGroupId("discover");setSearch(false)
+        setSearch(false)
         G(0);
-        A(0);
+
         showDir(true);
         if (!d.me) profile();
       } else if (switching) {
@@ -304,16 +295,14 @@ export default function Page() {
           Math.min(real ? 0 : idx, gs.length - 1),
           gs[Math.min(real ? 0 : idx, gs.length - 1)],
         );
-        const anchor=gs[Math.min(real?0:idx,gs.length-1)]
-        setGroupId('discover');A(anchor.lat!=null||anchor.demo&&hubs.includes(anchor.area)?3:1)
       } else if (gs[idx]?.gid !== member?.gid) {
         const next=gs.findIndex(g=>g.gid===member?.gid)
         if(next>=0)G(next)
         else{
-        setGroupId(gs[0].gid);setSearch(false);setExactFrom(false);setExactTo(false)
+        setSearch(false);setExactFrom(false);setExactTo(false)
         G(0);
         F(gs[0].type === "Workplace" ? gs[0].area : gs[0].co);
-        A(0);
+
       }
       }
       if (a.op === "join") {exitDrive();M(true)}
@@ -321,7 +310,7 @@ export default function Page() {
         const index=gs.findIndex(g=>g.gid===a.activeId);
         if(index>=0){
           choose(index,gs[index]);
-          T(a.kind); F(a.start); O(a.end); W(a.date);
+          T(a.kind); F(a.start); O(a.end); W(a.date);setPickupTime(a.time);M(true);
           window.scrollTo(0,0);
         } else M(true);
       }
@@ -343,7 +332,7 @@ export default function Page() {
     }
   }
   function switchBoard(real, user = "0") {
-    exitDrive();gps.clear()
+    exitDrive();
     M(false);
     T("offer");
     if(real){setRecheck(false);return open("mobile")}
@@ -411,7 +400,7 @@ export default function Page() {
       try{
         let d
         if(live){
-          const res=await channel.current('/api/board',{method:'POST',headers:{'Content-Type':'application/json','x-wayfolk':'1'},body:'{"op":"read"}',signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(12000)])})
+          const res=await channel.current('/api/board',{method:'POST',headers:{'Content-Type':'application/json','x-wayfolk':'1'},body:JSON.stringify({op:"read",query:activeQuery}),signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(12000)])})
           if(disposed||session!==generation)return
           if(res.status===401||res.status===403){
             if(online)dispatchSignal("access_lost")
@@ -420,10 +409,10 @@ export default function Page() {
           failure=res.ok?400:res.status
           if(!res.ok)throw Error()
           d=await res.json()
-        }else d=view(demo(),id,id==='0',demoReviewer(id))
+        }else d=view(demo(),id,id==='0',demoReviewer(id),activeQuery)
         if(disposed||lock.current||session!==generation)return
         const next=groups(d.me).findIndex(g=>g.gid===member?.gid)
-        if(next<0){leaveDrive();G(0);setGroupId(groups(d.me)[0]?.gid??"discover");N("Membership changed. Check your community.");setSearch(false);A(0);if(!groups(d.me).length)showDir(true)}else G(next)
+        if(next<0){leaveDrive();G(0);N("Membership changed. Check your community.");setSearch(false);if(!groups(d.me).length)showDir(true)}else G(next)
         D(d)
         if(online){
           if(attempt||generation)dispatchSignal("recovered")
@@ -466,14 +455,14 @@ export default function Page() {
       window.removeEventListener("focus",refresh)
       window.removeEventListener("storage",refresh)
     }
-  },[live,id,modal,busy,member?.gid,me,rides,online])
+  },[live,id,modal,busy,member?.gid,me,rides,online,activeQuery])
   function post(k){exitDrive();K(k);open('post')}
  function submit(e){
    e.preventDefault()
    act({name:new FormData(e.target).get('name'),op:'profile',adult:true},'Profile saved')
  }
  const outcome=mine?{rides:rides.filter(r=>r.mine||r.joined),choices:[]}:search?
-    discover(rides,member,{tab,limit,vehicle,directOnly,maxDetourMinutes,near,search,from,to,when,exactFrom,exactTo,memberships:list,groupId}):{rides:eligible,choices:[]}
+    discover(rides.filter(r=>!r.mine&&!r.joined&&(!directOnly||!r.partial)&&(maxDetourMinutes==null||(r.detourMinutes??0)<=maxDetourMinutes)),member,{tab,limit,vehicle,directOnly,maxDetourMinutes,search,from,to,when,exactFrom,exactTo,memberships:list,groupId}):{rides:[],choices:[]}
  const {choices,side}=outcome
  const active=choices.length?[]:outcome.rides
  const calendarDay=when?new Date(when+'T12:00:00Z').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}):'Choose date'
@@ -486,20 +475,16 @@ export default function Page() {
           ? distance(p, member) + " km away"
           : "Shared parent";
   function details(r) {
-    R(r);
+    R({...r,query:activeQuery});
     open("ride");
   }
-  const picked=list.find(g=>g.gid===groupId)
-  const across=groupId!=='range'&&groupId!=='discover'
-  const context=groupId==='discover'&&limit?'My groups + near '+member?.co:groupId==='range'&&limit?'Around '+member?.co:groupId==='range'?member?.co:picked?.co||'My groups only'
-  const dirty=directOnly||maxDetourMinutes!=null||vehicle!=='Any vehicle'||(!across&&limit!==0)
-  function resetSearch(){gps.clear();setSearch(false);setFilterOpen(false)}
+  const context=member?.co
+  const dirty=directOnly||maxDetourMinutes!=null||vehicle!=='Any vehicle'
+  function resetSearch(){setSearch(false);setFilterOpen(false)}
   function selectScope(v){
     if(v==='directory'){showDir(true);return}
     const index=list.findIndex(g=>g.gid===v)
-    if(index>=0){G(index);A(0)}
-    if((v==='range'||v==='discover')&&!limit)A(nearLimit)
-    setGroupId(v)
+    if(index>=0)choose(index)
   }
   const saveActions={
     suggestions,saved:me?.savedPlaces,
@@ -512,7 +497,7 @@ export default function Page() {
     <button type="button" className="outline" disabled={busy} onClick={()=>act({op:"read",checkBooking:pending.at(-1)})}>Check booking status</button>
     <button type="button" disabled={busy} onClick={()=>{dismissBooking(pending.at(-1));setPending(pendingBookings());setNotice("")}}>Dismiss reminder</button>
   </section>:null
-  if(modal==='post')return <RideEditor {...{recovery,kind,from,to,when,list,data,live,busy,error,act,suggestions,initialGroup:groupId==='range'?member?.gid:picked?.gid}} close={()=>open('')}/>
+  if(modal==='post')return <RideEditor {...{recovery,kind,from,to,when,list,data,live,busy,error,act,suggestions,pickupTime,initialGroup:groupId}} close={()=>open('')}/>
  return (
     <>
       <header inert={!!modal}>
@@ -532,7 +517,7 @@ export default function Page() {
                   exitDrive();window.scrollTo(0,0);if (member) {
                     showDir(false);
                     M(!!i);
-                    if(!i){gps.clear();setSearch(false);}
+                    if(!i){setSearch(false);}
                   } else showDir(true);
                 }}
               >
@@ -540,7 +525,7 @@ export default function Page() {
               </button>
             ))}
             {member&&<button aria-current={drive?"page":undefined} className={drive?"on":""} onClick={()=>{
-              gps.clear();M(false);showDir(false);setDrive(true);window.scrollTo(0,0)
+              M(false);showDir(false);setDrive(true);window.scrollTo(0,0)
             }}><Route size={19}/>Drive</button>}
             <button
               aria-current={directory?"page":undefined} className={directory ? "on" : ""}
@@ -573,7 +558,7 @@ export default function Page() {
         {!modal&&busy&&<div className="sync-state" role="status">Updating rides…</div>}
         {!modal && error && <div role="alert" className="retry-box">{error} <button disabled={busy} onClick={()=>act({op:"read"})}>Refresh board</button></div>}
         {drive&&member&&!directory?<Driver key={String(live)+id+member.gid}
-          {...{live,member,list,rides,groupId,limit,context,details,online,setOnline,from,to}}
+          {...{live,member,list,groupId,limit,context,details,online,setOnline,from,to,setDriveQuery,when,pickupTime}} rides={rides}
           refreshing={checking} problem={error} leave={exitDrive}/> : directory || !member ? (
           <>
             {me && (
@@ -595,10 +580,11 @@ export default function Page() {
                   <h1>{tr("Where to?")}</h1>
                   <p>{tr("Find a ride with your community.")}</p>
                 </section>
-                <form className="search" role="search" onSubmit={e=>{
+                <form id="private-search" className="search" role="search" onSubmit={e=>{
                   e.preventDefault()
-                  setGroupId(searchScope(groupId,member,limit))
-                  setSearch(true);act({op:"read"})
+
+                  if(!key(from)||!key(to)||key(from)===key(to)||!pickupTime)return E("Choose two different stops and a pickup time.")
+                  setSearch(query);act({op:"read",query})
                   if(window.matchMedia('(max-width:760px)').matches){
                     document.activeElement?.blur()
                     requestAnimationFrame(()=>resultsRef.current?.scrollIntoView({block:'start'}))
@@ -611,14 +597,14 @@ export default function Page() {
                       <StopInput {...saveActions}
                         ref={pickupRef}
                         maxLength={50}
-                        placeholder={near?"Near me":"Pickup location"} value={near?"":from}
+                        placeholder="Pickup location" value={from}
                         onFocus={(e) => e.target.select()}
-                        onChange={(e) =>{gps.clear();F(e.target.value);setExactFrom(false)}}
+                        onChange={(e) =>{F(e.target.value);setExactFrom(false)}}
                       />
                     </label>
                   </div>
                   <button type="button"
-                    disabled={!!near} aria-label="Swap stops"
+                    aria-label="Swap stops"
                     className="swap"
                     onClick={() => {
                       F(to);setExactFrom(exactTo);setExactTo(exactFrom);
@@ -652,22 +638,15 @@ export default function Page() {
                   <summary>Saved places ({me.savedPlaces.length})</summary>
                   <p>{live?"Only your profile sees this list.":"Demo places stay in this browser."} Choosing a place fills a search field. Only post public stops.</p>
                   {me.savedPlaces.map(label=><div key={label}><b>{label}</b>
-                    <button onClick={()=>{gps.clear();F(label);setExactFrom(false)}}>From</button>
+                    <button onClick={()=>{F(label);setExactFrom(false)}}>From</button>
                     <button onClick={()=>{O(label);setExactTo(false)}}>To</button>
                     <button disabled={busy} aria-label={"Remove "+label} onClick={()=>saveActions.onRemove(label)}>Remove</button>
                   </div>)}
                 </details>}
-                {tab==="offer"&&<section className="pickup-finder" aria-label="Nearby pickups">
-                  <button type="button" onClick={near?gps.clear:gps.locate}>
-                    <MapPin size={16}/>{near?"Clear nearby pickup":live?tr("Use my location"):"Try demo location"}
-                  </button>
-                  {gps.message&&gps.message!=="Checking location…"&&<button type="button" lang={language} onClick={()=>{gps.clear();pickupRef.current?.focus()}}>{tr("Type a pickup")}</button>}
-                  <select aria-label="Pickup radius" value={gps.radius} onChange={e=>gps.setRadius(Number(e.target.value))}>
-                    <option value="500">500 m</option><option value="1000">1 km</option>
-                    <option value="2000">2 km</option><option value="5000">5 km</option>
-                  </select>
-                  <small role="status">{gps.message || (near?"Approximate straight-line distance to pinned stops only.":live?"One-time lookup on this device. Clears in five minutes.":"Simulated pins. No device location needed.")}</small>
-                </section>}
+                <div className="pickup-finder">
+                  <label>Pickup time (IST) <input required form="private-search" type="time" value={pickupTime} onChange={e=>setPickupTime(e.target.value)}/></label>
+                  <small>Exact stops in {member.co} within 30 minutes. Names, meeting points and pins stay private until approval.</small>
+                </div>
                 <div className="ride-tools" ref={resultsRef}>
                   <div lang={language} className="switcher" role="group" aria-label="Ride type">
                     <button aria-pressed={tab==="offer"} onClick={()=>T("offer")}>{tr("Available rides")}</button>
@@ -682,18 +661,14 @@ export default function Page() {
                   <div className="group-picker">
                     <Users size={19}/><b>{context}</b><ChevronDown size={16}/>
                     <select aria-label={search?'Search communities':'Browse community'} value={groupId} onChange={e=>selectScope(e.target.value)}>
-                      <option value="discover">My groups + near {member.co}</option>
-                      <option value="">My groups only</option>
                       {list.map(g=><option key={g.gid} value={g.gid}>{g.co} · {g.area}</option>)}
-                      <option value="range">Around {member.co}</option>
                       <option value="directory">Find a community…</option>
                     </select>
                   </div>
-                  <small role="status">{choices.length?"Choose a stop":<>{active.length} {search?(active.length===1?"match":"matches"):"upcoming · All dates"}</>}</small>
+                  <small role="status">{choices.length?"Choose a stop":<>{active.length} {search?(active.length===1?"match":"matches"):"shown · Search first"}</>}</small>
                 {!filterOpen&&dirty&&<div className="applied">
                   {directOnly&&<button onClick={()=>setFullRoute(false)}>Full route<X size={14}/></button>}
                   {maxDetourMinutes!=null&&<button onClick={()=>setExtra("")}>≤ {extra} extra min<X size={14}/></button>}
-                  {!across&&limit!==0&&<button aria-label={"Remove "+scope[limit]+" filter"} onClick={()=>{A(0);setGroupId(groupId==="discover"?"":member.gid)}}>{scope[limit]}<X size={14}/></button>}
                   {vehicle!=='Any vehicle'&&<button aria-label={"Remove "+vehicle+" filter"} onClick={()=>V("Any vehicle")}>{vehicle}<X size={14}/></button>}
                 </div>}
                   <div className="refine">
@@ -704,8 +679,6 @@ export default function Page() {
                   </div>
                 </div>
                 {filterOpen&&<div className="options" id="options">
-                  {across?<button onClick={()=>{setGroupId("range");A(member.lat!=null||member.demo&&hubs.includes(member.area)?3:1)}}>Search around {member.co}</button>:
-                    <label>Community range<select value={scope[limit]} onChange={e=>{const n=scope.indexOf(e.target.value);A(n);if(!n)setGroupId(groupId==='discover'?'':member.gid)}}>{opts(ranges)}</select></label>}
                   <label>Vehicle<select value={vehicle} onChange={e=>V(e.target.value)}>{opts(["Any vehicle","Car","Bike"])}</select></label>
                   {tab==="offer"&&<>
                     <label>Pickup and drop<select value={fullRoute?"full":"any"} onChange={e=>setFullRoute(e.target.value==="full")}>
@@ -716,7 +689,7 @@ export default function Page() {
                       {[0,5,10,15,30].map(x=><option value={x} key={x}>{x===0?"No detour":x+" minutes"}</option>)}
                     </select></label>
                   </>}
-                  <button onClick={()=>{setFullRoute(false);setExtra("");V("Any vehicle");A(0);if(!across)setGroupId(groupId==="discover"?"":member.gid)}}>Reset</button>
+                  <button onClick={()=>{setFullRoute(false);setExtra("");V("Any vehicle");}}>Reset</button>
                   <button className="primary" onClick={()=>setFilterOpen(false)}>Done</button>
                 </div>}
               </>
@@ -737,7 +710,7 @@ export default function Page() {
               {me.activity.slice(0,3).map(x=><div key={x.id}><p>{x.message}</p><small>{x.route} · {date(x.date)} · {time(x.time)} IST</small></div>)}
               {me.activity.length>3&&<details><summary>Older updates</summary>{me.activity.slice(3).map(x=><p key={x.id}>{x.message} · {x.route} · {date(x.date)} · {time(x.time)}</p>)}</details>}
             </section>}
-            {!mine&&search&&<p className="route-summary">{near?'Nearby pickup':from||'Any pickup'} → {to||'Any drop-off'} · {calendarDay} · {vehicle}</p>}
+            {!mine&&search&&<p className="route-summary">{from} → {to||'Any drop-off'} · {calendarDay} · {vehicle}</p>}
             {choices.length>0&&<section className="stop-choice" aria-live="polite">
               <h2>Which {side==='pickup'?'pickup':'drop-off'} did you mean?</h2>
               {choices.map(label=>{
@@ -750,7 +723,7 @@ export default function Page() {
             <span className="sr-journey" role="status">{busy?"":choices.length?choices.length+" stops to choose from":active.length+" rides shown"}</span>
             <section className="grid rides"  aria-label={mine?"My rides":tab==="offer"?"Available rides":"Ride requests"}>
               {active.map((r,i)=>{
-                const status=mine?(r.past?(r.status==="Expired"?"Expired":"Departed"):r.status||"Open"):r.mine?(r.kind==="offer"?"Your offer":"Your request"):rel(r.p,r.viaGroup)
+                const status=mine?(r.past?(r.status==="Expired"?"Expired":"Departed"):r.status||(r.fullyBooked?"Booked":r.partlyBooked?"Partly booked":"Open")):r.mine?(r.kind==="offer"?"Your offer":"Your request"):rel(r.p,r.viaGroup)
                 return <button className="trip" key={r.id} onClick={()=>details(r)}>
                   <div className="trip-time"><b>{time(r.time)}</b><span>{date(r.date)} · {r.durationMinutes} min</span><b>{r.cost?"₹"+r.cost:"Free"}</b></div>
                   {r.pickupMetres!=null&&<small className="stop-note">About {Math.round(r.pickupMetres/100)*100 || "<100"} m to pickup</small>}
@@ -774,36 +747,17 @@ export default function Page() {
                 <h2>
                   {mine
                     ? "No rides yet"
-                    : search && !near && from === to
+                    : search && from === to
                       ? "Choose two different stops"
-                      : <span lang={language}>{tr("No matches yet")}</span>}
+                      : !search ? "Search for a trip" : <span lang={language}>{tr("No matches yet")}</span>}
                 </h2>
                 <p>
                   {mine
                     ? "Your posts and responses will appear here."
-                    : near ? "Try a larger radius or clear nearby pickup to include rides without pins." : search ? "Try another date, adjust your filters or post this trip." : "Try another vehicle filter or share a trip with the community."}
+                    : search ? "Try another date, adjust your filters or post this trip." : "Enter your route, date and pickup time to see matches."}
                 </p>
                 <div className="row">
                   {!mine&&search&&<button className="outline" onClick={()=>{dateRef.current?.focus();try{dateRef.current?.showPicker?.()}catch{}}}>Change date</button>}
-                  {!mine&&groupId!=='discover'&&<button className="outline" onClick={()=>selectScope('discover')}>Include my groups + nearby</button>}
-                  {!mine && !across &&
-                    ranges.indexOf(scope[limit]) < ranges.length - 1 && (
-                      <button
-                        className="outline"
-                        onClick={() =>
-                          A(
-                            scope.indexOf(
-                              ranges[ranges.indexOf(scope[limit]) + 1],
-                            ),
-                          )
-                        }
-                      >
-                        Expand to{" "}
-                        {ranges[
-                          ranges.indexOf(scope[limit]) + 1
-                        ]?.toLowerCase()}
-                      </button>
-                    )}
                   <button
                     className="primary"
                     onClick={() =>
@@ -897,7 +851,7 @@ export default function Page() {
               <form onSubmit={submit}>
                 <h2>Your profile</h2>
                 <p>
-                  Choose a name other riders can recognise. Next, find your group in the directory and request membership. You can offer or request rides once approved.
+                  Your profile name is shared after acceptance. Community approval does not verify identity. Next, find your group in the directory and request membership. You can offer or request rides once approved.
                 </p>
                 <label>
                   Display name
@@ -967,7 +921,7 @@ function Ride({ r, act, from, to, data, live, busy }) {
   return (
     <>
       <h2>{r.kind === "offer" ? "Ride offer" : "Ride request"}</h2>
-      <div className="person"><span className="avatar">{initials(r.p)}</span><div><b>{r.p.name}</b><small>{r.p.co} · {r.vehicle}</small></div><span className="relation">Approved member</span></div>
+      <div className="person"><span className="avatar">{initials(r.p)}</span><div><b>{r.p.name}</b><small>{r.p.co} · {r.vehicle}</small></div><span className="relation">Membership only · Identity unverified</span></div>
       <StopNote ride={r}/>
                   <div className="path">
         <div>{r.start}</div>
@@ -979,10 +933,10 @@ function Ride({ r, act, from, to, data, live, busy }) {
       <JourneySummary ride={r} from={r.from||from} to={r.to||to}/>
       {r.kind==="offer" && <RoadEstimate ride={r} live={live}/>}
       <dl className="facts">
-        <div><dt>Meet at origin</dt><dd>{r.point}</dd></div>
-        <div><dt>Visible to</dt><dd>{scope[r.limit]}</dd></div>
+        <div><dt>Meet at origin</dt><dd>{r.point||"Shared after approval"}</dd></div>
+        <div><dt>Visible to</dt><dd>{r.p.co} only</dd></div>
       </dl>
-      {r.status==="Pending" && <p role="status">Awaiting approval until {new Date(r.pendingUntil).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})} IST. The seat reopens if approval expires before departure.</p>}
+      {r.status==="Pending" && <p role="status">Awaiting approval until {new Date(r.pendingUntil).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})} IST. No seat is reserved until approval.</p>}
       {r.peer && (
         <p>
           <b>
@@ -1000,9 +954,9 @@ function Ride({ r, act, from, to, data, live, busy }) {
           <div className="journey-check">
             <b>{r.kind==="offer"?"Your pickup":"Passenger pickup"}</b>
             <div>{from} → {to}</div>
-            <small>{from===r.start?r.point:"Intermediate stop · Confirm the meeting point before travel."} · {stopTime(r,from)||"Time to be confirmed"}</small>
+            <small>{from===r.start?r.point||"Shared after approval":"Intermediate stop · Confirm the meeting point before travel."} · {stopTime(r,from)||"Time to be confirmed"}</small>
           </div>
-          <small>{r.p.name} will see your name and {r.viaGroup?.co} membership. The seat is held for up to {HOLD_MINUTES} minutes or until departure. Approval closes overlapping posts and responses for both people.</small>
+          <small>Your response stays anonymous for up to {HOLD_MINUTES} minutes. Other members can respond too. Approval shares names and agreed pickup details and closes conflicting journeys.</small>
           <button className="primary" onClick={() => run("join")}>
             {r.kind === "offer" ? "Request seat" : "Offer a lift"}
           </button>
@@ -1019,12 +973,13 @@ function Ride({ r, act, from, to, data, live, busy }) {
           {r.joined ? "Withdraw from ride" : "Decline response"}
         </button>
       )}
-      {r.mine && (
+      {r.mine && !r.parentRide && (r.partlyBooked||r.fullyBooked) && <p>Closing this listing stops new requests. Manage confirmed bookings separately in My rides.</p>}
+      {r.mine && !(r.parentRide&&r.status==="Pending") && (
         <button
           className="outline danger"
           onClick={() => (cancel ? run("cancel") : C(true))}
         >
-          {cancel ? "Confirm cancellation" : "Cancel post"}
+          {cancel ? "Confirm cancellation" : r.parentRide?"Cancel booking":"Close listing"}
         </button>
       )}
       </>}

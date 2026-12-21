@@ -12,7 +12,7 @@ export function usePickup(active,live,startSearch) {
     setMessage("")
   }
   useEffect(()=>{
-    if(!active) clear()
+    if(!active) queueMicrotask(clear)
     function leave(){if(document.hidden)clear()}
     document.addEventListener("visibilitychange",leave)
     window.addEventListener("pagehide",clear)

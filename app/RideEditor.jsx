@@ -21,7 +21,7 @@ import RoadEstimate from "./RoadEstimate.jsx";
 import StopMap from "./StopMap.jsx";
 import {parsePin} from "./geo.js";
 import { timetable, stopTime } from "./timetable.js";
-import { DEFAULT_DURATION, scope, hubs, day, key, stops } from "./model.js";
+import { DEFAULT_DURATION, day, key, stops } from "./model.js";
 
 export default function RideEditor({
   kind,
@@ -37,7 +37,7 @@ export default function RideEditor({
   close,
   recovery,
   suggestions,
-  initialGroup,
+  initialGroup, pickupTime,
 }) {
   const offer = kind === "offer";
   const [step, go] = useState(0);
@@ -53,7 +53,7 @@ export default function RideEditor({
     viaMinutes: "", via2Minutes: "", detourMinutes: "",
     point: "",
     date: when,
-    time: "18:00",
+    time: pickupTime || "18:00",
     durationMinutes: String(DEFAULT_DURATION),
     vehicle: offer ? "Car" : "Either",
     cost: "0",
@@ -63,7 +63,6 @@ export default function RideEditor({
   const target = list.find((g) => g.gid === trip.activeId);
   const landmarks=pickupLandmarks(target,live)
   const heading = useRef(null);
-  const parent = data.directory.find((g) => g.id === target?.parent);
   const unavailable = data.memberships
     .filter(
       (l) =>
@@ -84,22 +83,7 @@ export default function RideEditor({
       );
     })
     .filter(Boolean);
-  const ranges = [
-    0,
-    1,
-    ...((target?.demo && hubs.includes(target?.area)) || target?.lat != null
-      ? [2, 3, 4]
-      : []),
-    ...(parent?.status === "Approved" ? [5] : []),
-  ];
-  const visibility =
-    trip.limit === 0
-      ? target?.co + " members only"
-      : trip.limit === 1
-        ? "Groups at " + target?.area
-        : trip.limit === 5
-          ? parent?.co + " and its subgroups"
-          : scope[trip.limit] + " of " + target?.area;
+  const visibility=target?.co+" members with matching trips only"
   function change(fields) {
     if("activeId" in fields || "start" in fields){
       const previous=autoPoint
@@ -356,7 +340,7 @@ export default function RideEditor({
                   />
                 </label>
                 {!offer&&<label>Public pickup pin (optional)
-                  <small>For Open Ride, choose a public landmark on the map or paste its latitude and longitude. We round the pin to three decimals and share it with your selected audience. Never use a home address. Leave blank for route and board requests only.</small>
+                  <small>Choose a public landmark on the map or paste its latitude and longitude. We round the pin to three decimals and share it after confirmation. Never use a home address. </small>
                   <input placeholder="Latitude, longitude" maxLength={50} value={coords.start||""}
                     onChange={e=>setCoords({...coords,start:e.target.value})}/>
                 </label>}
@@ -370,7 +354,7 @@ export default function RideEditor({
                   }}/>}
                 {!offer&&<details className="pin-input">
                   <summary>Add a public destination pin (optional)</summary>
-                  <small>For route matching, use a public landmark only. We round to three decimal places and share the pin with your selected audience.</small>
+                  <small>For route matching, use a public landmark only. We round to three decimal places and share the pin after confirmation.</small>
                   <label>Destination latitude, longitude
                     <input placeholder="Public drop-off coordinates" maxLength={50} value={coords.end||""}
                       onChange={e=>setCoords({...coords,end:e.target.value})}/>
@@ -378,7 +362,7 @@ export default function RideEditor({
                 </details>}
                 {offer && <details className="pin-input">
                   <summary>Add public stop pins (optional)</summary>
-                  <small>Paste latitude, longitude for public landmarks only. Pins are rounded to three decimal places and shared with this ride’s audience. Never pin a home.</small>
+                  <small>Paste latitude, longitude for public landmarks only. Pins are rounded to three decimal places and shared after confirmation. Never pin a home.</small>
                   {labels.map((name,i)=><label key={name}>Pin {i+1} · {trip[name]||"Stop"}
                     <input placeholder="Latitude, longitude" maxLength={50} value={coords[name]||""}
                       onChange={e=>setCoords({...coords,[name]:e.target.value})}/>
@@ -418,7 +402,7 @@ export default function RideEditor({
                   Estimated trip length (minutes)
                   <input type="number" required min="1" max="1440" step="1" {...field("durationMinutes")} />
                 </label>
-                <small>Confirmation reserves this whole time for both people, including anyone joining along the way.</small>
+                <small>Approval reserves the agreed leg. Other passengers can request separate, non-overlapping legs.</small>
                 {count>0 && <fieldset>
                   <legend>Stop timing</legend>
                   <small>Count from departure, including all stops in the trip length.</small>
@@ -465,19 +449,6 @@ export default function RideEditor({
                     {...field("cost")}
                   />
                 </label>
-                <label>
-                  Visible to
-                  <select
-                    value={trip.limit}
-                    onChange={(e) => change({ limit: Number(e.target.value) })}
-                  >
-                    {ranges.map((i) => (
-                      <option value={i} key={i}>
-                        {i === 0 ? target.co + " only" : scope[i]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
                 <small>{visibility}</small>
               </>
             )}
@@ -485,9 +456,7 @@ export default function RideEditor({
               <>
                 {summary}
                 <JourneySummary ride={{...prepared,kind}}/>
-                <small>Only publish public meeting points. The stops shown here will be visible to your chosen audience.</small>
-                {!offer&&<p>{prepared.pins?.[0]?"Open Ride pickup pin shared with "+visibility+" · "+prepared.pins[0].join(", "):"No pickup pin. Your request can appear on the board and in Route Ride."}</p>}
-                {!offer&&prepared.pins?.[1]&&<p>Public destination shared with {visibility} · {prepared.pins[1].join(", ")}</p>}
+                <small>Only matching members see the requested leg. Approval shares your name, agreed meeting point and relevant pins. Use public stops only.</small>
                 <div className="edits">
                   {["Edit route", "Edit details"].map((s, i) => (
                     <button key={i} type="button" onClick={() => move(i)}>

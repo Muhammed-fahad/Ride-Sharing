@@ -7,7 +7,7 @@ import {registerHooks} from "node:module"
 const imports = {
   "../../chatgpt-auth":"export const getChatGPTUser=()=>globalThis.syntheticUser",
   "cloudflare:workers":"export const env={DB:{prepare:()=>({bind:account=>({first:()=>({verified_until:['verified','other'].includes(account)?Date.now()+50000:0})})})}, WAYFOLK_REVIEWER_IDS:'pending'}",
-  "./store.js":"export const handleBoard=()=>Response.json({reached:true})"
+  "./store.js":"export const serveBoard=()=>Response.json({reached:true})"
 }
 const hook=registerHooks({resolve(id,ctx,next){
   if(ctx.parentURL?.endsWith("/api/board/route.js")&&Object.hasOwn(imports,id))

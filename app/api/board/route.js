@@ -3,7 +3,7 @@ import {isVerified} from "../mobile/service.js";
 import { canReview } from "./roles.js";
 import { getChatGPTUser } from "../../chatgpt-auth";
 import { env } from "cloudflare:workers";
-import { handleBoard } from "./store.js";
+import { serveBoard } from "./store.js";
 export async function POST(req) {
   return observe("board", span => serve(req,span));
 }
@@ -34,7 +34,7 @@ async function serve(req,span) {
       x.toString(16).padStart(2, "0"),
     ).join("") ===
     "352b3dbbd2f7c710705cde95003d9c9b21adf40ffb4e98b1c2f7f7bdade70902";
-  const response=await span("board",()=>handleBoard(req, env.DB, user, admin, admin || canReview(user.userId, env.WAYFOLK_REVIEWER_IDS)));
+  const response=await span("board",()=>serveBoard(req, env.DB, user, admin, admin || canReview(user.userId, env.WAYFOLK_REVIEWER_IDS)));
   if(viewer&&response.ok)response.headers.set("X-Wayfolk-Viewer",viewer)
   return response
 }

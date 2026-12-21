@@ -63,13 +63,13 @@ function database(t, s, legacy = false) {
     prepare(query) {
       let params = [];
       const statement = sql.prepare(query);
-      const db = this;
+
       return {
         bind(...args) { params = args; return this; },
-        all() {
-          db.calls++;
-          db.rows = statement.all(...params);
-          return { results: db.rows };
+        all: () => {
+          this.calls++;
+          this.rows = statement.all(...params);
+          return { results: this.rows };
         },
       };
     },

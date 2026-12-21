@@ -65,6 +65,7 @@ function expiryActivity(p,r,owner){
  return activity(p,r,message,'expiry/'+r.id+'/'+(r.revision||0),deadline(r))
 }
 function release(r){
+ if(r.parentRide)r.archived=true
  for(const k of ['guest','peer','from','to','status','pendingUntil'])delete r[k]
  r.revision=(r.revision||0)+1
 }
@@ -209,7 +210,7 @@ export function update(s,u,a,admin=false,safety=admin,sweepTime){
   r.status='Confirmed';r.revision=(r.revision||0)+1
   notify(s,r.guest,r,'Your ride is confirmed')
   for(const x of s.rides){
-   if(x===r||x.archived||x.status==='Confirmed'||departure(x)<=now||!overlaps(x,r))continue
+   if(x===r||x.id===r.parentRide||x.archived||x.status==='Confirmed'||departure(x)<=now||!overlaps(x,r))continue
    if([u,r.guest].includes(x.owner)){
     x.archived=true;notify(s,x.owner,x,'Overlapping post closed');notify(s,x.guest,x,'Post closed due to a conflicting booking')
    }else if([u,r.guest].includes(x.guest)){

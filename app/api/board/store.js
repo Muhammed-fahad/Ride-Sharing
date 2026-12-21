@@ -1,3 +1,4 @@
+import {privateBoard, privateUpdate} from "../../private-board.js"
 import {commandRows} from "./commands.js";
 import {independentChange,reserveHead,appendNotice} from "./parallel.js";
 import { day, departure, view, update } from "../../model.js";
@@ -229,7 +230,30 @@ async function readForAction(db, userId, action, receiptId) {
 }
 
 const requestKey=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-export async function handleBoard(req, db, user, admin, safety = admin) {
+// One short-lived counter per account. The receipt namespace already has
+// expiry cleanup and is excluded from all board snapshots. Store no queries.
+async function allowSearch(db,userId) {
+  const id="receipt/search-"+await digest(["search",userId])
+  const now=Date.now()
+  const hit=await db.prepare(`INSERT INTO community_records(id,payload)
+    VALUES(?1,json_object('until',?2+60000,'count',1))
+    ON CONFLICT(id) DO UPDATE SET payload=CASE
+      WHEN json_extract(payload,'$.until')<=?2 THEN excluded.payload
+      ELSE json_set(payload,'$.count',json_extract(payload,'$.count')+1) END
+    WHERE json_extract(payload,'$.until')<=?2 OR json_extract(payload,'$.count')<24
+    RETURNING id`).bind(id,now).first()
+  return !!hit
+}
+
+// HTTP boundary. Never expose the internal transaction snapshot directly.
+export async function serveBoard(req, db, user, admin, safety = admin) {
+  const policy = {}
+  const response = await handleBoard(req,db,user,admin,safety,policy)
+  if (!response.ok) return response
+  return result(privateBoard(await response.json(),policy.query))
+}
+
+export async function handleBoard(req, db, user, admin, safety = admin, policy) {
   if (!user || req.headers.get("x-wayfolk") !== "1")
     return result({ error: "Sign in required." }, 401);
   let action;
@@ -244,6 +268,10 @@ export async function handleBoard(req, db, user, admin, safety = admin) {
     JSON.stringify(action).length > 4096
   )
     return result({ error: "Invalid action." }, 400);
+  if (policy && action.query && ["read","join","reportRide"].includes(action.op)) {
+    if (!await allowSearch(db,user.userId)) return result({error:"Too many searches. Try again in a minute."},429)
+    if (action.op==="read") policy.query=action.query
+  }
   const { userId } = user;
   if (action.op === "read") {
     if (action.checkBooking===undefined) return result(await readView(db,userId,admin,safety));
@@ -266,7 +294,8 @@ export async function handleBoard(req, db, user, admin, safety = admin) {
     ]);
     intent = { id: "receipt/" + id, digest: fingerprint };
   }
-  const snapshot = await readForAction(db,userId,action,intent?.id);
+  const snapshot = policy && action.op==="join"
+    ? await readState(db,intent?.id) : await readForAction(db,userId,action,intent?.id);
   const repeated = await replay(db,snapshot, intent, userId, admin, safety);
   if (repeated) return repeated;
   // Use the stored hold before approval removes it, or the newly generated
@@ -274,8 +303,10 @@ export async function handleBoard(req, db, user, admin, safety = admin) {
   const responding = action.op==="approve" || action.op==="join";
   const ride = responding && snapshot.state.rides.find(r=>r.id===action.id);
   const previousDeadline = ride?.pendingUntil;
+  let responseRide
   try {
-    update(snapshot.state, userId, action, admin, safety, snapshot.sweepTime);
+    if (policy) responseRide=privateUpdate(snapshot.state,userId,action,admin,safety)
+    else update(snapshot.state, userId, action, admin, safety, snapshot.sweepTime);
   } catch (e) {
     return result(
       { error: e instanceof TypeError ? "Check your entries." : e.message },
@@ -284,7 +315,7 @@ export async function handleBoard(req, db, user, admin, safety = admin) {
   }
   const fresh = action.op==="post" || action.op==="join";
   const validUntil = ride ? Math.min(departure(ride),
-    (action.op==="join" ? ride.pendingUntil : previousDeadline) ?? Infinity) : undefined;
+    (action.op==="join" ? responseRide?.pendingUntil??ride.pendingUntil : previousDeadline) ?? Infinity) : undefined;
   const {committed,records} = await writeBatch(db,snapshot,intent,action,
     fresh ? viewQuery(db,userId,admin,safety) : null, validUntil);
   if (!committed) {

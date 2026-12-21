@@ -1,6 +1,8 @@
 "use client"
 import React,{useState,useEffect,useRef,useMemo,useEffectEvent} from "react"
 import {Radio,Navigation,Route,ArrowRight} from "lucide-react"
+import {createDispatch} from "./dispatch.js"
+import {allowAlerts,showAlert,dispatchSignal} from "./dispatch-health.js"
 import {parsePin} from "./geo.js"
 import {demoRoadGraph,compileTrips} from "./roads.js"
 import localRoads from "./local-roads.json"
@@ -30,12 +32,37 @@ export default function Driver({live,member,list,rides,groupId,limit,context,det
   const [fix,setFix]=useState(null)
   const [message,setMessage]=useState("")
   const [now,setNow]=useState(Date.now)
+  const [alerts,setAlerts]=useState(false)
+  const [fallback,setFallback]=useState(false)
+  const [notice,setNotice]=useState(null)
+  const ledger=useRef(null)
+  const notification=useRef(null)
+  const permission=useRef(0)
   const cancel=useRef(null)
+  function closeAlert(){
+    const current=notification.current
+    notification.current=null
+    try{current?.close()}catch{ /* already closed */ }
+  }
+  async function toggleAlerts(enabled){
+    const request=++permission.current
+    setAlerts(enabled)
+    setFallback(false)
+    setNotice(null)
+    closeAlert()
+    if(enabled&&live){
+      const granted=await allowAlerts(window.Notification)
+      if(permission.current===request)setFallback(!granted)
+    }
+  }
   const open=mode==="open"
   const stops=route.filter(s=>key(s))
   function stop(reason=""){
     cancel.current?.()
     cancel.current=null
+    ledger.current=null
+    closeAlert()
+    setNotice(null)
     setExpanded(null)
     setOnline(false)
     setFix(null)
@@ -55,41 +82,91 @@ export default function Driver({live,member,list,rides,groupId,limit,context,det
     }
     setExpanded(null)
     setFix(null)
+    ledger.current=createDispatch()
+    setNotice(null)
     setVisible(20);setMessage("");setIgnored(new Set());setNow(clock());setOnline(true)
   }
   useEffect(()=>{
     if(!online)return
-    function pause(){stopSession("You’re offline. Go online again when ready.")}
+    function pause(){dispatchSignal("offline");stopSession("You’re offline. Go online again when ready.")}
     function check(){if(document.hidden)pause()}
     if(document.hidden||!navigator.onLine){pause();return}
-    const tick=setInterval(()=>setNow(Date.now()),5000)
+    const tick=setInterval(()=>setNow(Date.now()),1000)
     const expiry=setTimeout(()=>stopSession("Your 30-minute session ended. Go online to continue."),1800000)
     window.addEventListener("pagehide",pause)
-    window.addEventListener("offline",pause)
     document.addEventListener("visibilitychange",check)
-    if(open&&live)cancel.current=trackPickup(navigator.geolocation,(point,at)=>setFix({point,at}),error=>stopSession(error))
     return ()=>{
+      closeAlert()
       cancel.current?.();cancel.current=null
       setFix(null)
       clearTimeout(expiry);clearInterval(tick)
-      window.removeEventListener("offline",pause)
       window.removeEventListener("pagehide",pause)
       document.removeEventListener("visibilitychange",check)
     }
   },[online,live,open])
+  const suspended=refreshing==="offline"||refreshing==="retry"
+  useEffect(()=>{
+    if(!online||!open||!live||suspended||document.hidden||!navigator.onLine)return
+    cancel.current=trackPickup(navigator.geolocation,(point,at)=>setFix({point,at}),error=>stopSession(error))
+    return ()=>{
+      cancel.current?.()
+      cancel.current=null
+      setFix(null)
+    }
+  },[online,open,live,suspended])
   const point=live?fix?.point:[.01,.005]
   const waiting=open&&!point
   const ready=online&&!waiting&&!problem&&!refreshing
   const match=useMemo(()=>online?createDriverMatcher(rides,member,{vehicle,memberships:list,groupId,limit,graph}):null,
     [online,rides,member,vehicle,list,groupId,limit,graph])
-  const options={mode,horizon,radius:range,point,route:stops,ignored,earliest,sortBy,routePins,maxDetourMinutes:cap}
-  const matches=ready?match(options,now):[]
+  const options=useMemo(()=>({mode,horizon,radius:range,point:live?fix?.point:[.01,.005],
+    route:route.filter(s=>key(s)),ignored,earliest,sortBy,routePins,maxDetourMinutes:cap}),
+    [mode,horizon,range,live,fix,route,ignored,earliest,sortBy,routePins,cap])
+  const matches=useMemo(()=>ready?match(options,now):[],[ready,match,options,now])
+  const deliver=useEffectEvent(()=>{
+    if(!online)ledger.current=null
+    if(!alerts||!ready||!matches.length||document.hidden||!navigator.onLine){
+      closeAlert()
+      setNotice(null)
+      return
+    }
+    const at=clock()
+    if(open&&live&&at-fix.at>=50000)return
+    const counts=ledger.current?.(matches,at)
+    if(!counts?.fresh){
+      if(notice&&(matches.length!==notice.rows.size||matches.some(r=>notice.rows.get(r.id)!==r.revision))){
+        closeAlert()
+        setNotice(null)
+      }
+      return
+    }
+    const {fresh,rematched}=counts
+    const count=(n,type)=>n?n+" "+type+" request"+(n===1?"":"s"):""
+    setNotice({rows:new Map(matches.slice(0,4096).map(r=>[r.id,r.revision])),
+      text:[count(fresh-rematched,"new"),count(rematched,"reopened")].filter(Boolean).join(" · ")})
+    if(fresh>rematched)dispatchSignal("new")
+    if(rematched)dispatchSignal("reopened")
+    closeAlert()
+    if(live)notification.current=showAlert(window.Notification)
+    if(live&&!notification.current)setFallback(true)
+    dispatchSignal(notification.current?"browser":"in_app")
+  })
+  useEffect(()=>{
+    // Cancel a queued notification if a newer projection arrives first.
+    const timer=setTimeout(()=>deliver(),0)
+    return ()=>clearTimeout(timer)
+  },[matches,alerts,ready,online])
+  useEffect(()=>{
+    if(!notice)return
+    const timer=setTimeout(()=>{setNotice(null);closeAlert()},8000)
+    return ()=>clearTimeout(timer)
+  },[notice])
   const ordering=open?(sortBy==="eta"&&matches.some(r=>r.pickupMinutes!=null)?"Pickup time first":"Nearest pickup first"):
     cap?"Smallest detour first":"Earliest departure first"
   function review(ride){
     if(!ready||document.hidden||!navigator.onLine||(open&&live&&clock()-fix.at>=50000))
       return stop("Location or connection expired. Go online to refresh.")
-    if(!match(options,clock()).some(row=>row.id===ride.id))return stop("This request is no longer in your time window.")
+    if(!match(options,clock()).some(row=>row.id===ride.id&&row.revision===ride.revision))return stop("This request is no longer in your time window.")
     stop("You went offline to review a request.")
     const selection={...ride}
     for(const field of ["pickupMetres","pickupMinutes","arrivalBand","routeFit"])delete selection[field]
@@ -97,7 +174,7 @@ export default function Driver({live,member,list,rides,groupId,limit,context,det
   }
   return <section className="drive">
     <div className="drive-title"><div><h1>Drive</h1><p>Find passengers in your community.</p></div>
-      <span className={online?"available":""}><Radio size={16}/>{online?"Online":"Offline"}</span></div>
+      <span className={online&&!suspended?"available":""}><Radio size={16}/>{suspended?"Paused":online?"Online":"Offline"}</span></div>
     <div className="drive-layout">
       <section className="drive-panel" aria-label="Availability">
         {online?<div className="drive-summary">
@@ -156,14 +233,18 @@ export default function Driver({live,member,list,rides,groupId,limit,context,det
         </fieldset>
         <p><b>Audience</b> · {context}</p>
         <button className="drive-link" onClick={leave}>Change groups in Explore</button>
-        <p>{open&&(live?"While online your location updates on this device only. ":"Demo uses a simulated location. ")}Stay on this screen for alerts. Going offline stops matching. Sessions end after 30 minutes.</p></>}
+        <p>{open&&(live?"While online your location updates on this device only. ":"Demo uses a simulated location. ")}Stay on this screen for alerts. Going offline stops matching. A brief connection loss pauses matching and location for up to 30 seconds. Both resume on reconnect. Sessions end after 30 minutes.</p></>}
+        <label className="request-alerts"><input type="checkbox" checked={alerts}
+          onChange={e=>toggleAlerts(e.target.checked)}/>Request alerts</label>
+        <p>{!live?"Demo alerts appear here only.":fallback?"Browser alerts unavailable. Alerts appear here only.":"Optional silent browser alerts hide trip details."} Keep Drive open. Turn off alerts anytime.</p>
         <button id="drive-availability" className={online?"outline":"primary"} onClick={()=>online?stop():begin()}>{online?"Go offline":"Go online"}</button>
         {message&&<p role="status">{message}</p>}
       </section>
       <section aria-label="Passenger requests" className="drive-feed">
         <h2>Passenger requests</h2>
         <p>Check requests only when parked. The passenger confirms your offer.</p>
-        <div className="drive-status" role="status">{!online?"Go online to see requests.":waiting?"Checking location…":refreshing?"Checking requests…":problem?"Refresh the board to reconnect.":matches.length?matches.length+" matching "+(matches.length===1?"request":"requests")+" · "+ordering:"No matches yet. Listening for new requests…"}</div>
+        {ready&&alerts&&notice&&matches.length>0&&<p className="drive-notice" role="status">{notice.text}</p>}
+        <div className="drive-status" role="status">{!online?"Go online to see requests.":refreshing==="offline"?"Connection lost. Location paused. Reconnecting for up to 30 seconds…":refreshing==="retry"?"Reconnecting… Requests are hidden until the board refreshes.":waiting?"Checking location…":refreshing?"Checking requests…":problem?"Refresh the board to reconnect.":matches.length?matches.length+" matching "+(matches.length===1?"request":"requests")+" · "+ordering:"No matches yet. Listening for new requests…"}</div>
         {ready&&open&&!matches.length&&next&&<button className="outline" onClick={()=>setExpanded(next)}>Expand to {next/1000} km</button>}
         {matches.slice(0,visible).map((r,i)=><article key={r.id} className="drive-card">
           <div className="drive-row"><b>{new Date(r.date+"T"+r.time+":00+05:30").toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})} IST</b>

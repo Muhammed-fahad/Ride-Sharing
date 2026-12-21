@@ -32,12 +32,17 @@ export function independentChange(action, state, original, next) {
   return {post, id, ownerId, notice, beforeRide:original.get(id)};
 }
 
-export function reserveHead(db, change, prior, nonce, intent, now) {
+export function reserveHead(db, change, prior, nonce, intent, now, validUntil) {
+  // A queued batch can outlive its validation. Evaluate the deadline on D1
+  // when reserving the head, so an expired action writes no notice or receipt.
+  const guard = validUntil === undefined ? "" :
+    " AND ROUND((julianday('now') - 2440587.5) * 86400000) < ?";
+  const args = validUntil === undefined ? [] : [validUntil];
   if (!change) return {
     token:nonce,
     statement: prior
-      ? db.prepare("UPDATE community_records SET payload=? WHERE id='head' AND payload=?").bind(nonce,prior)
-      : db.prepare("INSERT OR IGNORE INTO community_records(id,payload) VALUES('head',?)").bind(nonce)
+      ? db.prepare("UPDATE community_records SET payload=? WHERE id='head' AND payload=?" + guard).bind(nonce,prior,...args)
+      : db.prepare("INSERT OR IGNORE INTO community_records(id,payload) SELECT 'head',? WHERE 1" + guard).bind(nonce,...args)
   };
   const epoch = prior.split("|")[0];
   const prefix = epoch + "|";
@@ -52,8 +57,8 @@ export function reserveHead(db, change, prior, nonce, intent, now) {
     ? " AND NOT EXISTS(SELECT 1 FROM community_records WHERE id=? AND json_extract(payload,'$.until')>?)" : "";
   const statement = db.prepare(
     "UPDATE community_records SET payload=? WHERE id='head' AND " +
-    "(payload=? OR (substr(payload,1,length(?))=? AND " + check + "))" + receipt
-  ).bind(token, prior, prefix, prefix, ...bindings, ...(intent?[intent.id,now]:[]));
+    "(payload=? OR (substr(payload,1,length(?))=? AND " + check + "))" + receipt + guard
+  ).bind(token, prior, prefix, prefix, ...bindings, ...(intent?[intent.id,now]:[]), ...args);
   return {token,statement};
 }
 

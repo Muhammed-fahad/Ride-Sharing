@@ -2,6 +2,7 @@
 import StopInput from "./StopInput.jsx"
 import JourneySummary from "./JourneySummary.jsx"
 import {pendingBookings,dismissBooking} from "./recovery.js"
+import {dispatchSignal,retryDelay} from "./dispatch-health.js"
 import Driver from "./Driver.jsx"
 import Mobile from "./Mobile.jsx"
 import {translate} from "./journey.js"
@@ -10,6 +11,7 @@ import StopMap from "./StopMap.jsx"
 import {usePickup} from "./usePickup.js"
 import { ReportRide, Reports } from "./Reports.jsx"
 import { stopTime } from "./timetable.js"
+import {boardSession} from "./board-session.js"
 import { sendBoard } from "./board-client.js"
 import {searchScope} from './scope.js'
 import {discover} from "./feed.js"
@@ -17,7 +19,7 @@ import Directory from "./Directory.jsx";
 import { init } from "./directory.js";
 
 import RideEditor from "./RideEditor.jsx"
-import React, { useState as state, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   CirclePlus,Compass,SlidersHorizontal,MessageSquarePlus,
   CarFront,
@@ -47,7 +49,6 @@ import {
   current,
   area,
   examples,
-  kinds,
 
   stops,
   key,
@@ -139,25 +140,11 @@ const initials = (p) =>
     .join("")
     .toUpperCase();
 const opts = (items) =>
-  items.map((x, i) => (
+  items.map((x) => (
     <option key={x} value={x}>
       {x}
     </option>
   ));
-function Field({ label, items, value, onChange, name }) {
-  return (
-    <label>
-      {label}
-      <select
-        name={name}
-        value={value}
-        onChange={(e) => onChange?.(e.target.value)}
-      >
-        {opts(items)}
-      </select>
-    </label>
-  );
-}
 const demoReviewer = id => ["0","5","6"].includes(id)
 function demo() {
   let s = JSON.parse(localStorage.getItem("wayfolk-v1") || "null") || seed();
@@ -173,12 +160,13 @@ function demo() {
   return s;
 }
 export default function Page() {
-  const [pending,setPending]=state([])
-  const [notice,setNotice]=state("")
-  const [drive,setDrive]=state(false)
-  const [online,setAvailable]=state(false)
-  const [checking,setChecking]=state(false)
+  const [pending,setPending]=useState([])
+  const [notice,setNotice]=useState("")
+  const [drive,setDrive]=useState(false)
+  const [online,setAvailable]=useState(false)
+  const [checking,setChecking]=useState(false)
   const firstRead=useRef(false)
+  const channel=useRef(null)
   function setOnline(value){
     firstRead.current=value
     setChecking(value)
@@ -186,34 +174,34 @@ export default function Page() {
     if(value)E("")
   }
   function exitDrive(){setOnline(false);setDrive(false)}
-  const [language,setLanguage]=state("en")
+  const [language,setLanguage]=useState("en")
   const tr=label=>translate(language,label)
   const pickupRef=useRef(null)
-  const [live, L] = state(false),
-    [id, I] = state("0"),
-    [data, D] = state(() => view(seed(), "0", true)),
-    [tab, T] = state("offer"),
-    [mine, M] = state(false),
-    [modal, B] = state(""),
-    [selected, R] = state(null),
-    [error, E] = state(""),
-    [busy, Y] = state(false),
-    [msg, N] = state("");
-  const [from, F] = state(start),
-    [to, O] = state(end),
-    [when, W] = state(day(1)),
-    [limit, A] = state(3),
-    [vehicle, V] = state("Any vehicle"),
-    [kind, K] = state("offer");
-  const [fullRoute,setFullRoute]=state(false)
-  const [extra,setExtra]=state("")
+  const [live, L] = useState(false),
+    [id, I] = useState("0"),
+    [data, D] = useState(() => view(seed(), "0", true)),
+    [tab, T] = useState("offer"),
+    [mine, M] = useState(false),
+    [modal, B] = useState(""),
+    [selected, R] = useState(null),
+    [error, E] = useState(""),
+    [busy, Y] = useState(false),
+    [msg, N] = useState("");
+  const [from, F] = useState(start),
+    [to, O] = useState(end),
+    [when, W] = useState(day(1)),
+    [limit, A] = useState(3),
+    [vehicle, V] = useState("Any vehicle"),
+    [kind, K] = useState("offer");
+  const [fullRoute,setFullRoute]=useState(false)
+  const [extra,setExtra]=useState("")
   const directOnly=tab==="offer" && fullRoute
   const maxDetourMinutes=tab==="offer" && extra!=="" ? Number(extra) : undefined
-  const [filterOpen,setFilterOpen]=state(false)
+  const [filterOpen,setFilterOpen]=useState(false)
   const resultsRef=useRef(null)
   const dialogRef=useRef(null)
   const opener=useRef(null)
-  const [recheck,setRecheck]=state(false)
+  const [recheck,setRecheck]=useState(false)
   useEffect(()=>{
     if(!modal||modal==='post')return
     const prior=opener.current, box=dialogRef.current
@@ -223,15 +211,15 @@ export default function Page() {
     return ()=>{document.body.style.overflow=scroll;(prior?.isConnected?prior:document.getElementById("drive-availability"))?.focus?.({preventScroll:true})}
   },[modal])
   const lock=useRef(false);
-  const [groupId,setGroupId]=state('discover')
-  const [exactFrom,setExactFrom]=state(false),[exactTo,setExactTo]=state(false)
+  const [groupId,setGroupId]=useState('discover')
+  const [exactFrom,setExactFrom]=useState(false),[exactTo,setExactTo]=useState(false)
   const dateRef=useRef(null)
-  const [search, setSearch] = state(false);
-  const [idx, G] = state(0),
-    [directory, showDir] = state(false);
+  const [search, setSearch] = useState(false);
+  const [idx, G] = useState(0),
+    [directory, showDir] = useState(false);
   const { me, rides } = data,
-    member = current(me, idx),
-    list = groups(me);
+    member = React.useMemo(()=>current(me,idx),[me,idx]),
+    list = React.useMemo(()=>groups(me),[me]);
   const gps=usePickup(!drive&&!!member&&!mine&&!directory&&tab==="offer"&&(!modal||modal==="ride"),live,()=>{
     setSearch(true)
     setExactFrom(false)
@@ -245,7 +233,7 @@ export default function Page() {
     ...(member?.parent ? [scope[5]] : []),
   ];
   const nearLimit=member?.lat!=null||member?.demo&&hubs.includes(member?.area)?3:1
-  const eligible=React.useMemo(()=>discover(rides,member,{tab,limit,vehicle,maxDetourMinutes,search:false,memberships:list,groupId}).rides,[data,idx,tab,limit,vehicle,groupId,maxDetourMinutes])
+  const eligible=React.useMemo(()=>discover(rides,member,{tab,limit,vehicle,maxDetourMinutes,search:false,memberships:list,groupId}).rides,[rides,member,list,tab,limit,vehicle,groupId,maxDetourMinutes])
   const suggestions = [
     ...new Set(
       [...list.map((x) => x.co), ...places, ...eligible.flatMap(stops)].filter(
@@ -267,56 +255,6 @@ export default function Page() {
   function profile() {
     open("profile");
   }
-  useEffect(() => {
-    try {
-      const saved=localStorage.getItem("wayfolk-language")
-      if(["ta","kn"].includes(saved))setLanguage(saved)
-      D(view(demo(), "0", true));
-      if(sessionStorage.getItem('wayfolk-board')==='live')switchBoard(true);
-    }catch{E("Unable to read demo data. Check browser storage. Your saved data has not been replaced.")}
-
-  }, []);
-  useEffect(() => {
-    if (msg) {
-      let t = setTimeout(() => N(""), 3500);
-      return () => clearTimeout(t);
-    }
-  }, [msg]);
-  useEffect(()=>{
-    if(modal||busy||!me)return
-    let disposed=false,reading=false
-    const ctrl=new AbortController()
-    async function refresh(){
-      if(document.hidden||lock.current||disposed||reading)return
-      reading=true
-      try{
-        let d
-        if(live){
-          const res=await fetch('/api/board',{method:'POST',headers:{'Content-Type':'application/json','x-wayfolk':'1'},body:'{"op":"read"}',signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(12000)])})
-          if(!disposed&&(res.status===401||res.status===403))return requireMobile()
-          if(!res.ok)throw Error()
-          d=await res.json()
-        }else d=view(demo(),id,id==='0',demoReviewer(id))
-        if(disposed||lock.current)return
-        const next=groups(d.me).findIndex(g=>g.gid===member?.gid)
-        if(next<0){exitDrive();G(0);setGroupId(groups(d.me)[0]?.gid??"discover");N("Membership changed. Check your community.");setSearch(false);A(0);if(!groups(d.me).length)showDir(true)}else G(next)
-        D(d)
-        if(online)setChecking(false)
-      }catch{
-        if(!disposed){
-          if(online)setOnline(false)
-          E('Could not refresh. Check your connection and refresh again.')
-        }
-      }finally{reading=false}
-    }
-    const deadline=Math.min(...rides.filter(r=>!r.past && r.status==="Pending").map(r=>r.pendingUntil))
-    const expiry=Number.isFinite(deadline) && deadline>Date.now() && setTimeout(refresh,Math.min(2147483647,Math.max(100,deadline-Date.now()+100)))
-    if(online&&firstRead.current){firstRead.current=false;refresh()}
-    const interval=setInterval(refresh,online?10000:30000)
-    window.addEventListener('focus',refresh)
-    window.addEventListener('storage',refresh)
-    return ()=>{disposed=true;clearTimeout(expiry);ctrl.abort();clearInterval(interval);window.removeEventListener('focus',refresh);window.removeEventListener('storage',refresh)}
-  },[live,id,modal,busy,member?.gid,!!me,data,online])
   function requireMobile(){
     exitDrive();setPending([]);setNotice("")
     gps.clear();R(null);N("");L(false);I("0");D(view(seed(),"0",true))
@@ -339,7 +277,8 @@ export default function Page() {
     try {
       let d;
       if (real) {
-        d = await sendBoard(a)
+        if(switching||!channel.current)channel.current=boardSession()
+        d = await sendBoard(a,channel.current)
       } else {
         let s = demo();
         if (a.op !== "read") update(s, user, a, user === "0",demoReviewer(user));
@@ -408,6 +347,124 @@ export default function Page() {
     if(real){setRecheck(false);return open("mobile")}
     act({ op: "read" }, "", false, user, true);
   }
+  const restoreBoard=React.useEffectEvent(()=>{
+    try {
+      const saved=localStorage.getItem("wayfolk-language")
+      if(["ta","kn"].includes(saved))setLanguage(saved)
+      D(view(demo(), "0", true));
+      if(sessionStorage.getItem('wayfolk-board')==='live')switchBoard(true);
+    }catch{E("Unable to read demo data. Check browser storage. Your saved data has not been replaced.")}
+
+  })
+  useEffect(()=>{
+    let active=true
+    queueMicrotask(()=>{if(active)restoreBoard()})
+    return ()=>{active=false}
+  },[]);
+  useEffect(() => {
+    if (msg) {
+      let t = setTimeout(() => N(""), 3500);
+      return () => clearTimeout(t);
+    }
+  }, [msg]);
+  const authLost=React.useEffectEvent(requireMobile)
+  const leaveDrive=React.useEffectEvent(exitDrive)
+  const endSession=React.useEffectEvent(()=>setOnline(false))
+  useEffect(()=>{
+    if(modal||busy||!me)return
+    let disposed=false,reading=false,retryTimer,attempt=0,offlineTimer
+    let networkPaused=false,generation=0,resumeBy=0
+    function endOutage(){
+      if(disposed||!networkPaused)return
+      dispatchSignal("stopped")
+      endSession()
+      E("Connection lost. Go online again when connected.")
+    }
+    function disconnect(){
+      if(!online||networkPaused)return
+      generation++
+      reading=false
+      networkPaused=true
+      clearTimeout(retryTimer)
+      retryTimer=undefined
+      setChecking("offline")
+      dispatchSignal("offline")
+      resumeBy=Date.now()+30000
+      offlineTimer=setTimeout(endOutage,30000)
+    }
+    function reconnect(){
+      if(!networkPaused||document.hidden||!navigator.onLine)return
+      clearTimeout(offlineTimer)
+      if(Date.now()>=resumeBy)return endOutage()
+      networkPaused=false
+      setChecking("retry")
+      refresh()
+    }
+    const ctrl=new AbortController()
+    async function refresh(){
+      if(document.hidden||lock.current||disposed||reading||retryTimer||networkPaused)return
+      const session=generation
+      let failure=0
+      reading=true
+      try{
+        let d
+        if(live){
+          const res=await channel.current('/api/board',{method:'POST',headers:{'Content-Type':'application/json','x-wayfolk':'1'},body:'{"op":"read"}',signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(12000)])})
+          if(disposed||session!==generation)return
+          if(res.status===401||res.status===403){
+            if(online)dispatchSignal("access_lost")
+            return authLost()
+          }
+          failure=res.ok?400:res.status
+          if(!res.ok)throw Error()
+          d=await res.json()
+        }else d=view(demo(),id,id==='0',demoReviewer(id))
+        if(disposed||lock.current||session!==generation)return
+        const next=groups(d.me).findIndex(g=>g.gid===member?.gid)
+        if(next<0){leaveDrive();G(0);setGroupId(groups(d.me)[0]?.gid??"discover");N("Membership changed. Check your community.");setSearch(false);A(0);if(!groups(d.me).length)showDir(true)}else G(next)
+        D(d)
+        if(online){
+          if(attempt||generation)dispatchSignal("recovered")
+          setChecking(false)
+        }
+      }catch{
+        if(!disposed&&session===generation){
+          if(online){
+            const delay=retryDelay(++attempt,failure)
+            if(delay!==null){
+              dispatchSignal("retry")
+              setChecking("retry")
+              retryTimer=setTimeout(()=>{retryTimer=undefined;refresh()},delay)
+              return
+            }
+            dispatchSignal("stopped")
+            endSession()
+          }
+          E('Could not refresh. Check your connection and refresh again.')
+        }
+      }finally{if(session===generation)reading=false}
+    }
+    const deadline=Math.min(...rides.filter(r=>!r.past && r.status==="Pending").map(r=>r.pendingUntil))
+    const expiry=Number.isFinite(deadline) && deadline>Date.now() && setTimeout(refresh,Math.min(2147483647,Math.max(100,deadline-Date.now()+100)))
+    window.addEventListener("offline",disconnect)
+    window.addEventListener("online",reconnect)
+    if(online&&firstRead.current){firstRead.current=false;refresh()}
+    const interval=setInterval(refresh,online?10000:30000)
+    window.addEventListener('focus',refresh)
+    window.addEventListener('storage',refresh)
+    return ()=>{
+      disposed=true
+      clearTimeout(offlineTimer)
+      clearTimeout(retryTimer)
+      clearTimeout(expiry)
+      ctrl.abort()
+      clearInterval(interval)
+      window.removeEventListener("offline",disconnect)
+      window.removeEventListener("online",reconnect)
+      window.removeEventListener("focus",refresh)
+      window.removeEventListener("storage",refresh)
+    }
+  },[live,id,modal,busy,member?.gid,me,rides,online])
   function post(k){exitDrive();K(k);open('post')}
  function submit(e){
    e.preventDefault()
@@ -882,8 +939,8 @@ function StopNote({ride:r}) {
   </small>
 }
 function Ride({ r, act, from, to, data, live, busy }) {
-  const [cancel, C] = state(false);
-  const [elapsed, setElapsed] = state(false)
+  const [cancel, C] = useState(false);
+  const [elapsed, setElapsed] = useState(false)
   useEffect(() => {
     if (r.past) return
     const deadline = r.pendingUntil ?? departure(r)

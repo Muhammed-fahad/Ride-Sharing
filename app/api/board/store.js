@@ -1,6 +1,6 @@
 import {commandRows} from "./commands.js";
 import {independentChange,reserveHead,appendNotice} from "./parallel.js";
-import { day, view, update } from "../../model.js";
+import { day, departure, view, update } from "../../model.js";
 
 // Read one consistent snapshot. Retain the original board as a read-only migration source.
 const legacySQL = ` UNION ALL SELECT 'legacy',data FROM board WHERE id=1
@@ -130,7 +130,7 @@ export async function commitState(db, snapshot, intent, action) {
   return (await writeBatch(db,snapshot,intent,action)).committed;
 }
 
-async function writeBatch(db, { state, original, partial }, intent, action, responseQuery) {
+async function writeBatch(db, { state, original, partial }, intent, action, responseQuery, validUntil) {
   if (partial && !["post","join"].includes(action?.op)) throw Error("Incomplete board");
   const next = new Map();
   for (const [id, p] of Object.entries(state.users))
@@ -157,7 +157,7 @@ async function writeBatch(db, { state, original, partial }, intent, action, resp
   }
   const change = independentChange(action,state,original,next);
   const now = Date.now();
-  const {token,statement} = reserveHead(db,change,original.get("head"),crypto.randomUUID(),intent,now);
+  const {token,statement} = reserveHead(db,change,original.get("head"),crypto.randomUUID(),intent,now,validUntil);
   const changes = [statement];
   // D1 batches are atomic. All mutations use this writer's unique revision as a condition.
   const guard = "(SELECT payload FROM community_records WHERE id='head')=?";
@@ -269,6 +269,11 @@ export async function handleBoard(req, db, user, admin, safety = admin) {
   const snapshot = await readForAction(db,userId,action,intent?.id);
   const repeated = await replay(db,snapshot, intent, userId, admin, safety);
   if (repeated) return repeated;
+  // Use the stored hold before approval removes it, or the newly generated
+  // deadline after a join. Never trust a deadline supplied by the client.
+  const responding = action.op==="approve" || action.op==="join";
+  const ride = responding && snapshot.state.rides.find(r=>r.id===action.id);
+  const previousDeadline = ride?.pendingUntil;
   try {
     update(snapshot.state, userId, action, admin, safety, snapshot.sweepTime);
   } catch (e) {
@@ -278,8 +283,10 @@ export async function handleBoard(req, db, user, admin, safety = admin) {
     );
   }
   const fresh = action.op==="post" || action.op==="join";
+  const validUntil = ride ? Math.min(departure(ride),
+    (action.op==="join" ? ride.pendingUntil : previousDeadline) ?? Infinity) : undefined;
   const {committed,records} = await writeBatch(db,snapshot,intent,action,
-    fresh ? viewQuery(db,userId,admin,safety) : null);
+    fresh ? viewQuery(db,userId,admin,safety) : null, validUntil);
   if (!committed) {
     if (intent) {
       const current = await readForAction(db,userId,action,intent.id);

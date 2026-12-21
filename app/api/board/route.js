@@ -14,6 +14,17 @@ async function serve(req) {
     return new Response(null, { status: 401 });
   if (!(await isVerified(env.DB, user.userId)))
     return Response.json({code:"VERIFY_MOBILE",error:"Verify your mobile number to open the community board."},{status:403});
+  // Bind requests to a random tab nonce. This is a continuity check only.
+  const nonce=req.headers.get("X-Wayfolk-Session")
+  const previous=req.headers.get("X-Wayfolk-Viewer")
+  let viewer
+  if(nonce){
+    if(!/^[a-f0-9-]{36}$/.test(nonce))return new Response(null,{status:401})
+    const bytes=await crypto.subtle.digest("SHA-256",
+      new TextEncoder().encode(JSON.stringify(["wayfolk.viewer",nonce,user.userId])))
+    viewer=Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,"0")).join("")
+  }
+  if(previous&&previous!==viewer)return new Response(null,{status:401})
   const digest = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(user.email.trim().toLowerCase()),
@@ -23,5 +34,7 @@ async function serve(req) {
       x.toString(16).padStart(2, "0"),
     ).join("") ===
     "352b3dbbd2f7c710705cde95003d9c9b21adf40ffb4e98b1c2f7f7bdade70902";
-  return handleBoard(req, env.DB, user, admin, admin || canReview(user.userId, env.WAYFOLK_REVIEWER_IDS));
+  const response=await handleBoard(req, env.DB, user, admin, admin || canReview(user.userId, env.WAYFOLK_REVIEWER_IDS));
+  if(viewer&&response.ok)response.headers.set("X-Wayfolk-Viewer",viewer)
+  return response
 }

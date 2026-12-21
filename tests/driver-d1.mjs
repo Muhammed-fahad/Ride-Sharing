@@ -53,7 +53,7 @@ try {
   }
   // Even if a nonstandard client includes its device position in the reply,
   // only public passenger pins belong in the persisted ride or board views.
-  const join=(user,activeId="team",ride=id)=>run(user,{op:"join",id:ride,revision:0,activeId,
+  const join=(user,activeId="team",ride=id,revision=0)=>run(user,{op:"join",id:ride,revision,activeId,
     from:start,to:end,driverLocation:[0.011789,0.009876]});
   const hidden=await ok(read("outsider"));
   assert.deepEqual(hidden.rides,[]);
@@ -109,6 +109,61 @@ try {
   assert.doesNotMatch(JSON.stringify(confirmed),/driverLocation|0\.011789|0\.009876/);
   const records=await db.prepare("SELECT payload FROM community_records").all();
   assert.doesNotMatch(JSON.stringify(records.results),/0\.005123|0\.008234|driverLocation|0\.011789|0\.009876/);
+  // A withdrawal reopens the seat, but cannot resurrect a stale response.
+  const leave=run(drivers[winner],{op:"leave",id,revision:2});
+  const [reopened]=(await ok(leave)).rides;
+  assert.equal(reopened.revision,3);
+  assert.equal(reopened.status,undefined);
+  assert.equal((await attempts[loser]()).status,400);
+  const respond=(index,revision)=>join(drivers[index],"team",id,revision);
+
+  // Simulate validation before a queued batch crosses a deadline. Only the
+  // application clock moves. Miniflare's D1 clock remains independent.
+  const staleClock=async command=>{
+    const clock=Date.now;
+    Date.now=()=>clock()-20*60000;
+    try {return await command();}
+    finally {Date.now=clock;}
+  };
+  const recordsNow=async()=>(await db.prepare("SELECT id,payload FROM community_records ORDER BY id").all()).results;
+  const openRows=await recordsNow();
+  const retry=respond(loser,3);
+  assert.equal((await staleClock(retry)).status,409);
+  assert.deepEqual(await recordsNow(),openRows);
+  assert.equal((await ok(retry)).rides[0].revision,4);
+
+  // D1 must reject a late approval even when the worker clock looks valid.
+  await db.prepare("UPDATE community_records SET payload=json_set(payload,'$.pendingUntil',?) WHERE id=?")
+    .bind(Date.now()-60000,"rides/"+id).run();
+  const expiredRows=await recordsNow();
+  const late=run("passenger",{op:"approve",id,revision:4,pendingUntil:Date.now()+999999});
+  assert.equal((await staleClock(late)).status,409);
+  assert.deepEqual(await recordsNow(),expiredRows);
+  assert.equal((await late()).status,400);
+  const [rematch]=(await ok(read(drivers[winner]))).rides;
+  assert.equal(rematch.revision,5);
+  assert.equal(rematch.status,undefined);
+  assert.equal(rematch.peer,undefined);
+  assert.deepEqual((await ok(read("outsider"))).rides,[]);
+  assert.equal((await respond(winner,3)()).status,400);
+  const replacement=respond(winner,5);
+  const [held]=(await ok(replacement)).rides;
+  assert.equal(held.revision,6);
+  assert.equal(held.status,"Pending");
+  assert.deepEqual((await ok(retry)).rides,[]);
+  assert.equal((await late()).status,400);
+  assert.equal((await snapshot()).users.passenger.activity.filter(n=>n.id==="expiry/"+id+"/4").length,1);
+
+  // Lost response followed by cancellation and a retry. No request, notice,
+  // or response may be recreated even if the original join is replayed.
+  const cancel=run("passenger",{op:"cancel",id,revision:6});
+  assert.deepEqual((await ok(cancel)).rides,[]);
+  const cancelled=await recordsNow();
+  for(const cmd of [replacement,cancel,leave,approve,retry,post])
+    assert.deepEqual((await ok(cmd)).rides,[]);
+  assert.equal((await respond(loser,6)()).status,400);
+  assert.deepEqual(await recordsNow(),cancelled);
+  console.log("D1 dispatch deadlines, withdrawal, expiry, rematching and cancellation during replay passed.");
   console.log("D1 passenger request, coarse pickup, hidden audience, concurrent driver responses, passenger-only approval and replay passed.");
 } finally {
   await mf.dispose();

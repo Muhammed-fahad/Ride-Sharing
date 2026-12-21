@@ -145,3 +145,19 @@ On the demo board, choose Drive → Route Ride → Try demo route → Go online.
 The hosted road file ships empty. Hosted matching therefore uses nearest pickups and exact route stops until a vetted network is configured. No background notification, external location service, new secret, database migration or dependency is included. Roll back with the Sprint 9 source while retaining D1 records, settings and verification. Recheck visibility and bookings after rollback.
 
 Run npm run verify with Node 24. To repeat the isolated matching comparison, run node tests/matching-performance.mjs /path/to/extracted/sprint9/Wayfolk with a trusted Sprint 9 source directory. It imports the reference matcher and checks ordered IDs for each query before reporting local timings.
+
+## Sprint 11 · Foreground dispatch and recovery
+
+In Drive, select the vehicle, route or radius and departure window. Turn on **Request alerts** if desired, then choose Go online. Review only when parked. The app groups new matches and flags previously seen requests that reopen after a hold ends. The passenger must still approve a driver's offer. A match is never a reservation.
+
+The active screen refreshes the board about every 10 seconds, plus focus and relevant storage events. Location, filters and ignored requests remain on the device. Browser notices are optional, silent and generic. They contain no passenger, route, price or pickup information. Demo mode and browsers without notification support use in-app notices. Uncheck Request alerts to stop notices. A new Drive session or another tab may alert again. A session tracks at most 4,096 unexpired request IDs. Extra matches remain visible without additional alerts.
+
+A temporary read failure hides results. The app retries after 2, 4 and 8 seconds. A network disconnect pauses GPS and matching. Returning within 30 seconds while Drive stays visible requires a successful board read and, for Open Ride, a fresh location. After a longer disconnect choose Go online again. Hiding the page, leaving Drive, going offline or reaching the 30-minute limit ends availability. There is no background push delivery.
+
+The hosted API checks account continuity on marked requests and checks offer deadlines against database time at write reservation. Passenger confirmation, permission checks and idempotent booking retries still apply. A changed account must reopen the board. No schema migration, provider key or additional dependency is required.
+
+### Monitoring and rollback
+
+The browser emits local JSON events named wayfolk.dispatch with a fixed signal. A browser signal means the notification constructor succeeded. It cannot prove that the driver saw it. Save only the relevant JSON lines in a private file and run Node 24 with `node scripts/dispatch-report.mjs < events.jsonl` in a shell supporting redirection. This reports batch counts and flags stopped sessions or ten or more retry events in the selected window. These are local investigation cues. No central collection or paging is enabled.
+
+For a UI regression, disable alerts and restore the previous client while retaining server deadline and identity checks. Preserve D1 data and booking receipts. Recheck visibility, expiration and account switching before resuming. Use the dev branch for verification and obtain separate approval for each promotion.

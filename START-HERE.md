@@ -8,10 +8,14 @@ Use Node 24 and npm in this folder. Run npm ci once on a fresh copy. Run npm run
 
 Run npm run dev for the local demo. The demo stores fictional members and rides in the current browser. It cannot sync across devices. The hosted Community board requires trusted sign-in, D1 and personal mobile verification. Keep the local server private. Editing this copy has no effect on the hosted app.
 
+## Current ride privacy
+
+Search one approved community at a time with exact ordered stops, a date and a pickup time within 30 minutes. Matching members see an anonymous leg. Names, meeting points and pins are shared after approval. A pending response does not reserve a seat. Separate passengers can book non-overlapping legs. Location-only discovery and wider audiences remain disabled. Earlier walkthroughs describe historical behaviour.
+
 ## What to review
 
 - app/page.jsx and app/RideEditor.jsx handle posting, search filters, membership choice, booking actions and updates.
-- app/feed.js scores place names and checks intermediate stops in travel order. It searches joined groups by default. Select Around to include nearby offers within the poster's audience.
+- app/feed.js scores place names and checks intermediate stops in travel order. The active board applies app/private-board.js before results reach the browser.
 - app/model.js applies ride permissions, validates dates in IST, checks booking revisions and records private updates. Confirmation closes overlapping posts and withdraws competing responses for both participants. The full estimated trip counts even for intermediate pickups. Adjacent rides are allowed. No transfer time is added.
 - app/directory.js manages membership, moderation, merges and invitations.
 - app/api/board/store.js reads the board and writes changed records together. Apply drizzle migrations in sequence before serving the new code. The first successful mutation imports the old board. The old row stays as a snapshot and does not receive later updates. Back up the current database before rollout or rollback. An older server would read obsolete data.
@@ -175,3 +179,27 @@ Run `node scripts/metrics.mjs < window.jsonl` on a restricted workstation using 
 A server-generated trace ID connects identity, mobile verification and handler timing to the HTTP result. A successful stage can still return a refusal. Check the response status separately. Client signals cover render failures, uncaught errors, rejected promises and navigation load times of at least four seconds. Repeated client signals are limited to once per category per ten seconds. No raw stack, message, location or account identifier belongs in these events. Timing, logging and trace generator failures must leave application outcomes intact.
 
 The command retains its working data only in process memory. Browser signals stay local. There is no browser event upload, external monitoring vendor, continuous central dashboard or pager. Limit source access to authorized operators, discard temporary event files after review and verify platform log retention before enabling a production collector.
+
+## Sprint 13 operator checks
+
+Use Node 24 in an access-controlled local directory. Keep generated reports outside the repository. The commands below write only the redirected output. The HTML contains no scripts and makes no network requests.
+
+```sh
+node scripts/dashboard.mjs --drills > ../drills.html
+node scripts/dashboard.mjs --window < ../sanitized.jsonl > ../snapshot.html
+node scripts/dashboard.mjs --check < ../sanitized.jsonl
+```
+
+Open the synthetic exercises and compare Baseline, Slow board, Failure burst and Recovery. Expand each operator check before acting. Treat an empty endpoint or missing spans as an evidence gap. Confirm expected traffic and reproduce with a synthetic account. Never widen the community audience to address empty results.
+
+Use one bounded collection interval per input. The report cannot infer timestamps or detect a stale file. The check command prints fixed findings ordered by severity. Exit codes are 2 for critical, 1 for warning, 3 for suppressed, 0 for within thresholds and 64 for invalid usage. No notification or rollback happens automatically.
+
+At 100 or more requests per endpoint, review 5xx at 1%, conflicts at 10%, total 4xx at 50% or p95 above 1,500 ms for board and 5,000 ms for mobile. A 409 also counts as a 4xx. Missing HTTP is critical for telemetry. A missing sample is never evidence of a service outage. Validate a second complete window after mitigation and check booking receipts before retrying writes.
+
+For a synthetic search drill, enable the current browser tab with `sessionStorage.setItem("wayfolk-search-diagnostics","on")`. Submit searches manually. Only the fixed matched_search or empty_search signal goes to the browser console. Counts reflect eligible matches before local vehicle and detour filters. Refreshes and failed submissions are excluded. Disable with `sessionStorage.removeItem("wayfolk-search-diagnostics")`. At least 100 empty searches with no match trigger a coverage warning. These counts cannot measure fleet-wide demand.
+
+### Access and retention
+
+Today the operator uses their local workstation account. A generated file has no separate login. Keep source events in memory where possible, delete temporary inputs and reports after review and do not upload them. Before any shared collector, require organization sign-in with MFA, a separate read-only operations role, audited access and a tested revocation process. Proposed maximum retention is 24 hours for sanitized events and 30 days for daily anonymous aggregates. Verify automated deletion, backups and vendor terms before activation. These shared controls are release gates and have not been deployed.
+
+For a faulty report, stop the local command and disable the tab flag. For a client regression, restore the verified pre-dashboard dev revision with current privacy protections. Keep D1 and its receipts intact. Check anonymous search, pending responses and mobile verification again before resuming.

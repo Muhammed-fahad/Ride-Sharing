@@ -114,7 +114,7 @@ export async function report(lines){
 }
 
 // Bound the input buffer even for an arbitrarily long line without a newline.
-async function* readLines(input){
+export async function* readLines(input){
   let line=""
   for await(const chunk of input.setEncoding("utf8")){
     const parts=chunk.split("\n")

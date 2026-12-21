@@ -1,8 +1,12 @@
 # Wayfolk · Development
 
-This branch contains the Sprint 12 community ride-sharing app. Start with [the product guide](START-HERE.md) and [the promotion policy](ENVIRONMENTS.md).
+This branch contains the Sprint 13 community ride-sharing app. Start with [the product guide](START-HERE.md) and [the promotion policy](ENVIRONMENTS.md).
 
 Use Node 24. Run `npm ci`, then `npm run dev` and choose Demo board for synthetic data. Use `npm run verify` for the release checks, unit and local D1 suites, load simulations and build. Hosted identity and SMS verification need separate configuration. No production credentials belong in this repository.
+
+## Local monitoring
+
+Run `npm run --silent monitor -- --drills > drills.html` and open the resulting file in a browser. The eight exercises are synthetic and work offline. See [operator checks and retention](START-HERE.md#sprint-13-operator-checks) for local input and alert handling.
 
 ## Framework notes
 

@@ -3,7 +3,7 @@ import {restoreDemoPins} from "./demo-pins.js"
 import StopInput from "./StopInput.jsx"
 import JourneySummary from "./JourneySummary.jsx"
 import {pendingBookings,dismissBooking} from "./recovery.js"
-import {dispatchSignal,retryDelay} from "./dispatch-health.js"
+import {dispatchSignal,retryDelay,searchOutcome} from "./dispatch-health.js"
 import Driver from "./Driver.jsx"
 import Mobile from "./Mobile.jsx"
 import {translate} from "./journey.js"
@@ -266,6 +266,7 @@ export default function Page() {
     Y(true);
     E("");
     if (a.op !== "post") a.activeId = a.op==="join" ? selected?.viaGroup?.gid : member?.gid;
+    const explicitSearch = a.op==="read" && a.query===query
     if (!switching && (a.op==="read"||a.op==="join"||a.op==="reportRide")) a.query??=a.op==="read"?activeQuery:selected?.query??activeQuery
     try {
       let d;
@@ -281,6 +282,7 @@ export default function Page() {
       if(switching)try{sessionStorage.setItem('wayfolk-board',real?'live':'demo')}catch{}
       L(real);
       I(user);
+      if(explicitSearch)searchOutcome(d.rides)
       D(d);
       B("");
       const gs = groups(d.me);

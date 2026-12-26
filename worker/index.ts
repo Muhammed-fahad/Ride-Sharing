@@ -3,6 +3,10 @@ import { runWithConnectorBinding } from "../lib/connector-context";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 
 const worker = {
+  async scheduled(_event: ScheduledController, env: Cloudflare.Env) {
+    if (!env.DB) throw new Error("Missing maintenance database")
+    await env.DB.prepare("DELETE FROM trip_fix WHERE expires<=?").bind(Date.now()).run()
+  },
   fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
     let binding = ctx.props?.CONNECTORS;
     // Local preview emulates the same request-scoped capability. This branch and

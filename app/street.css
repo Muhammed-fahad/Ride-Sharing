@@ -1,0 +1,11 @@
+.wf-street{display:grid;gap:10px;min-width:0;grid-template-columns:minmax(0,1fr);padding:14px;border-radius:16px;border:1px solid #cbded9;background:#f6fbfa;margin-block:10px}
+.wf-street small,.wf-share small{display:block;line-height:1.45;color:#435963}
+.wf-map{height:clamp(235px,40vh,410px);border-radius:12px;isolation:isolate;overflow:hidden;background:#e1e9e8}
+.wf-map .wf-dot{border-radius:50%;border:2px solid white;color:white;background:#076662;display:grid;place-items:center;font-weight:700;box-shadow:0 2px 7px #16282855}
+.wf-map .draft{background:#bc4711;font-size:20px}
+.wf-options{display:flex;flex-wrap:wrap;gap:6px}
+.wf-options button,.wf-place,.wf-street .wf-open,.wf-share>button{min-height:44px;padding:9px 12px;font-size:14px;border-radius:10px;background:white;color:#124c49;border:1px solid #bad6cf;cursor:pointer;white-space:normal}
+.wf-options [aria-pressed=true],.wf-street .wf-open,.wf-share>button{background:#075e54;color:white;font-weight:600}
+.wf-place{display:block;width:100%;text-align:left}
+.wf-map .leaflet-control-attribution a{color:#07568e;text-decoration:underline}
+.wf-share{margin-block:14px;display:grid;gap:8px}

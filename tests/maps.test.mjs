@@ -1,0 +1,71 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import {plan,normalize,provider} from "../app/api/maps/provider.js"
+
+test("only bounded India place searches are forwarded, with no account or session",async()=>{
+  const job=plan({op:"suggest",text:"  Station ",account:"private"})
+  const result=await provider(job,"test",async(url,opts)=>{
+    assert.equal(opts.redirect,"error")
+    assert.equal(new URL(url).searchParams.get("filter"),"countrycode:in")
+    assert.ok(!url.includes("private"))
+    return Response.json({results:[{country_code:"in",name:"Station",city:"City",formatted:"Station, City",lat:12.97781,lon:77.60023,extra:"private"}]})
+  })
+  assert.deepEqual(result.places,[{point:[12.978,77.6],name:"Station, City",label:"Station, City"}])
+  for(const text of ["a","a".repeat(81),"a\nbc"])assert.throws(()=>plan({op:"suggest",text}))
+})
+test("driving preview rounds pins, maintains leg order and rejects distant snaps",()=>{
+  const job=plan({op:"route",points:[[12.9911,77.6],[13,77.6],[13.01,77.61]]})
+  assert.equal(job.params.waypoints,"12.991,77.6|13,77.6|13.01,77.61")
+  const coordinates=[[[77.6,12.991],[77.6,13]],[[77.6,13],[77.61,13.01]]]
+  const data={features:[{geometry:{type:"MultiLineString",coordinates},properties:{distance:2712,time:301}}]}
+  const result=normalize(job,data)
+  assert.equal(result.minutes,6)
+  assert.equal(result.km,"2.7")
+  assert.deepEqual(result.legs[1][1],[13.01,77.61])
+  coordinates[1][1]=[0,0]
+  assert.throws(()=>normalize(job,data))
+  for(const points of [[],[[0,0],[0,0]],[[0,0],[91,0]],[[0,0],null]])assert.throws(()=>plan({op:"route",points}))
+})
+
+test("map operations require the original verified board session and omit identifiers in logs",async t=>{
+  const {registerHooks}=await import("node:module")
+  const {boardSession}=await import("../app/board-session.js")
+  const {mapsCall}=await import("../app/maps-client.js")
+  const logs=[]
+  t.mock.method(console,"info",line=>logs.push(line))
+  const stubs={
+    "../../chatgpt-auth":"export const getChatGPTUser=()=>({userId:'operator-private'})",
+    "cloudflare:workers":"export const env={DB:{}}",
+    "../mobile/service.js":"export const isVerified=()=>true"
+  }
+  const hook=registerHooks({resolve(id,ctx,next){
+    if(ctx.parentURL?.endsWith("/maps/route.js")&&Object.hasOwn(stubs,id))
+      return {url:"data:text/javascript,"+encodeURIComponent(stubs[id]),shortCircuit:true}
+    return next(id,ctx)
+  }})
+  t.after(()=>hook.deregister())
+  const {POST}=await import("../app/api/maps/route.js")
+  const client=boardSession(async(url,options)=>{
+    if(url==="/api/board"){
+      const nonce=options.headers.get("X-Wayfolk-Session")
+      const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(["wayfolk.viewer",nonce,"operator-private"])))
+      return new Response(null,{headers:{"X-Wayfolk-Viewer":Buffer.from(hash).toString("hex")}})
+    }
+    return POST(new Request("https://example.invalid"+url,options))
+  })
+  const read=()=>mapsCall(client,{op:"capabilities"})
+  await assert.rejects(read)
+  await client("/api/board",{})
+  assert.deepEqual(await read(),{places:false,tracking:false})
+  await assert.rejects(()=>mapsCall(client,{op:"suggest",text:"secret-place"}))
+  await assert.rejects(()=>mapsCall(client,{op:"begin",id:"secret-ride"}))
+  assert.doesNotMatch(logs.join(""),/operator-private|secret-place|secret-ride/)
+})
+
+test("directions send one rounded pin, never a ride, origin or user",async()=>{
+  const {navigationUrl}=await import("../app/maps-client.js")
+  const url=new URL(navigationUrl([12.97157,77.59831],"Bike"))
+  assert.deepEqual(Object.fromEntries(url.searchParams),{api:"1",destination:"12.972,77.598",travelmode:"two-wheeler",dir_action:"navigate"})
+  assert.equal(navigationUrl(null),null)
+  assert.equal(navigationUrl([12,181]),null)
+})

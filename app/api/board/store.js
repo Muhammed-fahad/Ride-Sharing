@@ -232,8 +232,8 @@ async function readForAction(db, userId, action, receiptId) {
 const requestKey=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 // One short-lived counter per account. The receipt namespace already has
 // expiry cleanup and is excluded from all board snapshots. Store no queries.
-async function allowSearch(db,userId) {
-  const id="receipt/search-"+await digest(["search",userId])
+export async function allowSearch(db,userId,scope="search") {
+  const id="receipt/search-"+await digest([scope,userId])
   const now=Date.now()
   const hit=await db.prepare(`INSERT INTO community_records(id,payload)
     VALUES(?1,json_object('until',?2+60000,'count',1))

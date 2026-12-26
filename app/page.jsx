@@ -8,6 +8,9 @@ import Driver from "./Driver.jsx"
 import Mobile from "./Mobile.jsx"
 import {translate} from "./journey.js"
 import RoadEstimate from "./RoadEstimate.jsx"
+import {StreetMap,PlaceSearch} from "./StreetMap.jsx"
+import {navigationUrl} from "./maps-client.js"
+import TripSharing from "./TripSharing.jsx"
 import StopMap from "./StopMap.jsx"
 import {privateView as view, privateUpdate as update} from "./private-board.js"
 import { ReportRide, Reports } from "./Reports.jsx"
@@ -499,7 +502,7 @@ export default function Page() {
     <button type="button" className="outline" disabled={busy} onClick={()=>act({op:"read",checkBooking:pending.at(-1)})}>Check booking status</button>
     <button type="button" disabled={busy} onClick={()=>{dismissBooking(pending.at(-1));setPending(pendingBookings());setNotice("")}}>Dismiss reminder</button>
   </section>:null
-  if(modal==='post')return <RideEditor {...{recovery,kind,from,to,when,list,data,live,busy,error,act,suggestions,pickupTime,initialGroup:groupId}} close={()=>open('')}/>
+  if(modal==='post')return <RideEditor request={live?channel.current:null} {...{recovery,kind,from,to,when,list,data,live,busy,error,act,suggestions,pickupTime,initialGroup:groupId}} close={()=>open('')}/>
  return (
     <>
       <header inert={!!modal}>
@@ -636,6 +639,9 @@ export default function Page() {
                   </label>
                   <button className="primary" lang={language} disabled={busy}><Search size={20}/>{tr(tab==="offer"?"Find rides":"Search")}</button>
                 </form>
+                {live&&<PlaceSearch key={member.gid} request={channel.current} apply={(side,name)=>{
+                  if(side==="start"){F(name);setExactFrom(false)}else{O(name);setExactTo(false)}
+                }}/>}
                 {!!me.savedPlaces?.length&&<details className="saved-stops">
                   <summary>Saved places ({me.savedPlaces.length})</summary>
                   <p>{live?"Only your profile sees this list.":"Demo places stay in this browser."} Choosing a place fills a search field. Only post public stops.</p>
@@ -871,7 +877,7 @@ export default function Page() {
               </form>
             )}
             {modal === "ride" && selected && (
-              <Ride {...{data,live,busy}} r={selected} act={act} from={selected.pickup||selected.start} to={selected.drop||selected.end} />
+              <Ride request={live?channel.current:null} {...{data,live,busy}} r={selected} act={act} from={selected.pickup||selected.start} to={selected.drop||selected.end} />
             )}
             {modal==="ride"&&recovery}
             {error && <p role="alert">{error}</p>}
@@ -896,7 +902,7 @@ function StopNote({ride:r}) {
     {r.detourMinutes==null?"Detour unknown":r.detourMinutes===0?"No detour":r.detourMinutes+" extra min included"}
   </small>
 }
-function Ride({ r, act, from, to, data, live, busy }) {
+function Ride({ request, r, act, from, to, data, live, busy }) {
   const [cancel, C] = useState(false);
   const [elapsed, setElapsed] = useState(false)
   useEffect(() => {
@@ -909,7 +915,7 @@ function Ride({ r, act, from, to, data, live, busy }) {
     checkTime()
     return () => clearInterval(timer)
   }, [r])
-  if (!r.past && (elapsed || holdExpired(r))) return <>
+  if (!r.past && r.status!=="Confirmed" && (elapsed || holdExpired(r))) return <>
     <h2>{r.status==="Pending" ? "Approval window ended" : "Departure time reached"}</h2>
     <p>Refresh to see the latest booking status.</p>
     <button className="primary" onClick={()=>act({op:"read"})}>Refresh board</button>
@@ -932,6 +938,14 @@ function Ride({ r, act, from, to, data, live, busy }) {
         <div>{r.end}</div>
       </div>
       <StopMap ride={r}/>
+      {live&&r.pins?.some(Boolean)&&(r.mine||r.status==="Confirmed")&&<StreetMap key={r.id} points={r.pins} request={request}/>}
+      {live&&r.status==="Confirmed"&&r.parentRide&&(r.mine||r.joined)&&<TripSharing key={r.id} ride={r} request={request}/>}
+      {live&&r.status==="Confirmed"&&(r.mine||r.joined)&&r.pins?.some(Boolean)&&
+        <div className="wf-share"><small>Open directions while parked. Google Maps receives the selected public pin.</small>
+          {r.pins.map((pin,i)=>navigationUrl(pin,r.vehicle)&&<button type="button" key={i}
+            onClick={()=>window.open(navigationUrl(pin,r.vehicle),"_blank","noopener,noreferrer")}>
+            Directions to {i===0?"pickup":i===r.pins.length-1?"destination":"stop "+i}</button>)}
+        </div>}
       <JourneySummary ride={r} from={r.from||from} to={r.to||to}/>
       {r.kind==="offer" && <RoadEstimate ride={r} live={live}/>}
       <dl className="facts">
@@ -950,7 +964,7 @@ function Ride({ r, act, from, to, data, live, busy }) {
           {r.from} to {r.to}
         </p>
       )}
-      {r.past?<p>Departure time has passed. This record is read-only.</p>:<>
+      {r.past||elapsed?<p>Departure time has passed. This record is read-only.</p>:<>
       {!r.mine && !r.joined && (
         <>
           <div className="journey-check">

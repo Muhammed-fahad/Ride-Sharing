@@ -21,3 +21,15 @@ export const mobileVerification = sqliteTable("mobile_verification", {
   attempts: integer("attempts").notNull().default(0),
   verifiedUntil: integer("verified_until").notNull().default(0),
 }, table => [index("mobile_phone_cooldown").on(table.phoneHash, table.nextSend)]);
+
+// One expiring fix per confirmed segment, never part of the board projection.
+export const tripFix = sqliteTable("trip_fix", {
+  ride: text("ride").primaryKey(),
+  session: text("session").notNull(),
+  driver: text("driver").notNull(),
+  rider: text("rider").notNull(),
+  lat: integer("lat"),
+  lng: integer("lng"),
+  sampled: integer("sampled").notNull(),
+  expires: integer("expires").notNull(),
+}, table => [index("trip_fix_expiry").on(table.expires)]);

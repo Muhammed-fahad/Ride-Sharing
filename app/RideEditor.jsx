@@ -14,6 +14,8 @@ import {
   MapPinned,
 } from "lucide-react";
 import StopInput from "./StopInput.jsx"
+import {StreetMap} from "./StreetMap.jsx"
+import {readMapPin} from "./pickup-map.js"
 import PickupMap from "./PickupMap.jsx"
 import JourneySummary from "./JourneySummary.jsx"
 import {pickupLandmarks} from "./landmarks.js"
@@ -25,6 +27,7 @@ import { DEFAULT_DURATION, day, key, stops } from "./model.js";
 
 export default function RideEditor({
   kind,
+  request,
   from,
   to,
   when,
@@ -85,6 +88,7 @@ export default function RideEditor({
     .filter(Boolean);
   const visibility=target?.co+" members with matching trips only"
   function change(fields) {
+    if("activeId" in fields)setCoords({})
     if("activeId" in fields || "start" in fields){
       const previous=autoPoint
       if(previous && previous===trip.point && !("point" in fields)) fields={...fields,point:""}
@@ -339,6 +343,16 @@ export default function RideEditor({
                     {...field("end")}
                   />
                 </label>
+                <StreetMap key={trip.activeId+"-"+count} fields={labels} request={request}
+                  points={labels.map(k=>readMapPin(coords[k]))}
+                  centre={live?landmarks[0]?.point:null}
+                  apply={(field,pin)=>{
+                    if(pin.name){
+                      change({[field]:pin.name,...(field==="start"?{point:pin.name}:{})})
+                      if(field==="start")setAutoPoint(pin.name)
+                    }
+                    setCoords(old=>({...old,[field]:pin.point.join(", ")}))
+                  }}/>
                 {!offer&&<label>Public pickup pin (optional)
                   <small>Choose a public landmark on the map or paste its latitude and longitude. We round the pin to three decimals and share it after confirmation. Never use a home address. </small>
                   <input placeholder="Latitude, longitude" maxLength={50} value={coords.start||""}

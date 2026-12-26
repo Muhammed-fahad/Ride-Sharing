@@ -1,0 +1,56 @@
+import assert from "node:assert/strict"
+import {Miniflare} from "miniflare"
+import {readFileSync,readdirSync} from "node:fs"
+import {position} from "../app/api/maps/position.js"
+
+const mf=new Miniflare({modules:true,script:"export default {}",d1Databases:["DB"]})
+try{
+  const db=await mf.getD1Database("DB")
+  for(const file of readdirSync("drizzle").sort().filter(f=>f.endsWith(".sql")))
+    for(const sql of readFileSync("drizzle/"+file,"utf8").split("--> statement-breakpoint"))
+      if(sql.trim())await db.prepare(sql).run()
+  const now=Date.parse("2026-12-26T13:00:00+05:30"),id=crypto.randomUUID()
+  const ride={id,owner:"a",guest:"b",kind:"offer",p:{gid:"g"},peer:{gid:"g"},parentRide:"parent",
+    date:"2026-12-26",time:"13:00",durationMinutes:30,status:"Confirmed"}
+  const put=(key,row)=>db.prepare("INSERT OR REPLACE INTO community_records VALUES(?,?)").bind(key,JSON.stringify(row)).run()
+  await put("dir/g",{status:"Approved"})
+  for(const user of ["a","b","outsider"]){
+    await put("links/"+user,{user,gid:"g",status:"Confirmed"})
+    await db.prepare("INSERT INTO mobile_verification(account,verified_until) VALUES(?,?)").bind(user,now+7200000).run()
+  }
+  const call=(user,op,args={},ms=0)=>position(db,user,{op,id,...args},now+ms)
+  await put("rides/"+id,ride)
+  assert.equal(await call("b","begin"),null)
+  assert.equal(await call("a","begin",{},-900001),null)
+  assert.equal(await call("a","begin",{},1800000),null)
+  const {session}=await call("a","begin")
+  const fix={session,point:[12.99999,77.12345],sampled:now}
+  assert.equal(await call("outsider","fix",fix),null)
+  assert.equal(await call("a","fix",{...fix,sampled:now-16000}),null)
+  assert.ok(await call("a","fix",fix))
+  assert.equal(await call("a","fix",fix),null)
+  assert.equal(await call("outsider","watch"),null)
+  assert.equal(await call("a","watch"),null)
+  assert.deepEqual((await call("b","watch")).point,[13,77.123])
+  assert.equal((await call("b","watch",{},45000)).point,null)
+  await put("links/b",{user:"b",gid:"g",status:"Suspended"})
+  assert.equal(await call("b","watch"),null)
+  await put("links/b",{user:"b",gid:"g",status:"Confirmed"})
+  await call("a","stop",{session})
+  assert.equal(await call("a","fix",fix),null)
+  assert.equal((await call("b","watch")).point,null)
+  for(const patch of [{archived:true},{status:"Pending"},{parentRide:null},{peer:{gid:"x"}}]){
+    await put("rides/"+id,{...ride,...patch})
+    assert.equal(await call("a","begin"),null)
+    assert.equal(await call("b","watch"),null)
+  }
+  await put("rides/"+id,{...ride,kind:"request"})
+  assert.ok(await call("b","begin"))
+  assert.equal(await call("a","begin"),null)
+  const cleanup=readFileSync("worker/index.ts","utf8").match(/prepare\("(DELETE FROM trip_fix WHERE expires<=\?)"\)/)[1]
+  await db.prepare(cleanup).bind(now+45000).run()
+  assert.equal(await db.prepare("SELECT ride FROM trip_fix").first(),null)
+  await db.prepare("DELETE FROM mobile_verification WHERE account='a'").run()
+  assert.equal(await call("b","begin"),null)
+  console.log("D1 location checks passed including role reversal, expiry, revocation and late fixes")
+}finally{await mf.dispose()}

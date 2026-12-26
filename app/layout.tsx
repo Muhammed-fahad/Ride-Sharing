@@ -1,3 +1,5 @@
+import "leaflet/dist/leaflet.css";
+import "./street.css";
 import RecoveryBoundary from "./RecoveryBoundary";
 import type { Metadata } from "next";
 import "./globals.css";

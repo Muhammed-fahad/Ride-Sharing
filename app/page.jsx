@@ -181,6 +181,19 @@ export default function Page() {
   const [language,setLanguage]=useState("en")
   const tr=label=>translate(language,label)
   const pickupRef=useRef(null)
+  const [offline,setOffline]=useState(false)
+  const [routeError,setRouteError]=useState("")
+  const [looking,setLooking]=useState(false)
+  useEffect(()=>{
+    const sync=()=>setOffline(!navigator.onLine)
+    sync()
+    window.addEventListener("online",sync)
+    window.addEventListener("offline",sync)
+    return ()=>{
+      window.removeEventListener("online",sync)
+      window.removeEventListener("offline",sync)
+    }
+  },[])
   const [entry,setEntry]=useState(true)
   const [live, L] = useState(false),
     [id, I] = useState("0"),
@@ -228,7 +241,13 @@ export default function Page() {
   const groupId=member?.gid, limit=0
   const query=React.useMemo(()=>({gid:groupId,from,to,kind:tab,date:when,time:pickupTime}),
     [groupId,from,to,tab,when,pickupTime])
+  useEffect(()=>setRouteError(""),[query])
   const search=submitted===query
+  useEffect(()=>{
+    if(!search||looking||!window.matchMedia("(max-width:760px)").matches)return
+    const frame=requestAnimationFrame(()=>resultsRef.current?.scrollIntoView({block:"start"}))
+    return ()=>cancelAnimationFrame(frame)
+  },[search,looking])
   const activeQuery=drive?(online?driveQuery:undefined):search&&!mine&&!directory?query:undefined
   const suggestions = [
     ...new Set(
@@ -518,7 +537,8 @@ export default function Page() {
       <button className="wf-preview" disabled={busy} onClick={()=>switchBoard(false)}>Explore sample rides</button>
     </section>
   </main>
-  if(modal==='post')return <RideEditor request={live?channel.current:null} {...{recovery,kind,from,to,when,list,data,live,busy,error,act,suggestions,pickupTime,initialGroup:groupId}} close={()=>open('')}/>
+  const networkNotice=offline&&live?<p className="wf-offline" role="status">You’re offline. Reconnect to check availability or post a ride.</p>:null
+  if(modal==='post')return <RideEditor offline={offline&&live} request={live?channel.current:null} {...{recovery,kind,from,to,when,list,data,live,busy,error,act,suggestions,pickupTime,initialGroup:groupId}} close={()=>open('')}/>
  return (
     <>
       <header inert={!!modal}>
@@ -569,6 +589,7 @@ export default function Page() {
         </div>
       </header>
       <main className="wrap" inert={!!modal}>
+        {networkNotice}
         <datalist id="stops">{opts(suggestions)}</datalist>
         <datalist id="areas">
           {opts([...hubs, "Brookefield, Bengaluru", "Whitefield, Bengaluru"])}
@@ -577,7 +598,7 @@ export default function Page() {
         {!modal&&notice&&<div role="status" className="booking-check">{notice}<button onClick={()=>setNotice("")}>Dismiss</button></div>}
         {!modal&&recovery}
         {!modal&&busy&&<div className="sync-state" role="status">Updating rides…</div>}
-        {!modal && error && <div role="alert" className="retry-box">{error} <button disabled={busy} onClick={()=>act({op:"read"})}>Refresh board</button></div>}
+        {!modal && error && <div role="alert" className="retry-box">{error} <button disabled={busy} onClick={()=>act({op:"read"})}>{search||mine?"Refresh board":"Retry connection"}</button></div>}
         {drive&&member&&!directory?<Driver key={String(live)+id+member.gid}
           {...{live,member,list,groupId,limit,context,details,online,setOnline,from,to,setDriveQuery,when,pickupTime}} rides={rides}
           refreshing={checking} problem={error} leave={exitDrive}/> : directory || !member ? (
@@ -597,18 +618,43 @@ export default function Page() {
           <>
             {!mine ? (
               <>
-                <section className="journey" lang={language}>
-                  <h1>{tr("Where to?")}</h1>
-                  <p>{tr("Find a ride with your community.")}</p>
-                </section>
-                <form id="private-search" className="search" role="search" onSubmit={e=>{
+                <section className="wf-journey">
+                  <div className="wf-heading">
+                    <h1 lang={language}>{tr("Where to?")}</h1>
+                  <div className="group-picker">
+                    <Users size={19}/><b>{context}</b><ChevronDown size={16}/>
+                    <select aria-label={search?'Search communities':'Browse community'} value={groupId} onChange={e=>selectScope(e.target.value)}>
+                      {list.map(g=><option key={g.gid} value={g.gid}>{g.co} · {g.area}</option>)}
+                      <option value="directory">Find a community…</option>
+                    </select>
+                  </div>
+                  </div>
+                <div className="ride-tools">
+                  <div lang={language} className="switcher" role="group" aria-label="Ride type">
+                    <button aria-pressed={tab==="offer"} onClick={()=>T("offer")}>{tr("Available rides")}</button>
+                    <button aria-pressed={tab==="request"} onClick={()=>T("request")}>{tr("Ride requests")}</button>
+                  </div>
+                  <div lang={language} className="actions">
+                    <button className="outline" onClick={()=>post("request")}><MessageSquarePlus size={18}/>{tr("Request a ride")}</button>
+                    <button className="primary" onClick={()=>post("offer")}><Plus size={19}/>{tr("Offer a ride")}</button>
+                  </div>
+                </div>
+                  <div className="wf-plan">
+                <form id="private-search" className="search wf-route" role="search" aria-busy={looking} onSubmit={e=>{
                   e.preventDefault()
 
-                  if(!key(from)||!key(to)||key(from)===key(to)||!pickupTime)return E("Choose two different stops and a pickup time.")
-                  setSearch(query);act({op:"read",query})
+                  if(!key(from)||!key(to)||key(from)===key(to)||!pickupTime){
+                    setRouteError("Choose two different stops and a pickup time.")
+                    const missing=!key(from)?pickupRef.current:e.currentTarget.querySelector('[placeholder="Destination"]')
+                    missing?.focus()
+                    return
+                  }
+                  if(busy||lock.current||looking)return
+                  setSearch(false)
+                  setLooking(true)
+                  act({op:"read",query}).then(ok=>{if(ok)setSearch(query)}).finally(()=>setLooking(false))
                   if(window.matchMedia('(max-width:760px)').matches){
                     document.activeElement?.blur()
-                    requestAnimationFrame(()=>resultsRef.current?.scrollIntoView({block:'start'}))
                   }
                 }}>
                   <div className="loc">
@@ -646,6 +692,7 @@ export default function Page() {
                       />
                     </label>
                   </div>
+                  <div className="wf-schedule">
                   <label className="when">
                     <CalendarDays size={21}/>
                     <span>Departure{(when===day()||when===day(1))?(" · "+calendarDay.slice(0,-5)):""}<b>{date(when)} <ChevronDown size={15}/></b></span>
@@ -653,8 +700,13 @@ export default function Page() {
                       onClick={e=>{try{e.currentTarget.showPicker?.()}catch{}}}
                       onChange={e=>W(e.target.value||day())}/>
                   </label>
-                  <button className="primary" lang={language} disabled={busy}><Search size={20}/>{tr(tab==="offer"?"Find rides":"Search")}</button>
+
+                  <label className="wf-time">Pickup (IST)
+                    <input aria-label="Pickup time (IST)" required type="time" value={pickupTime} onChange={e=>setPickupTime(e.target.value)}/>
+                  </label>
+                  </div>
                 </form>
+                  <div className="wf-map-tools">
                 {live&&<PlaceSearch key={member.gid} from={from} to={to} request={channel.current} apply={(side,name)=>{
                   if(side==="start"){F(name);setExactFrom(false)}else{O(name);setExactTo(false)}
                 }}/>}
@@ -667,41 +719,22 @@ export default function Page() {
                     <button disabled={busy} aria-label={"Remove "+label} onClick={()=>saveActions.onRemove(label)}>Remove</button>
                   </div>)}
                 </details>}
-                <div className="pickup-finder">
-                  <label>Pickup time (IST) <input required form="private-search" type="time" value={pickupTime} onChange={e=>setPickupTime(e.target.value)}/></label>
-                  <small>Exact stops in {member.co} within 30 minutes. Names, meeting points and pins stay private until approval.</small>
-                </div>
-                <div className="ride-tools" ref={resultsRef}>
-                  <div lang={language} className="switcher" role="group" aria-label="Ride type">
-                    <button aria-pressed={tab==="offer"} onClick={()=>T("offer")}>{tr("Available rides")}</button>
-                    <button aria-pressed={tab==="request"} onClick={()=>T("request")}>{tr("Ride requests")}</button>
                   </div>
-                  <div lang={language} className="actions">
-                    <button className="outline" onClick={()=>post("request")}><MessageSquarePlus size={18}/>{tr("Request a ride")}</button>
-                    <button className="primary" onClick={()=>post("offer")}><Plus size={19}/>{tr("Offer a ride")}</button>
+                  {routeError&&<p className="wf-validation" role="alert">{routeError}</p>}
+                  <div className="wf-submit">
+                    <button form="private-search" className="primary" lang={language} disabled={busy||looking||!!networkNotice}>
+                      <Search size={19} aria-hidden="true"/>{looking?"Searching…":tr(tab==="offer"?"Find rides":"Search")}
+                    </button>
+                    <button aria-expanded={filterOpen} aria-controls="options" className="filter-toggle" onClick={()=>setFilterOpen(!filterOpen)}>
+                      <SlidersHorizontal size={17}/>Filters{dirty?" •":""}
+                    </button>
                   </div>
-                </div>
-                <div className="result-tools">
-                  <div className="group-picker">
-                    <Users size={19}/><b>{context}</b><ChevronDown size={16}/>
-                    <select aria-label={search?'Search communities':'Browse community'} value={groupId} onChange={e=>selectScope(e.target.value)}>
-                      {list.map(g=><option key={g.gid} value={g.gid}>{g.co} · {g.area}</option>)}
-                      <option value="directory">Find a community…</option>
-                    </select>
-                  </div>
-                  <small role="status">{choices.length?"Choose a stop":<>{active.length} {search?(active.length===1?"match":"matches"):"shown · Search first"}</>}</small>
+                  <div className="wf-filters">
                 {!filterOpen&&dirty&&<div className="applied">
                   {directOnly&&<button onClick={()=>setFullRoute(false)}>Full route<X size={14}/></button>}
                   {maxDetourMinutes!=null&&<button onClick={()=>setExtra("")}>≤ {extra} extra min<X size={14}/></button>}
                   {vehicle!=='Any vehicle'&&<button aria-label={"Remove "+vehicle+" filter"} onClick={()=>V("Any vehicle")}>{vehicle}<X size={14}/></button>}
                 </div>}
-                  <div className="refine">
-                    {search?<button className="reset" onClick={resetSearch}>Clear search</button>:<button aria-label="Refresh rides" onClick={()=>act({op:'read'},'Rides refreshed')}><RefreshCw size={17}/></button>}
-                    <button aria-expanded={filterOpen} aria-controls="options" className="filter-toggle" onClick={()=>setFilterOpen(!filterOpen)}>
-                      <SlidersHorizontal size={17}/>Filters
-                    </button>
-                  </div>
-                </div>
                 {filterOpen&&<div className="options" id="options">
                   <label>Vehicle<select value={vehicle} onChange={e=>V(e.target.value)}>{opts(["Any vehicle","Car","Bike"])}</select></label>
                   {tab==="offer"&&<>
@@ -716,6 +749,16 @@ export default function Page() {
                   <button onClick={()=>{setFullRoute(false);setExtra("");V("Any vehicle");}}>Reset</button>
                   <button className="primary" onClick={()=>setFilterOpen(false)}>Done</button>
                 </div>}
+                  </div>
+                  <p className="wf-rule">Exact stops within 30 minutes of pickup. Names and meeting points stay private until approval.</p>
+                  </div>
+                </section>
+                <div ref={resultsRef} className="wf-results" role="status">
+                  {looking?"Checking availability…":search&&<>
+                    <b>{choices.length?"Choose a stop":active.length+" "+(active.length===1?"match":"matches")}</b>
+                    <button onClick={resetSearch}>Clear search</button>
+                  </>}
+                </div>
               </>
             ) : (
               <div className="row title">
@@ -744,7 +787,7 @@ export default function Page() {
                 </button>
               })}
             </section>}
-            <span className="sr-journey" role="status">{busy?"":choices.length?choices.length+" stops to choose from":active.length+" rides shown"}</span>
+            <span className="sr-journey" role="status">{busy||(!mine&&!search)?"":choices.length?choices.length+" stops to choose from":active.length+" rides shown"}</span>
             <section className="grid rides"  aria-label={mine?"My rides":tab==="offer"?"Available rides":"Ride requests"}>
               {active.map((r,i)=>{
                 const status=mine?(r.past?(r.status==="Expired"?"Expired":"Departed"):r.status||(r.fullyBooked?"Booked":r.partlyBooked?"Partly booked":"Open")):r.mine?(r.kind==="offer"?"Your offer":"Your request"):rel(r.p,r.viaGroup)
@@ -765,7 +808,7 @@ export default function Page() {
                 </button>
               })}
             </section>
-            {!active.length && !choices.length && (
+            {(mine||search) && !looking && !active.length && !choices.length && (
               <section className="empty">
                 <MapPinned />
                 <h2>

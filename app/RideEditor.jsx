@@ -27,6 +27,7 @@ import { DEFAULT_DURATION, day, key, stops } from "./model.js";
 
 export default function RideEditor({
   kind,
+  offline,
   request,
   from,
   to,
@@ -66,6 +67,7 @@ export default function RideEditor({
   const target = list.find((g) => g.gid === trip.activeId);
   const landmarks=pickupLandmarks(target,live)
   const heading = useRef(null);
+  const extras = useRef(null);
   const unavailable = data.memberships
     .filter(
       (l) =>
@@ -136,7 +138,7 @@ export default function RideEditor({
   if (step>0 && labels.some(name=>coords[name]?.trim())) prepared.pins=readPins();
   function submit(e, submittedAt) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || (offline && step === 2)) return;
     if (!step) {
       if (!target) return warn("Choose an approved community.");
       if (!trip.start.trim() || !trip.end.trim() || !trip.point.trim())
@@ -145,7 +147,13 @@ export default function RideEditor({
         return warn("Use different locations for each stop.");
       if ((count > 0 && !trip.via.trim()) || (count > 1 && !trip.via2.trim()))
         return warn("Fill in each extra stop or remove it.");
-      try { readPins() } catch(error){ return warn(error.message) }
+      try { readPins() } catch(error){
+        if(extras.current){
+          extras.current.open=true
+          extras.current.querySelectorAll("details").forEach(el=>{el.open=true})
+        }
+        return warn(error.message)
+      }
       return move(1);
     }
     if (!(moment > submittedAt)) {
@@ -230,6 +238,7 @@ export default function RideEditor({
       </header>
       <main>
         <h1>{offer ? "Offer a ride" : "Request a ride"}</h1>
+        {offline&&<p className="wf-offline" role="status">You’re offline. You can edit this ride now and reconnect to post it.</p>}
         <ol>
           {["Route", "Details", "Review"].map((t, i) => (
             <li
@@ -343,6 +352,15 @@ export default function RideEditor({
                     {...field("end")}
                   />
                 </label>
+                <label>
+                  Public meeting point
+                  <input
+                    required
+                    maxLength={50}
+                    placeholder="e.g. Main gate, visitor pickup"
+                    {...field("point")}
+                  />
+                </label>
                 <StreetMap key={trip.activeId+"-"+count} fields={labels} request={request}
                   points={labels.map(k=>readMapPin(coords[k]))}
                   centre={live?landmarks[0]?.point:null}
@@ -353,6 +371,8 @@ export default function RideEditor({
                     }
                     setCoords(old=>({...old,[field]:pin.point.join(", ")}))
                   }}/>
+                <details className="wf-extras" ref={extras}>
+                  <summary>More pin options{Object.values(coords).some(Boolean)?" · Pins added":""}</summary>
                 {!offer&&<label>Public pickup pin (optional)
                   <small>Choose a public landmark on the map or paste its latitude and longitude. We round the pin to three decimals and share it after confirmation. Never use a home address. </small>
                   <input placeholder="Latitude, longitude" maxLength={50} value={coords.start||""}
@@ -382,15 +402,7 @@ export default function RideEditor({
                       onChange={e=>setCoords({...coords,[name]:e.target.value})}/>
                   </label>)}
                 </details>}
-                <label>
-                  Public meeting point
-                  <input
-                    required
-                    maxLength={50}
-                    placeholder="e.g. Main gate, visitor pickup"
-                    {...field("point")}
-                  />
-                </label>
+                </details>
               </>
             )}
             {step === 1 && (
@@ -502,7 +514,7 @@ export default function RideEditor({
                 type="submit"
                 key={step}
                 className="primary"
-                disabled={busy}
+                disabled={busy || (offline && step === 2)}
               >
                 {busy
                   ? "Posting…"

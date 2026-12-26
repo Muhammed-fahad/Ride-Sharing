@@ -5,7 +5,7 @@ import {mapsCall} from "./maps-client.js"
 
 const bengaluru=[12.9716,77.5946]
 const labels={start:"Pickup",via:"Stop 1",via2:"Stop 2",end:"Destination"}
-const legal=<small>Opening the map sends your IP and viewed area to OpenStreetMap. Use public meeting places only.</small>
+const legal=<small>OpenStreetMap receives your IP and map area when opened. Use public stops only.</small>
 
 function Canvas({initial,points,legs,select,focus,driver}){
   const el=useRef(null),[map,setMap]=useState(null),[error,warn]=useState("")
@@ -171,6 +171,12 @@ export function PlaceSearch({request,apply,from,to}){
     choose("")
   }
   const [side,choose]=useState(""),[enabled,enable]=useState(false)
+  const [showMap,setShowMap]=useState(false)
+  function changeTool(next){
+    setDraft(null)
+    setShowMap(next==="map"&&!showMap)
+    choose(next==="map"||side===next?"":next)
+  }
   useEffect(()=>{
     let alive=true
     mapsCall(request,{op:"capabilities"}).then(c=>{if(alive)enable(c.places)}).catch(()=>{})
@@ -178,7 +184,21 @@ export function PlaceSearch({request,apply,from,to}){
   },[request])
   const points=[pins.start?.name===from?pins.start.point:null,pins.end?.name===to?pins.end.point:null]
   return <>
-    <StreetMap request={request} fields={["start","end"]} points={points} apply={useStop}/>
+    <div className="wf-tools">
+      <div className="wf-tool-row">
+        <button type="button" aria-label={showMap?"Close map":"Open street map"} aria-expanded={showMap}
+          onClick={()=>changeTool("map")}>{showMap?"Close map":"Map"}</button>
+        {enabled&&["start","end"].map(k=><button type="button" key={k} aria-label={labels[k]+" lookup"}
+          aria-expanded={side===k} onClick={()=>changeTool(k)}>{labels[k]} lookup</button>)}
+      </div>
+      {showMap?<div className="wf-street">
+        <Planner fields={["start","end"]} request={request} points={points} apply={useStop}/>
+        <small>Search uses stop names. Pins help preview the road route.</small>
+      </div>:side?<div className="wf-street">
+        <Lookup key={side} request={request} choose={place=>useStop(side,place)}/>
+        <small>Powered by Geoapify. Matching uses public stop names.</small>
+      </div>:legal}
+    </div>
     {draft&&<form className="wf-pin-name" onSubmit={e=>{
       e.preventDefault()
       useStop(draft.side,{...draft,name:new FormData(e.currentTarget).get("name")})
@@ -189,12 +209,5 @@ export function PlaceSearch({request,apply,from,to}){
       <button className="primary">Use stop</button>
       <button type="button" onClick={()=>setDraft(null)}>Cancel</button>
     </form>}
-    <small>Search uses stop names. Pins help preview the road route.</small>
-    {enabled&&<div className="wf-street">
-    <div className="wf-options">{["start","end"].map(k=><button type="button" key={k}
-      aria-pressed={side===k} onClick={()=>choose(side===k?"":k)}>Look up {labels[k].toLowerCase()}</button>)}</div>
-    {side&&<><Lookup key={side} request={request} choose={place=>useStop(side,place)}/>
-      <small>Powered by Geoapify. Matching still uses exact public stop names.</small></>}
-  </div>}
   </>
 }

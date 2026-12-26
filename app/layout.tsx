@@ -6,6 +6,7 @@ import "./globals.css";
 import "./journey-summary.css";
 import "./pickup-map.css";
 import "./stop-input.css";
+import "./ride-planner.css";
 
 export const metadata: Metadata = {
   title: "Wayfolk · Community rides",

@@ -203,3 +203,17 @@ For a synthetic search drill, enable the current browser tab with `sessionStorag
 Today the operator uses their local workstation account. A generated file has no separate login. Keep source events in memory where possible, delete temporary inputs and reports after review and do not upload them. Before any shared collector, require organization sign-in with MFA, a separate read-only operations role, audited access and a tested revocation process. Proposed maximum retention is 24 hours for sanitized events and 30 days for daily anonymous aggregates. Verify automated deletion, backups and vendor terms before activation. These shared controls are release gates and have not been deployed.
 
 For a faulty report, stop the local command and disable the tab flag. For a client regression, restore the verified pre-dashboard dev revision with current privacy protections. Keep D1 and its receipts intact. Check anonymous search, pending responses and mobile verification again before resuming.
+
+## Development stream
+
+For one developer on a trusted workstation, pipe newline-delimited Wayfolk events to the operator process. This example generates a real instrumentation event with a simulated board response on Node 24.
+
+```sh
+node --input-type=module -e 'import {observe} from "./app/api/telemetry.js"; await observe("board",span=>span("board",()=>new Response()))' | npm run --silent monitor:dev
+```
+
+Open the printed loopback URL in a private browser window. Use the displayed temporary password and username ops. The example closes its input after one request, so expect **Stream closed** and one board request. For continuous use replace the example producer with a trusted local stream of sanitized JSON lines from the dev process. Framework log prefixes and non-JSON output count as invalid. Browser events remain opt-in and are not forwarded by the app.
+
+The view refreshes every 15 seconds. It summarizes up to 8,192 lines received over five minutes. A warning indicates dropped input. Missing HTTP for 90 seconds changes the stream status even if spans continue. Counts use arrival time, so replayed logs cannot establish current service health. Inspect stream status before interpreting thresholds. Invalid lines retain only a counter placeholder. Accepted events, including opaque correlation IDs, stay in process memory until expiry or shutdown. Only aggregates reach the page.
+
+Run only in a private terminal without recording or log forwarding. Access decisions print a timestamp and outcome. Stop with Ctrl+C, close the private window and discard terminal scrollback to revoke the session. Restarting generates a new password. Do not expose the port through a tunnel or proxy. This local process has no organizational identity or durable audit trail. Shared hosting still requires the access and retention controls above. Roll back by stopping the monitor. Rider traffic, booking receipts and schema are unaffected.

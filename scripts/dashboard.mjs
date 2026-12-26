@@ -71,11 +71,12 @@ async function panel(title,description,lines,open) {
   </section></details>`
 }
 
-export async function dashboard(lines) {
+export async function dashboard(lines,stream=false) {
   const demo=lines===undefined
+  const live=!demo && stream===true
   const panels=[]
   if(demo) for(const [name,note] of drills)panels.push(await panel(name,note,fixture(name),!panels.length))
-  else panels.push(await panel("Local snapshot","Only accepted events in this input window are counted.",lines,true))
+  else panels.push(await panel(live?"Last five minutes":"Local snapshot","Only accepted events in this input window are counted.",lines,true))
   return `<!doctype html><html lang="en"><meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -91,7 +92,7 @@ export async function dashboard(lines) {
   strong{display:block;font-size:1.3rem}small{color:#39525b}.finding,.stage{display:flex;align-items:baseline;gap:12px;border-top:1px solid #e2e9e7;padding:12px 0}
   .finding p{margin:0}.stage{font-size:.85rem;align-items:center;flex-wrap:wrap}meter{flex:1;min-width:55px}
   @media(max-width:620px){article{grid-template-columns:repeat(2,1fr)}.finding{display:block}.stage b{width:100%}summary{font-size:1rem;padding:14px 10px}strong{font-size:1.1rem}}
-  </style><main><header>Wayfolk · ${demo?"Synthetic drills":"Offline window"}</header><h1>Service health</h1>
+  </style><main><header>Wayfolk · ${demo?"Synthetic drills":live?"Development stream":"Offline window"}</header><h1>Service health</h1>
   <p>${demo?"Open a scenario to rehearse the operator response. All events are simulated.":"This report cannot establish freshness or system-wide availability."} No alerts are sent.</p>
   <p>Rates and latency require 100 requests per endpoint. An em dash indicates missing data. Search counts reflect server matches before local filters.</p>
   ${panels.join("")}</main></html>`

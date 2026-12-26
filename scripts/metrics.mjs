@@ -16,7 +16,7 @@ function validHttp({signal,status,endpoint}){
   return signal===(special[status]??(status>=500?"server_error":status>=400?"invalid":"ok"))
 }
 
-function decode(line){
+export function decode(line){
   if(typeof line!=="string"||line.length>lineLimit)return
   let row
   try{row=JSON.parse(line)}catch{return}

@@ -11,6 +11,7 @@ Run npm run dev and choose Explore sample rides for the local demo. A previously
 ## Current ride privacy
 
 Search one approved community at a time with exact ordered stops, a date and a pickup time within 30 minutes. Matching members see an anonymous leg. Names, meeting points and pins are shared after approval. A pending response does not reserve a seat. Separate passengers can book non-overlapping legs. Location-only discovery and wider audiences remain disabled. Earlier walkthroughs describe historical behaviour.
+If no matches appear, confirm any suggested spelling before searching again. Suggestions come from locally available names and saved places. Drive remembers the alert toggle separately for each community during this page session. Only the group selected in Explore can generate live request alerts while Drive is active. Booking updates still appear under My rides.
 
 ## What to review
 

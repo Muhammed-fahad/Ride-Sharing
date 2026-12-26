@@ -8,6 +8,10 @@ const worker = {
     await env.DB.prepare("DELETE FROM trip_fix WHERE expires<=?").bind(Date.now()).run()
   },
   fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
+    if ((request.method === "GET" || request.method === "HEAD") &&
+        new URL(request.url).pathname === "/favicon.ico") {
+      return new Response(null, { status: 302, headers: { Location: "/favicon.svg" } });
+    }
     let binding = ctx.props?.CONNECTORS;
     // Local preview emulates the same request-scoped capability. This branch and
     // the auxiliary service binding are absent from production builds.

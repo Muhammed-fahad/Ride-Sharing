@@ -52,3 +52,5 @@
  .wf-journey button,.editor-controls button{transition:background-color .16s ease,box-shadow .16s ease}
  .wf-journey button:active,.editor-controls button:active{transform:translateY(1px)}
 }
+.wf-correction{margin:14px auto;max-width:32rem}
+.wf-correction button{white-space:normal;overflow-wrap:anywhere;height:auto;min-height:46px;padding:10px 16px}

@@ -20,7 +20,7 @@ function expiresAt(row){
 // One instance per foreground Drive session. Feed ONLY current, authorized
 // driverMatches results. A scope marker is a sanity check, not authorization.
 // Keep across transient failures. Drop the closure on session or account exit.
-export function createDispatch(){
+export function createDispatch(groupId){
   const seen=new Map()
   let lastNow=0
   return (matches,now)=>{
@@ -33,6 +33,7 @@ export function createDispatch(){
     // never turn a stale open row into an alert for a held or closed request.
     const batch=new Map()
     for(const row of matches){
+      if(groupId!==undefined&&(!validId(groupId)||row?.viaGroup?.gid!==groupId||row?.p?.gid!==groupId))continue
       const id=row?.id
       if(!validId(id))continue
       const expiry=expiresAt(row)

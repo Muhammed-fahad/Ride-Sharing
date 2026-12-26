@@ -43,3 +43,16 @@ test("Popup fits narrow screens and opens above the field when the keyboard redu
   assert.equal(below.top,82)
   assert.ok(below.width+below.left<=365)
 })
+
+import {routeSuggestion} from "../app/stop-input.js"
+test("Route corrections require a local, unambiguous label and keep both stops distinct",()=>{
+  const labels=["Gopalan School","HSR Layout","Gopalan College"]
+  const pair={from:"Gopalan School",to:"HSR Layout"}
+  assert.deepEqual(routeSuggestion("Goplaan school","HSR",labels),pair)
+  assert.deepEqual(routeSuggestion("Gopalan Sch","HSR Layout",[],labels),pair)
+  assert.equal(routeSuggestion("Goplaan school","HSR",[]),null)
+  assert.equal(routeSuggestion("Gopalan","HSR Layout",labels),null)
+  assert.equal(routeSuggestion("Goplaan School","Gopalan School",labels),null)
+  assert.equal(routeSuggestion("Gate 2","HSR Layout",["Gate 1"]),null)
+  assert.equal(routeSuggestion(pair.from,pair.to,labels),null)
+})

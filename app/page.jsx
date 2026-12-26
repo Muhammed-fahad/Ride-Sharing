@@ -1,5 +1,7 @@
 "use client";
 import {restoreDemoPins} from "./demo-pins.js"
+import {routeSuggestion} from "./stop-input.js"
+import {pickupLandmarks} from "./landmarks.js"
 import StopInput from "./StopInput.jsx"
 import JourneySummary from "./JourneySummary.jsx"
 import {pendingBookings,dismissBooking} from "./recovery.js"
@@ -229,6 +231,15 @@ export default function Page() {
     return ()=>{document.body.style.overflow=scroll;(prior?.isConnected?prior:document.getElementById("drive-availability"))?.focus?.({preventScroll:true})}
   },[modal])
   const lock=useRef(false);
+  const [alertGroups,setAlertGroups]=useState(()=>new Set())
+  function setGroupAlerts(enabled){
+    setAlertGroups(previous=>{
+      const next=new Set(previous)
+      if(enabled)next.add(groupId)
+      else next.delete(groupId)
+      return next
+    })
+  }
   const [driveQuery,setDriveQuery]=useState(null)
   const [exactFrom,setExactFrom]=useState(false),[exactTo,setExactTo]=useState(false)
   const dateRef=useRef(null)
@@ -239,6 +250,13 @@ export default function Page() {
     member = React.useMemo(()=>current(me,idx),[me,idx]),
     list = React.useMemo(()=>groups(me),[me]);
   const groupId=member?.gid, limit=0
+  useEffect(()=>{
+    // A removed membership must not silently regain alert consent on rejoining.
+    setAlertGroups(previous=>{
+      const retained=new Set([...previous].filter(gid=>list.some(g=>g.gid===gid)))
+      return retained.size===previous.size?previous:retained
+    })
+  },[list])
   const query=React.useMemo(()=>({gid:groupId,from,to,kind:tab,date:when,time:pickupTime}),
     [groupId,from,to,tab,when,pickupTime])
   useEffect(()=>setRouteError(""),[query])
@@ -251,7 +269,7 @@ export default function Page() {
   const activeQuery=drive?(online?driveQuery:undefined):search&&!mine&&!directory?query:undefined
   const suggestions = [
     ...new Set(
-      [...list.map((x) => x.co), ...places].filter(
+      [...list.map((x) => x.co), ...places, ...(live?pickupLandmarks(member,true).map(p=>p.name):[])].filter(
         Boolean,
       ),
     ),
@@ -271,6 +289,7 @@ export default function Page() {
     open("profile");
   }
   function requireMobile(){
+    setAlertGroups(new Set())
     exitDrive();setPending([]);setNotice("")
     R(null);N("");L(false);I("0");D({me:null,rides:[]})
     G(0);M(false);showDir(false);setSearch(false)
@@ -290,7 +309,8 @@ export default function Page() {
     E("");
     if (!switching && a.op !== "post") a.activeId = a.op==="join" ? selected?.viaGroup?.gid : member?.gid;
     const explicitSearch = a.op==="read" && a.query===query
-    if (!switching && (a.op==="read"||a.op==="join"||a.op==="reportRide")) a.query??=a.op==="read"?activeQuery:selected?.query??activeQuery
+    if (!switching && ["read","savePlace","removePlace"].includes(a.op)) a.query??=activeQuery
+    if (["join","reportRide"].includes(a.op)) a.query??=selected?.query??activeQuery
     try {
       let d;
       if (real) {
@@ -303,7 +323,7 @@ export default function Page() {
         d = view(s, user, user === "0",demoReviewer(user),a.query);
       }
       if(switching)try{sessionStorage.setItem('wayfolk-board',real?'live':'demo')}catch{}
-      if(switching){setEntry(false);setRecheck(false)}
+      if(switching){setAlertGroups(new Set());setEntry(false);setRecheck(false)}
       L(real);
       I(user);
       if(explicitSearch)searchOutcome(d.rides)
@@ -503,6 +523,15 @@ export default function Page() {
     R({...r,query:activeQuery});
     open("ride");
   }
+  const correction=search&&!mine&&!active.length&&!choices.length&&!error&&
+    routeSuggestion(from,to,suggestions,me?.savedPlaces)
+  const retryRoute=useRef(null)
+  useEffect(()=>{
+    const target=retryRoute.current
+    retryRoute.current=null
+    if(target&&target.gid===groupId&&target.from===from&&target.to===to)
+      document.getElementById("private-search")?.requestSubmit()
+  },[query])
   const context=member?.co
   const dirty=directOnly||maxDetourMinutes!=null||vehicle!=='Any vehicle'
   function resetSearch(){setSearch(false);setFilterOpen(false)}
@@ -600,6 +629,7 @@ export default function Page() {
         {!modal&&busy&&<div className="sync-state" role="status">Updating rides…</div>}
         {!modal && error && <div role="alert" className="retry-box">{error} <button disabled={busy} onClick={()=>act({op:"read"})}>{search||mine?"Refresh board":"Retry connection"}</button></div>}
         {drive&&member&&!directory?<Driver key={String(live)+id+member.gid}
+          alerts={alertGroups.has(groupId)} setAlerts={setGroupAlerts}
           {...{live,member,list,groupId,limit,context,details,online,setOnline,from,to,setDriveQuery,when,pickupTime}} rides={rides}
           refreshing={checking} problem={error} leave={exitDrive}/> : directory || !member ? (
           <>
@@ -823,6 +853,13 @@ export default function Page() {
                     ? "Your posts and responses will appear here."
                     : search ? "Try another date, adjust your filters or post this trip." : "Enter your route, date and pickup time to see matches."}
                 </p>
+                {correction&&<div className="wf-correction">
+                  <p>Check the stop names in {context}</p>
+                  <button className="outline" disabled={busy||!!networkNotice} onClick={()=>{
+                    retryRoute.current={...correction,gid:groupId}
+                    F(correction.from);O(correction.to);setExactFrom(false);setExactTo(false)
+                  }}>Search {correction.from} → {correction.to}</button>
+                </div>}
                 <div className="row">
                   {!mine&&search&&<button className="outline" onClick={()=>{dateRef.current?.focus();try{dateRef.current?.showPicker?.()}catch{}}}>Change date</button>}
                   <button

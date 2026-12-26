@@ -10,6 +10,7 @@ import "./ride-planner.css";
 
 export const metadata: Metadata = {
   title: "Wayfolk · Community rides",
+  icons: { icon: "/favicon.svg" },
   description: "Share your commute across Whitefield.",
 };
 

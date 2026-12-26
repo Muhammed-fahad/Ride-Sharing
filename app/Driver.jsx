@@ -8,10 +8,11 @@ import localRoads from "./local-roads.json"
 import {createDriverMatcher} from "./driver.js"
 import {day,key} from "./model.js"
 
-export default function Driver({live,member,list,rides,groupId,limit,context,details,
+export default function Driver({live,alerts,setAlerts,member,list,rides,groupId,limit,context,details,
     online,setOnline,refreshing,problem,from,to,setDriveQuery,when,pickupTime,leave,clock=Date.now}) {
-  const [date,setDate]=useState(live?day():when)
-  const [time,setTime]=useState(()=>live?new Date(Date.now()+19800000+1800000).toISOString().slice(11,16):pickupTime)
+  const [nextPickup]=useState(()=>new Date(clock()+19800000+1800000).toISOString())
+  const [date,setDate]=useState(live?nextPickup.slice(0,10):when)
+  const [time,setTime]=useState(()=>live?nextPickup.slice(11,16):pickupTime)
   const [vehicle,setVehicle]=useState("Car")
   const [horizon,setHorizon]=useState(live?60:2880)
   const [route,setRoute]=useState(live?["","",""]: [from,"",to])
@@ -21,7 +22,6 @@ export default function Driver({live,member,list,rides,groupId,limit,context,det
   const [ignored,setIgnored]=useState(new Set())
   const [message,setMessage]=useState("")
   const [now,setNow]=useState(Date.now)
-  const [alerts,setAlerts]=useState(false)
   const [fallback,setFallback]=useState(false)
   const [notice,setNotice]=useState(null)
   const [stats,setStats]=useState({alerts:0,reopened:0})
@@ -58,7 +58,7 @@ export default function Driver({live,member,list,rides,groupId,limit,context,det
       return setMessage("Enter different start and destination stops, in travel order.")
     if(document.hidden||!navigator.onLine)return setMessage("Return to this page with a connection and try again.")
     setDriveQuery({gid:member.gid,from:route[0],to:route[2],kind:"request",date,time})
-    ledger.current=createDispatch()
+    ledger.current=createDispatch(groupId)
     if(!live)setStats({alerts:0,reopened:0})
     setNotice(null)
     setVisible(20);setMessage("");setIgnored(new Set());setNow(clock());setOnline(true)
@@ -165,8 +165,8 @@ export default function Driver({live,member,list,rides,groupId,limit,context,det
         <button className="drive-link" onClick={leave}>Change groups in Explore</button>
         <p>Stay on this screen for alerts. Going offline stops matching. A brief connection loss pauses matching for up to 30 seconds. Matching resumes on reconnect. Sessions end after 30 minutes.</p></>}
         <label className="request-alerts"><input type="checkbox" checked={alerts}
-          onChange={e=>toggleAlerts(e.target.checked)}/>Request alerts</label>
-        <p>{!live?"Demo alerts appear here only.":fallback?"Browser alerts unavailable. Alerts appear here only.":"Optional silent browser alerts hide trip details."} Keep Drive open. Turn off alerts anytime.</p>
+          onChange={e=>toggleAlerts(e.target.checked)}/>Request alerts for {context}</label>
+        <p>{!live?"Demo alerts appear here only.":fallback?"Browser alerts unavailable. Alerts appear here only.":"Optional silent browser alerts hide trip details."} Only while Drive is open. This choice lasts until you reload or switch accounts.</p>
         <button id="drive-availability" className={online?"outline":"primary"} onClick={()=>online?stop():begin()}>{online?"Go offline":"Go online"}</button>
         {message&&<p role="status">{message}</p>}
       </section>

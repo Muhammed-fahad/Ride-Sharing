@@ -65,3 +65,15 @@ test("Overflow suppresses additional alerts without evicting active IDs, expiry 
   assert.deepEqual(dispatch(rows.toReversed(),now+1),silent)
   assert.deepEqual(dispatch([{...ride,time:"00:01"}],end),once)
 })
+
+test("Five memberships never broaden an active alert subscription",()=>{
+  const groups=["a","b","c","d","e"].map(gid=>({gid}))
+  const rows=groups.map(g=>({...ride,id:g.gid,p:g,viaGroup:g}))
+  const dispatch=createDispatch("c")
+  const wrongScope={...rows[0],viaGroup:groups[2]}
+  assert.deepEqual(dispatch([wrongScope,...rows.slice(3)],now),silent)
+  assert.deepEqual(dispatch([...rows,...rows],now+1),once)
+  assert.deepEqual(dispatch(rows,now+2),silent)
+  assert.deepEqual(dispatch(rows.map(r=>({...r,revision:1})),now+3),{fresh:1,rematched:1})
+  assert.deepEqual(createDispatch("")(rows,now),silent)
+})

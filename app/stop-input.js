@@ -47,3 +47,17 @@ export function popupGeometry(rect, viewport) {
     maxHeight:Math.max(0, Math.min(338, (up ? above : below) - 6)),
   }
 }
+
+// Suggest edits only from the caller's own vocabulary, never from ride rows.
+// Keep an exact or ambiguous input unchanged. The rider confirms the new pair.
+export function routeSuggestion(from,to,labels,saved=[]){
+  function closest(input){
+    if(key(input).length<3)return input
+    const [best,next]=stopOptions(input,labels,saved)
+    if(!best || best.score<50 || best.score===next?.score || key(input)===key(best.label))return input
+    return best.label
+  }
+  const start=closest(from),end=closest(to)
+  if((start===from&&end===to)||!key(start)||!key(end)||key(start)===key(end))return null
+  return {from:start,to:end}
+}

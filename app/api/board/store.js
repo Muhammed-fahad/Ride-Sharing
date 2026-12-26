@@ -268,9 +268,9 @@ export async function handleBoard(req, db, user, admin, safety = admin, policy) 
     JSON.stringify(action).length > 4096
   )
     return result({ error: "Invalid action." }, 400);
-  if (policy && action.query && ["read","join","reportRide"].includes(action.op)) {
+  if (policy && action.query && ["read","join","reportRide","savePlace","removePlace"].includes(action.op)) {
     if (!await allowSearch(db,user.userId)) return result({error:"Too many searches. Try again in a minute."},429)
-    if (action.op==="read") policy.query=action.query
+    if (["read","savePlace","removePlace"].includes(action.op)) policy.query=action.query
   }
   const { userId } = user;
   if (action.op === "read") {

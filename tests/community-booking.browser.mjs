@@ -1,0 +1,138 @@
+// Local-only pilot. Separate browser contexts use synthetic identities and real
+// board operations on a single disposable D1 database. No SMS, GPS or external map.
+import {createRequire} from "node:module"
+import {readFileSync,readdirSync} from "node:fs"
+import assert from "node:assert/strict"
+import {Miniflare} from "miniflare"
+import {serveBoard} from "../app/api/board/store.js"
+import {sync} from "../app/directory.js"
+import {day} from "../app/model.js"
+const {chromium}=createRequire(import.meta.url)("playwright")
+const mf=new Miniflare({modules:true,script:"export default {}",d1Databases:["DB"]})
+let browser
+try{
+  const db=await mf.getD1Database("DB")
+  for(const f of readdirSync("drizzle").sort().filter(f=>f.endsWith(".sql")))
+    for(const sql of readFileSync("drizzle/"+f,"utf8").split("--> statement-breakpoint"))
+      if(sql.trim())await db.prepare(sql.trim()).run()
+  const s={users:{},dir:[],links:[],flags:[],rides:[]}
+  for(const id of ["a","b","c","d","e"]){
+    s.dir.push({id,co:id==="a"?"Gopalan School":"Club "+id,type:"School",area:"Whitefield",aliases:[],status:"Approved"})
+    for(const user of ["driver","rider","outside"]){
+      s.users[user]={name:"Test "+user}
+      if(user==="outside"&&id==="a")continue
+      s.links.push({id:user+id,user,gid:id,status:"Confirmed"})
+    }
+  }
+  sync(s)
+  await db.prepare("INSERT INTO board VALUES(1,?,1)").bind(JSON.stringify(s)).run()
+  const api=(userId,body,headers={})=>serveBoard(new Request("https://example.test/api/board",{
+    method:"POST",headers:{"x-wayfolk":"1",...headers},body}),db,{userId},false)
+  const query={gid:"a",kind:"offer",date:day(1),time:"18:00",from:"Gopalan School",to:"HSR Layout"}
+  const read=async(user,action)=> (await api(user,JSON.stringify(action))).json()
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
+  const errors=[]
+  async function open(userId){
+    const page=await browser.newPage({viewport:{width:375,height:812},serviceWorkers:"block"})
+    page.on("pageerror",e=>errors.push(e.message))
+    page.setDefaultTimeout(14000)
+    await page.route("**/api/mobile",r=>r.fulfill({json:{available:true,verified:true}}))
+    await page.route("**/api/maps",r=>r.fulfill({json:{places:false}}))
+    await page.route("**/api/board",async r=>{
+      const req=r.request()
+      const res=await api(userId,req.postData(),req.headers())
+      if(!res.ok)errors.push([req.postDataJSON().op,res.status])
+      await r.fulfill({status:res.status,json:await res.json()})
+    })
+    await page.goto("http://127.0.0.1:5173/")
+    await page.getByPlaceholder("Destination",{exact:true}).waitFor()
+    await page.getByLabel("Browse community").selectOption("a")
+    return page
+  }
+  const click=(page,name)=>page.getByRole("button",{name,exact:true}).first().click()
+  const driver=await open("driver")
+  await click(driver,"Post ride")
+  await driver.locator(".choice").first().click()
+  await driver.getByPlaceholder("Pickup location").fill(query.from)
+  await driver.getByPlaceholder("Destination",{exact:true}).fill(query.to)
+  await driver.getByPlaceholder("e.g. Main gate, visitor pickup").fill("Secret gate")
+  await click(driver,"Continue")
+  await click(driver,"Review ride")
+  await click(driver,"Publish offer")
+  await driver.locator(".trip").first().waitFor()
+  console.log("Posted through offer editor")
+  assert.deepEqual((await read("outside",{op:"read",query})).rides,[])
+  assert.deepEqual((await read("rider",{op:"read",query:{...query,gid:"b"}})).rides,[])
+  const rider=await open("rider")
+  await rider.getByPlaceholder("Pickup location").fill("Goplaan school")
+  await rider.getByPlaceholder("Destination",{exact:true}).fill("HSR")
+  await rider.keyboard.press("Escape")
+  await click(rider,"Find rides")
+  await click(rider,"Search Gopalan School → HSR Layout")
+  await rider.locator(".trip").waitFor()
+  for(const op of ["savePlace","removePlace"]){
+    const result=await read("rider",{op,label:query.to,query})
+    assert.equal(result.rides.length,1)
+    assert.doesNotMatch(JSON.stringify(result.rides),/Secret gate|Test driver/)
+  }
+  console.log("Spelling correction, group isolation and saving a place passed")
+  await rider.locator(".trip").click()
+  assert.doesNotMatch(await rider.locator('[role="dialog"]').innerText(),/Secret gate|Test driver/)
+  await click(rider,"Request seat")
+  await rider.locator(".trip").filter({hasText:"Pending"}).waitFor()
+  await driver.evaluate(()=>window.dispatchEvent(new Event("focus")))
+  await driver.locator(".trip").filter({hasText:"Pending"}).click()
+  await click(driver,"Accept response")
+  await driver.locator(".trip").filter({hasText:"Confirmed"}).waitFor()
+  await rider.evaluate(()=>window.dispatchEvent(new Event("focus")))
+  await rider.locator(".trip").filter({hasText:"Confirmed"}).click()
+  await rider.getByRole("dialog").getByText(/Secret gate/).first().waitFor()
+  await click(rider,"Withdraw from ride")
+  await rider.locator('[role="dialog"]').waitFor({state:"hidden"})
+  assert.equal((await read("rider",{op:"read",query})).rides.filter(r=>!r.joined).length,1)
+  assert.deepEqual(errors,[])
+  console.log("Pending, approval, pickup disclosure, withdrawal and seat reopening passed")
+  const pickup=new Date(Date.now()+19800000+30*60000).toISOString()
+  const post={op:"post",kind:"request",start:query.from,end:query.to,point:"Public stop",
+    date:pickup.slice(0,10),time:pickup.slice(11,16),vehicle:"Either",limit:0,cost:0}
+  for(const [user,activeId] of [["rider","a"],["outside","b"]]){
+    const res=await api(user,JSON.stringify({...post,activeId}))
+    assert.equal(res.status,200)
+  }
+  // Simulate unavailable browser push. The in-app notice must still work.
+  await driver.evaluate(()=>Object.defineProperty(window,"Notification",{value:undefined}))
+  let notices=0
+  driver.on("console",msg=>{
+    if(msg.text().includes('"event":"wayfolk.dispatch","signal":"in_app"'))notices++
+  })
+  await click(driver,"Drive")
+  const option=driver.getByRole("checkbox",{name:/Request alerts/})
+  await option.check()
+  await click(driver,"Explore")
+  await driver.getByLabel("Browse community").selectOption("b")
+  await click(driver,"Drive")
+  assert.equal(await option.isChecked(),false)
+  await click(driver,"Explore")
+  await driver.getByLabel("Browse community").selectOption("a")
+  await click(driver,"Drive")
+  assert.equal(await option.isChecked(),true)
+  await driver.getByLabel("Route start").fill(post.start)
+  await driver.getByLabel("Route destination").fill(post.end)
+  await driver.getByLabel("Pickup date").fill(post.date)
+  await driver.getByLabel(/Pickup time/).fill(post.time)
+  await click(driver,"Go online")
+  await driver.getByText("1 new request",{exact:true}).waitFor()
+  assert.equal(await driver.locator(".drive-feed article").count(),1)
+  const refresh=driver.waitForResponse(r=>r.url().endsWith("/api/board"))
+  await driver.evaluate(()=>window.dispatchEvent(new Event("focus")))
+  await refresh
+  await driver.waitForTimeout(300)
+  assert.equal(notices,1)
+  await option.uncheck()
+  await driver.locator(".drive-notice").waitFor({state:"hidden"})
+  assert.deepEqual(errors,[])
+  console.log("Five memberships, independent alert toggles, single delivery and mute passed")
+}finally{
+  await browser?.close()
+  await mf.dispose()
+}

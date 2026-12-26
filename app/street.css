@@ -9,3 +9,17 @@
 .wf-place{display:block;width:100%;text-align:left}
 .wf-map .leaflet-control-attribution a{color:#07568e;text-decoration:underline}
 .wf-share{margin-block:14px;display:grid;gap:8px}
+
+.wf-entry{min-height:100svh;display:grid;place-items:center;padding:24px 16px;background:linear-gradient(150deg,#e1edff,#f7fafc 58%,#e1f2eb);color:#132b49}
+.wf-entry section{width:min(100%,430px);min-width:0;background:white;border-radius:24px;padding:clamp(20px,5vw,36px);box-shadow:0 14px 50px #17335d12}
+.wf-entry strong{display:flex;align-items:center;gap:8px;font-size:21px;color:#2056ce}
+.wf-entry h1{font-size:clamp(26px,6vw,34px);letter-spacing:-.04em;margin:28px 0 6px;line-height:1.12}
+.wf-entry p{font-size:16px;line-height:1.5;color:#475b72;margin:8px 0 16px}
+.wf-entry .mobile-check{border-top:1px solid #dce3ee;padding-top:20px;margin-top:24px}
+.wf-entry h2{font-size:19px;margin:8px 0}
+.wf-entry [role=alert]{color:#9e301c}
+.wf-entry input,.wf-pin-name input{display:block;width:100%;height:48px;border:1px solid #a4b6cc;border-radius:10px;margin:8px 0 14px;padding:12px;font-size:16px}
+.wf-entry button{width:100%;justify-content:center;min-height:48px}
+.wf-entry .wf-preview{margin-top:16px;color:#2456b2}
+.wf-pin-name{padding:14px;background:#f5f8ff;border-radius:12px}
+.wf-pin-name button{min-height:44px;margin-right:16px}

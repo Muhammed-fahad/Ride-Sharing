@@ -85,3 +85,53 @@ test("Mobile gate fails closed on provider failure, mismatched approval or late 
   assert.equal(late.status,400);
   assert.equal(await verified(),false);
 });
+
+function twilioFixture(){
+  const fixture=setup(), {env}=fixture;
+  env.WAYFOLK_VERIFY_PROVIDER="twilio";
+  env.TWILIO_ACCOUNT_SID="AC"+"a".repeat(32);
+  env.TWILIO_VERIFY_SERVICE_SID="VA"+"b".repeat(32);
+  env.TWILIO_AUTH_TOKEN="fixture";
+  const sid="VE"+"c".repeat(32);
+  const requests=[];
+  const provider=async(url,init)=>{
+    const send=url.endsWith("/Verifications");
+    requests.push({url,body:Object.fromEntries(init.body),auth:init.headers.Authorization,redirect:init.redirect});
+    return Response.json({sid,account_sid:env.TWILIO_ACCOUNT_SID,service_sid:env.TWILIO_VERIFY_SERVICE_SID,
+      channel:"sms",to:phone,status:send?"pending":"approved",valid:!send});
+  };
+  return {...fixture,provider,requests,sid};
+}
+
+test("Twilio uses server-bound SID, prevents cross-account reuse and consumes once",async()=>{
+  const {api,requests,provider,env,rows,advance,sid}=twilioFixture();
+  assert.deepEqual(await (await api("send","a",{},provider)).json(),{sent:true});
+  advance(61000);
+  assert.equal((await api("send","b",{},provider)).status,429);
+  assert.equal((await api("verify","a",{code,sid:"fake"},provider)).status,200);
+  assert.equal((await api("verify","a",{code},provider)).status,400);
+  assert.equal(requests.length,2);
+  assert.deepEqual(requests[0].body,{To:phone,Channel:"sms"});
+  assert.deepEqual(requests[1].body,{VerificationSid:sid,Code:code});
+  for(const [i,r] of requests.entries()){
+    assert.equal(r.url,"https://verify.twilio.com/v2/Services/"+env.TWILIO_VERIFY_SERVICE_SID+"/"+["Verifications","VerificationCheck"][i]);
+    assert.equal(r.auth,"Basic "+btoa(env.TWILIO_ACCOUNT_SID+":fixture"));
+    assert.equal(r.redirect,"error");
+  }
+  assert.ok(!rows().includes(phone)&&!rows().includes(sid));
+});
+
+test("Twilio does not fall back to the adapter or trust mismatched or expired approvals",async()=>{
+  const {api,env,provider,verified,calls}=twilioFixture();
+  delete env.TWILIO_AUTH_TOKEN;
+  assert.equal((await api("send")).status,503);
+  assert.deepEqual(calls,[]);
+  env.TWILIO_AUTH_TOKEN="fixture";
+  await api("send","a",{},provider);
+  for(const patch of [{valid:false},{status:"pending"},{sid:"VE"+"d".repeat(32)},{to:"other"}]){
+    const r=await api("verify","a",{code},async(...args)=>Response.json({...await (await provider(...args)).json(),...patch}));
+    assert.ok([400,503].includes(r.status));
+  }
+  assert.equal((await api("verify","a",{code},async()=>new Response(null,{status:404}))).status,400);
+  assert.equal(await verified(),false);
+});

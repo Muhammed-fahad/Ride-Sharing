@@ -181,9 +181,10 @@ export default function Page() {
   const [language,setLanguage]=useState("en")
   const tr=label=>translate(language,label)
   const pickupRef=useRef(null)
+  const [entry,setEntry]=useState(true)
   const [live, L] = useState(false),
     [id, I] = useState("0"),
-    [data, D] = useState(() => view(seed(), "0", true)),
+    [data, D] = useState({me:null,rides:[]}),
     [tab, T] = useState("offer"),
     [mine, M] = useState(false),
     [modal, B] = useState(""),
@@ -236,12 +237,12 @@ export default function Page() {
       ),
     ),
   ];
-  function choose(i, g = list[i]) {
+  function choose(i, g = list[i], hosted = live) {
     showDir(false);
     setSearch(false);
     G(i);setExactFrom(false);setExactTo(false)
     F(g.type === "Workplace" ? g.area : g.co);
-    O(end);
+    O(hosted ? "" : end);
 
     V("Any vehicle");setExtra("");setFullRoute(false);
     M(false);
@@ -252,10 +253,10 @@ export default function Page() {
   }
   function requireMobile(){
     exitDrive();setPending([]);setNotice("")
-    R(null);N("");L(false);I("0");D(view(seed(),"0",true))
+    R(null);N("");L(false);I("0");D({me:null,rides:[]})
     G(0);M(false);showDir(false);setSearch(false)
     F(start);O(end);setExactFrom(false);setExactTo(false)
-    setRecheck(true);open("mobile")
+    setEntry(true);setRecheck(true);open("")
   }
   function open(m) {
     if(m)setOnline(false)
@@ -268,7 +269,7 @@ export default function Page() {
     lock.current=true;
     Y(true);
     E("");
-    if (a.op !== "post") a.activeId = a.op==="join" ? selected?.viaGroup?.gid : member?.gid;
+    if (!switching && a.op !== "post") a.activeId = a.op==="join" ? selected?.viaGroup?.gid : member?.gid;
     const explicitSearch = a.op==="read" && a.query===query
     if (!switching && (a.op==="read"||a.op==="join"||a.op==="reportRide")) a.query??=a.op==="read"?activeQuery:selected?.query??activeQuery
     try {
@@ -283,6 +284,7 @@ export default function Page() {
         d = view(s, user, user === "0",demoReviewer(user),a.query);
       }
       if(switching)try{sessionStorage.setItem('wayfolk-board',real?'live':'demo')}catch{}
+      if(switching){setEntry(false);setRecheck(false)}
       L(real);
       I(user);
       if(explicitSearch)searchOutcome(d.rides)
@@ -298,7 +300,7 @@ export default function Page() {
       } else if (switching) {
         choose(
           Math.min(real ? 0 : idx, gs.length - 1),
-          gs[Math.min(real ? 0 : idx, gs.length - 1)],
+          gs[Math.min(real ? 0 : idx, gs.length - 1)],real,
         );
       } else if (gs[idx]?.gid !== member?.gid) {
         const next=gs.findIndex(g=>g.gid===member?.gid)
@@ -347,9 +349,8 @@ export default function Page() {
     try {
       const saved=localStorage.getItem("wayfolk-language")
       if(["ta","kn"].includes(saved))setLanguage(saved)
-      D(view(demo(), "0", true));
-      if(sessionStorage.getItem('wayfolk-board')==='live')switchBoard(true);
-    }catch{E("Unable to read demo data. Check browser storage. Your saved data has not been replaced.")}
+      if(sessionStorage.getItem('wayfolk-board')==='demo')switchBoard(false)
+    }catch{ /* Hosted access does not depend on browser storage. */ }
 
   })
   useEffect(()=>{
@@ -367,7 +368,7 @@ export default function Page() {
   const leaveDrive=React.useEffectEvent(exitDrive)
   const endSession=React.useEffectEvent(()=>setOnline(false))
   useEffect(()=>{
-    if(modal||busy||!me)return
+    if(entry||modal||busy||!me)return
     let disposed=false,reading=false,retryTimer,attempt=0,offlineTimer
     let networkPaused=false,generation=0,resumeBy=0
     function endOutage(){
@@ -460,7 +461,7 @@ export default function Page() {
       window.removeEventListener("focus",refresh)
       window.removeEventListener("storage",refresh)
     }
-  },[live,id,modal,busy,member?.gid,me,rides,online,activeQuery])
+  },[entry,live,id,modal,busy,member?.gid,me,rides,online,activeQuery])
   function post(k){exitDrive();K(k);open('post')}
  function submit(e){
    e.preventDefault()
@@ -502,6 +503,21 @@ export default function Page() {
     <button type="button" className="outline" disabled={busy} onClick={()=>act({op:"read",checkBooking:pending.at(-1)})}>Check booking status</button>
     <button type="button" disabled={busy} onClick={()=>{dismissBooking(pending.at(-1));setPending(pendingBookings());setNotice("")}}>Dismiss reminder</button>
   </section>:null
+  if(entry)return <main className="wf-entry">
+    <section aria-label="Community sign in">
+      <strong><Route aria-hidden="true"/> Wayfolk</strong>
+      <h1>Share your commute</h1>
+      <p>Find a seat or offer one to people in your community.</p>
+      {recheck&&<>
+              <h2>Sign-in needs attention</h2>
+              <p role="alert">Your session changed. Check your account and verify your mobile before continuing. Check My rides before repeating an update.</p>
+              <button className="primary" onClick={()=>setRecheck(false)}>Check account</button>
+            </>}
+      {!recheck&&<Mobile language={language} busy={busy} enter={()=>act({op:"read"},"",true,"0",true)}/>}
+      {error&&<p role="alert">{error}</p>}
+      <button className="wf-preview" disabled={busy} onClick={()=>switchBoard(false)}>Explore sample rides</button>
+    </section>
+  </main>
   if(modal==='post')return <RideEditor request={live?channel.current:null} {...{recovery,kind,from,to,when,list,data,live,busy,error,act,suggestions,pickupTime,initialGroup:groupId}} close={()=>open('')}/>
  return (
     <>
@@ -639,7 +655,7 @@ export default function Page() {
                   </label>
                   <button className="primary" lang={language} disabled={busy}><Search size={20}/>{tr(tab==="offer"?"Find rides":"Search")}</button>
                 </form>
-                {live&&<PlaceSearch key={member.gid} request={channel.current} apply={(side,name)=>{
+                {live&&<PlaceSearch key={member.gid} from={from} to={to} request={channel.current} apply={(side,name)=>{
                   if(side==="start"){F(name);setExactFrom(false)}else{O(name);setExactTo(false)}
                 }}/>}
                 {!!me.savedPlaces?.length&&<details className="saved-stops">
@@ -820,12 +836,7 @@ export default function Page() {
               <button className="choice" onClick={()=>post("offer")}><CarFront/><span>{tr("Offer a ride")}<small>Share a spare seat on your route.</small></span></button>
               <button className="choice" onClick={()=>post("request")}><MessageSquarePlus/><span>{tr("Request a ride")}<small>Let your community know where you’re going.</small></span></button>
             </>}
-            {modal==="mobile"&&recheck&&<>
-              <h2>Sign-in needs attention</h2>
-              <p role="alert">Your session changed. Check your account and verify your mobile before continuing. Check My rides before repeating an update.</p>
-              <button className="primary" onClick={()=>setRecheck(false)}>Check account</button>
-            </>}
-            {modal==="mobile"&&!recheck&&<Mobile language={language} busy={busy} enter={()=>act({op:"read"},"",true,"0",true)}/>}
+            {modal==="mobile"&&<Mobile language={language} busy={busy} enter={()=>act({op:"read"},"",true,"0",true)}/>}
             {modal === "board" && (
               <>
                 <h2>Choose a board</h2>

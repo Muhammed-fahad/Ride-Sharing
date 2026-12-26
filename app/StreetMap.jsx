@@ -159,18 +159,42 @@ function Planner({points,fields=[],apply,request,centre,driver,watch}){
   </>
 }
 
-export function PlaceSearch({request,apply}){
+export function PlaceSearch({request,apply,from,to}){
+  const [pins,setPins]=useState({})
+  const [draft,setDraft]=useState(null)
+  function useStop(side,place){
+    if(!place.name?.trim())return setDraft({side,point:place.point})
+    setDraft(null)
+    const name=place.name.trim()
+    setPins(old=>({...old,[side]:{name,point:place.point}}))
+    apply(side,name)
+    choose("")
+  }
   const [side,choose]=useState(""),[enabled,enable]=useState(false)
   useEffect(()=>{
     let alive=true
     mapsCall(request,{op:"capabilities"}).then(c=>{if(alive)enable(c.places)}).catch(()=>{})
     return ()=>{alive=false}
   },[request])
-  if(!enabled)return null
-  return <div className="wf-street">
+  const points=[pins.start?.name===from?pins.start.point:null,pins.end?.name===to?pins.end.point:null]
+  return <>
+    <StreetMap request={request} fields={["start","end"]} points={points} apply={useStop}/>
+    {draft&&<form className="wf-pin-name" onSubmit={e=>{
+      e.preventDefault()
+      useStop(draft.side,{...draft,name:new FormData(e.currentTarget).get("name")})
+    }} key={draft.point.join()+draft.side}>
+      <label>Public {labels[draft.side].toLowerCase()} name
+        <input name="name" required pattern=".*\S.*" maxLength={50} placeholder="Landmark or meeting point"/>
+      </label>
+      <button className="primary">Use stop</button>
+      <button type="button" onClick={()=>setDraft(null)}>Cancel</button>
+    </form>}
+    <small>Search uses stop names. Pins help preview the road route.</small>
+    {enabled&&<div className="wf-street">
     <div className="wf-options">{["start","end"].map(k=><button type="button" key={k}
       aria-pressed={side===k} onClick={()=>choose(side===k?"":k)}>Look up {labels[k].toLowerCase()}</button>)}</div>
-    {side&&<><Lookup key={side} request={request} choose={place=>{apply(side,place.name);choose("")}}/>
+    {side&&<><Lookup key={side} request={request} choose={place=>useStop(side,place)}/>
       <small>Powered by Geoapify. Matching still uses exact public stop names.</small></>}
-  </div>
+  </div>}
+  </>
 }

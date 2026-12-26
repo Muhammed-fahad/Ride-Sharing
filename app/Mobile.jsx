@@ -44,7 +44,7 @@ export default function Mobile({language,enter,busy}) {
       }else if(op!=="send"&&data.verified===true){
         setCode("");setPhone("");setStage("board");enter()
       }else if(op==="status"&&data.available===true)setStage("send")
-      else setProblem("Mobile verification is unavailable. Try again later or use the demo board.")
+      else setProblem("Phone verification is unavailable. You can explore sample rides while you wait.")
     }catch{
       if(request.current===controller)setProblem("Couldn’t confirm verification. Check your connection and try again.")
     }finally{
@@ -61,8 +61,8 @@ export default function Mobile({language,enter,busy}) {
     {(stage==="send"||verify)&&<form onSubmit={e=>{e.preventDefault();run(stage)}}>
       {verify?<><p>Sent to +91 •••••• {indiaMobile(phone).slice(-4)}. Your code expires in five minutes. Never share it.</p>
         <label>Verification code<input readOnly={!!pending} ref={field} autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={e=>setCode(e.target.value)} /></label></>:
-        <><p>Use your own Indian mobile number. Our verification service receives it to send a one-time code. Other members won’t see it.</p>
-        <label>Mobile number <span>India (+91)</span><input readOnly={!!pending} ref={field} autoComplete="tel-national" type="tel" maxLength={20} placeholder="10-digit number" value={phone} onChange={e=>setPhone(e.target.value)}/></label></>}
+        <><p>We’ll send a one-time code by SMS. Your number stays private from other members.</p>
+        <label>Mobile number <span>· India (+91)</span><input readOnly={!!pending} ref={field} autoComplete="tel-national" type="tel" maxLength={20} placeholder="10-digit number" value={phone} onChange={e=>setPhone(e.target.value)}/></label></>}
       <button className="primary" lang={language} disabled={!!pending}>{translate(language,verify?"Verify code":"Send code")}</button>
       {verify&&<div className="row">
         <button type="button" disabled={!!pending||seconds>0} onClick={()=>run("send")}>{seconds?"Resend in "+seconds+"s":"Resend code"}</button>

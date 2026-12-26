@@ -1,3 +1,4 @@
+import {twilioReady, twilio} from "./twilio.js";
 // The hosting account remains the principal. The provider issues and consumes
 // SMS codes. Only an opaque challenge and keyed phone tag reach D1.
 const minute = 60000;
@@ -17,6 +18,9 @@ export async function isVerified(db, userId, now = Date.now()) {
 
 function configured(env) {
   try {
+    if (env.WAYFOLK_VERIFY_PROVIDER === "twilio")
+      return !!env.DB && env.WAYFOLK_PHONE_KEY?.length >= 32 && twilioReady(env);
+    if (env.WAYFOLK_VERIFY_PROVIDER && env.WAYFOLK_VERIFY_PROVIDER !== "adapter") return false;
     const url = new URL(env.WAYFOLK_VERIFY_URL);
     return !!(env.DB && url.protocol === "https:" && !url.username && !url.password &&
       !url.search && !url.hash && env.WAYFOLK_VERIFY_TOKEN?.trim() &&
@@ -33,6 +37,8 @@ async function phoneTag(phone, secret) {
 }
 
 async function provider(env, request, payload) {
+  if (env.WAYFOLK_VERIFY_PROVIDER === "twilio") return twilio(env, request, payload);
+  if (payload.challenge.includes(".")) throw Error();
   const res = await request(env.WAYFOLK_VERIFY_URL, {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(8000),
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + env.WAYFOLK_VERIFY_TOKEN },
@@ -41,7 +47,7 @@ async function provider(env, request, payload) {
   if (!res.ok) throw Error();
   const result = await res.json();
   if (result?.challenge !== payload.challenge) throw Error();
-  return result;
+  return {sent:result.sent, verified:result.verified};
 }
 
 export async function handleMobile(req, env, account, request = fetch, clock = Date.now) {
@@ -67,17 +73,17 @@ export async function handleMobile(req, env, account, request = fetch, clock = D
       const claim = await db.prepare(`INSERT INTO mobile_verification
         (account,challenge,phone_hash,next_send)
         SELECT ?,?,?,? WHERE NOT EXISTS (
-          SELECT 1 FROM mobile_verification WHERE phone_hash=? AND next_send>?
+          SELECT 1 FROM mobile_verification WHERE phone_hash=? AND (next_send>? OR (account<>? AND expires>?))
         ) ON CONFLICT(account) DO UPDATE SET challenge=excluded.challenge,
         phone_hash=excluded.phone_hash, next_send=excluded.next_send, attempts=0, expires=0
         WHERE next_send<=? AND verified_until<=?`)
-        .bind(account,challenge,tag,now+minute,tag,now,now,now).run();
-      if (claim.meta.changes !== 1) return error(429, "Wait one minute before requesting another code.");
+        .bind(account,challenge,tag,now+minute,tag,now,account,now,now,now).run();
+      if (claim.meta.changes !== 1) return error(429, "A code was requested recently. Try again in a few minutes.");
       const sent = await provider(env, request, {op,phone,challenge});
       if (sent.sent !== true) return unavailable();
       const ready = await db.prepare(
-        "UPDATE mobile_verification SET expires=? WHERE account=? AND challenge=?"
-      ).bind(now+5*minute,account,challenge).run();
+        "UPDATE mobile_verification SET expires=?, challenge=? WHERE account=? AND challenge=?"
+      ).bind(now+5*minute,sent.binding ?? challenge,account,challenge).run();
       return ready.meta.changes === 1 ? reply({sent:true}) : invalid();
     }
 

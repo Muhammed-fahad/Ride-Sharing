@@ -1,8 +1,8 @@
 # Wayfolk · Development
 
-This branch contains the Sprint 13.2 community ride-sharing app. Start with [the product guide](START-HERE.md) and [the promotion policy](ENVIRONMENTS.md).
+This branch contains the Master Sprint 13 development build. Start with [the product guide](START-HERE.md) and [the promotion policy](ENVIRONMENTS.md).
 
-Use Node 24. Run `npm ci`, then `npm run dev` and choose Demo board for synthetic data. Use `npm run verify` for the release checks, unit and local D1 suites, load simulations and build. Hosted identity and SMS verification need separate configuration. No production credentials belong in this repository.
+Use Node 24. Run `npm ci`, then `npm run dev` and choose Explore sample rides for synthetic data. Use `npm run verify` for the release checks, unit and local D1 suites, load simulations and build. Hosted identity and SMS verification need separate configuration. See the [acceptance matrix](REQUIREMENTS_TRACEABILITY.md). No production credentials belong in this repository.
 
 ## Street maps
 

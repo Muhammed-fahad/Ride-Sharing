@@ -1,4 +1,5 @@
 "use client";
+import {translate} from "./journey.js"
 import React, { useState } from "react";
 import {
   Search,
@@ -52,7 +53,8 @@ function Near({ g }) {
     </div>
   );
 }
-export default function Directory({ data, act, choose, busy, live }) {
+export default function Directory({ data, act, choose, busy, live, language="en" }) {
+  const tr=label=>translate(language,label)
   const {
     directory: all,
     memberships: links,
@@ -339,13 +341,13 @@ export default function Directory({ data, act, choose, busy, live }) {
   return (
     <div className="directory">
       <div className="row title">
-        <h1>Community directory</h1>
+        <h1 lang={language}>{tr("Community directory")}</h1>
         <button
           className="outline"
           onClick={() => send({ op: "read" }, "Directory refreshed")}
         >
           <RefreshCw size={16} />
-          Refresh
+          {tr("Refresh")}
         </button>
       </div>
       <p>
@@ -362,7 +364,7 @@ export default function Directory({ data, act, choose, busy, live }) {
         ].map((t) => (
           <button
             className={tab === t ? "primary" : "outline"}
-            key={t}
+            key={t} aria-pressed={tab===t} lang={language}
             onClick={() => go(t)}
           >
             {t === "Admin" ? (
@@ -370,7 +372,7 @@ export default function Directory({ data, act, choose, busy, live }) {
             ) : t === "Request listing" ? (
               <Plus size={16} />
             ) : null}
-            {t}
+            {tr(t)}
             {t === "Admin" ? " (" + count + ")" : ""}
           </button>
         ))}
@@ -396,9 +398,12 @@ export default function Directory({ data, act, choose, busy, live }) {
               ))}
             </select>
           </div>
+          <div className="wf-count"><span role="status">{hits.length} {hits.length===1?"community":"communities"}</span>
+            {(q||type)&&<button onClick={()=>{search("");filter("")}}>{tr("Clear filters")}</button>}
+          </div>
           {!hits.length && (
             <div className="empty">
-              <h2>No listings found</h2>
+              <h2>{tr("No listings found")}</h2>
               <p>Check another spelling or request a review.</p>
               <button
                 className="outline"

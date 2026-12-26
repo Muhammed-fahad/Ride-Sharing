@@ -12,6 +12,7 @@ import {translate} from "./journey.js"
 import RoadEstimate from "./RoadEstimate.jsx"
 import {StreetMap,PlaceSearch} from "./StreetMap.jsx"
 import {navigationUrl} from "./maps-client.js"
+import {progress,progressOps} from "./trip-progress.js"
 import TripSharing from "./TripSharing.jsx"
 import StopMap from "./StopMap.jsx"
 import {privateView as view, privateUpdate as update} from "./private-board.js"
@@ -304,6 +305,7 @@ export default function Page() {
   }
   async function act(a, n = "", real = live, user = id, switching = false) {
     if (busy||lock.current) return;
+    if(real&&!navigator.onLine&&!switching)return E("You’re offline. Reconnect before trying again.")
     lock.current=true;
     Y(true);
     E("");
@@ -328,7 +330,9 @@ export default function Page() {
       I(user);
       if(explicitSearch)searchOutcome(d.rides)
       D(d);
-      B("");
+      const updated=progressOps.includes(a.op)&&d.rides.find(r=>r.id===a.id)
+      if(updated)R(updated)
+      else B("");
       const gs = groups(d.me);
       if (!gs.length) {
         setSearch(false)
@@ -403,11 +407,12 @@ export default function Page() {
       return () => clearTimeout(t);
     }
   }, [msg]);
+  const watching=modal==="ride"&&selected?.parentRide&&selected.status==="Confirmed"&&!selected.finishedAt?selected.id:null
   const authLost=React.useEffectEvent(requireMobile)
   const leaveDrive=React.useEffectEvent(exitDrive)
   const endSession=React.useEffectEvent(()=>setOnline(false))
   useEffect(()=>{
-    if(entry||modal||busy||!me)return
+    if(entry||(modal&&!watching)||busy||!me)return
     let disposed=false,reading=false,retryTimer,attempt=0,offlineTimer
     let networkPaused=false,generation=0,resumeBy=0
     function endOutage(){
@@ -456,6 +461,11 @@ export default function Page() {
           d=await res.json()
         }else d=view(demo(),id,id==='0',demoReviewer(id),activeQuery)
         if(disposed||lock.current||session!==generation)return
+        if(watching){
+          const trip=d.rides.find(r=>r.id===watching&&r.status==="Confirmed")
+          if(trip)R(trip)
+          else {R(null);B("");N("This booking is no longer available.")}
+        }
         const next=groups(d.me).findIndex(g=>g.gid===member?.gid)
         if(next<0){leaveDrive();G(0);N("Membership changed. Check your community.");setSearch(false);if(!groups(d.me).length)showDir(true)}else G(next)
         D(d)
@@ -485,7 +495,7 @@ export default function Page() {
     window.addEventListener("offline",disconnect)
     window.addEventListener("online",reconnect)
     if(online&&firstRead.current){firstRead.current=false;refresh()}
-    const interval=setInterval(refresh,online?10000:30000)
+    const interval=setInterval(refresh,watching?6000:online?10000:30000)
     window.addEventListener('focus',refresh)
     window.addEventListener('storage',refresh)
     return ()=>{
@@ -500,7 +510,7 @@ export default function Page() {
       window.removeEventListener("focus",refresh)
       window.removeEventListener("storage",refresh)
     }
-  },[entry,live,id,modal,busy,member?.gid,me,rides,online,activeQuery])
+  },[entry,live,id,modal,watching,busy,member?.gid,me,rides,online,activeQuery])
   function post(k){exitDrive();K(k);open('post')}
  function submit(e){
    e.preventDefault()
@@ -578,7 +588,7 @@ export default function Page() {
             </span>
             Wayfolk
           </strong>
-          <nav>
+          <nav lang={language}>
             {["Explore", "My rides"].map((x, i) => (
               <button
                 key={x} aria-current={!drive && !directory && mine===!!i?"page":undefined}
@@ -591,26 +601,26 @@ export default function Page() {
                   } else showDir(true);
                 }}
               >
-                {i?<CarFront size={19}/>:<Compass size={19}/>}{x}{i===1&&me?.activity?.length>0?" ("+me.activity.length+")":""}
+                {i?<CarFront size={19}/>:<Compass size={19}/>}{tr(x)}{i===1&&me?.activity?.length>0?" ("+me.activity.length+")":""}
               </button>
             ))}
             {member&&<button aria-current={drive?"page":undefined} className={drive?"on":""} onClick={()=>{
               M(false);showDir(false);setDrive(true);window.scrollTo(0,0)
-            }}><Route size={19}/>Drive</button>}
+            }}><Route size={19}/>{tr("Drive")}</button>}
             <button
               aria-current={directory?"page":undefined} className={directory ? "on" : ""}
               onClick={() => {exitDrive();window.scrollTo(0,0);showDir(true)}}
             >
-              <Users size={19}/>Directory
+              <Users size={19}/>{tr("Directory")}
             </button>
-            {member&&<button className="post-mobile" onClick={()=>open('compose')}><CirclePlus size={20}/>Post ride</button>}
+            {member&&<button className="post-mobile" onClick={()=>open('compose')}><CirclePlus size={20}/>{tr("Post ride")}</button>}
           </nav>
           <button className="demo" onClick={() => open("board")}>
             {live ? "Community board" : "Demo board"} <ChevronDown size={15} />
           </button>
           <button
             className="avatar"
-            aria-label="My profile"
+            aria-label={tr("Your profile")}
             onClick={() => profile(me)}
           >
             {me ? initials(me) : "+"}
@@ -635,6 +645,7 @@ export default function Page() {
           <>
             {me && (
               <Directory
+                language={language}
                 key={live ? "live" : id}
                 data={data}
                 act={act}
@@ -792,13 +803,13 @@ export default function Page() {
               </>
             ) : (
               <div className="row title">
-                <h1>My rides</h1>
+                <h1 lang={language}>{tr("My rides")}</h1>
                 <button
                   className="outline"
                   onClick={() => act({ op: "read" }, "Up to date")}
                 >
                   <RefreshCw size={16} />
-                  Refresh
+                  {tr("Refresh")}
                 </button>
               </div>
             )}
@@ -820,7 +831,8 @@ export default function Page() {
             <span className="sr-journey" role="status">{busy||(!mine&&!search)?"":choices.length?choices.length+" stops to choose from":active.length+" rides shown"}</span>
             <section className="grid rides"  aria-label={mine?"My rides":tab==="offer"?"Available rides":"Ride requests"}>
               {active.map((r,i)=>{
-                const status=mine?(r.past?(r.status==="Expired"?"Expired":"Departed"):r.status||(r.fullyBooked?"Booked":r.partlyBooked?"Partly booked":"Open")):r.mine?(r.kind==="offer"?"Your offer":"Your request"):rel(r.p,r.viaGroup)
+                const phase=progress(r,r.kind==="offer"?r.mine:r.joined,Date.now(),departure(r))
+                const status=mine?phase?.label??(r.past?(r.status==="Expired"?"Expired":"Departed"):r.status||(r.fullyBooked?"Booked":r.partlyBooked?"Partly booked":"Open")):r.mine?(r.kind==="offer"?"Your offer":"Your request"):rel(r.p,r.viaGroup)
                 return <button className="trip" key={r.id} onClick={()=>details(r)}>
                   <div className="trip-time"><b>{time(r.time)}</b><span>{date(r.date)} · {r.durationMinutes} min</span><b>{r.cost?"₹"+r.cost:"Free"}</b></div>
                   {r.pickupMetres!=null&&<small className="stop-note">About {Math.round(r.pickupMetres/100)*100 || "<100"} m to pickup</small>}
@@ -843,7 +855,7 @@ export default function Page() {
                 <MapPinned />
                 <h2>
                   {mine
-                    ? "No rides yet"
+                    ? tr("No rides yet")
                     : search && from === to
                       ? "Choose two different stops"
                       : !search ? "Search for a trip" : <span lang={language}>{tr("No matches yet")}</span>}
@@ -899,7 +911,8 @@ export default function Page() {
           <section ref={dialogRef} tabIndex={-1} className="dialog" role="dialog" aria-modal="true" aria-label={({ride:'Ride details',profile:'Your profile',board:'Choose a board',mobile:'Mobile verification',compose:'Post a ride'})[modal]}
           onKeyDown={e=>{
             if(e.key!=='Tab')return
-            const els=e.currentTarget.querySelectorAll('input:not(:disabled),select:not(:disabled),button:not(:disabled),summary')
+            const els=Array.from(e.currentTarget.querySelectorAll('input,select,button,summary,a[href],textarea,[tabindex]'))
+              .filter(el=>el.tabIndex>=0&&!el.disabled&&el.getClientRects().length)
             const first=els[0],last=els[els.length-1]
             if(e.shiftKey&&(document.activeElement===first||document.activeElement===e.currentTarget)){e.preventDefault();last?.focus()}
             else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}
@@ -927,33 +940,31 @@ export default function Page() {
                   <option value="en">English</option><option value="ta">தமிழ்</option><option value="kn">ಕನ್ನಡ</option>
                 </select></label>
                 <small>Search and key actions are translated. Some steps remain in English.</small>
-                <p>
-                  Demo trips stay in this browser. Switch members to review and
-                  accept a response. Demo members 1, 6 and 7 can review reports on rides they are independent of.
-                </p>
-                <label>Demo member<select value={live?'':id} onChange={e=>switchBoard(false,e.target.value)}>
-                 {live&&<option disabled value="">Select a demo profile</option>}
-                 {Object.entries(demo().users).map(([uid,p])=><option key={uid} value={uid}>{p.name} · Demo {Number(uid)+1}</option>)}
-                </select></label>
-                <button className="outline" onClick={() => switchBoard(false)}>
-                  Open demo as {demo().users[0].name}
-                </button>
-                <p>
+                {!live&&<>                <p>
                   Sign in and verify your mobile number. Then create your profile and join a group to offer a seat or request a ride.
                 </p>
                 <button className="primary" onClick={() => switchBoard(true)}>
                   Open community board
                 </button>
+                </>}
+                <details className="wf-samples">
+                  <summary>Sample rides · local only</summary>
+                  <p>Sample rides stay in this browser. Switching to a sample profile leaves the live board.</p>
+                  <button className="outline" onClick={()=>switchBoard(false)}>Explore sample rides</button>
+                  {!live&&<label>Demo member<select value={id} onChange={e=>switchBoard(false,e.target.value)}>
+                    {Object.entries(data.me?demo().users:{}).map(([uid,p])=><option key={uid} value={uid}>{p.name} · Demo {Number(uid)+1}</option>)}
+                  </select></label>}
+                </details>
               </>
             )}
             {modal === "profile" && (
-              <form onSubmit={submit}>
-                <h2>Your profile</h2>
+              <form className="wf-profile" onSubmit={submit}>
+                <h2 lang={language}>{tr("Your profile")}</h2>
                 <p>
-                  Your profile name is shared after acceptance. Community approval does not verify identity. Next, find your group in the directory and request membership. You can offer or request rides once approved.
+                  Use a name other members will recognize. Community membership does not verify identity.
                 </p>
                 <label>
-                  Display name
+                  <span lang={language}>{tr("Display name")}</span>
                   <input
                     required
                     maxLength={40}
@@ -964,11 +975,14 @@ export default function Page() {
                 <label>
                   <input type="checkbox" required /> I’m 18 or older.
                 </label>
-                <button className="primary">Save profile</button>
+                <button className="primary" disabled={busy||!!networkNotice} lang={language}>{tr("Save profile")}</button>
+                {networkNotice}
+                {me&&<button type="button" className="outline" disabled={busy} onClick={()=>{open("");exitDrive();showDir(true)}}>{tr("Directory")} · {list.length}</button>}
               </form>
             )}
+            {modal==="ride"&&networkNotice}
             {modal === "ride" && selected && (
-              <Ride request={live?channel.current:null} {...{data,live,busy}} r={selected} act={act} from={selected.pickup||selected.start} to={selected.drop||selected.end} />
+              <Ride request={live?channel.current:null} {...{data,live,language}} busy={busy||!!networkNotice} r={selected} act={act} from={selected.pickup||selected.start} to={selected.drop||selected.end} />
             )}
             {modal==="ride"&&recovery}
             {error && <p role="alert">{error}</p>}
@@ -993,8 +1007,15 @@ function StopNote({ride:r}) {
     {r.detourMinutes==null?"Detour unknown":r.detourMinutes===0?"No detour":r.detourMinutes+" extra min included"}
   </small>
 }
-function Ride({ request, r, act, from, to, data, live, busy }) {
+function Ride({ request, r, act, from, to, data, live, busy, language }) {
   const [cancel, C] = useState(false);
+  const [now,setNow]=useState(Date.now)
+  const phase=progress(r,r.kind==="offer"?r.mine:r.joined,now,departure(r))
+  useEffect(()=>{
+    if(!phase||r.finishedAt)return
+    const tick=setInterval(()=>setNow(Date.now()),5000)
+    return ()=>clearInterval(tick)
+  },[r.id,r.finishedAt,!!phase])
   const [elapsed, setElapsed] = useState(false)
   useEffect(() => {
     if (r.past) return
@@ -1030,7 +1051,13 @@ function Ride({ request, r, act, from, to, data, live, busy }) {
       </div>
       <StopMap ride={r}/>
       {live&&r.pins?.some(Boolean)&&(r.mine||r.status==="Confirmed")&&<StreetMap key={r.id} points={r.pins} request={request}/>}
-      {live&&r.status==="Confirmed"&&r.parentRide&&(r.mine||r.joined)&&<TripSharing key={r.id} ride={r} request={request}/>}
+      {phase&&<section className="wf-progress" aria-label="Trip progress">
+        <strong lang={language} role="status">{translate(language,phase.label)}</strong>
+        {phase.hint&&<p>{phase.hint}</p>}
+        {phase.op&&<button type="button" className="primary" disabled={busy} onClick={()=>run(phase.op)}>{phase.button}</button>}
+        {r.finishedAt&&<p>Completed at {new Date(r.finishedAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</p>}
+      </section>}
+      {live&&!r.finishedAt&&r.status==="Confirmed"&&r.parentRide&&(r.mine||r.joined)&&<TripSharing key={r.id} ride={r} request={request}/>}
       {live&&r.status==="Confirmed"&&(r.mine||r.joined)&&r.pins?.some(Boolean)&&
         <div className="wf-share"><small>Open directions while parked. Google Maps receives the selected public pin.</small>
           {r.pins.map((pin,i)=>navigationUrl(pin,r.vehicle)&&<button type="button" key={i}
@@ -1047,7 +1074,7 @@ function Ride({ request, r, act, from, to, data, live, busy }) {
       {r.peer && (
         <p>
           <b>
-            {r.past && r.status==="Pending"?"Expired":r.status} · {r.peer.name}
+            {phase?.label||(r.past && r.status==="Pending"?"Expired":r.status)} · {r.peer.name}
           </b>
           <br />
           {r.peer.co} · {area(r.peer)}
@@ -1055,7 +1082,7 @@ function Ride({ request, r, act, from, to, data, live, busy }) {
           {r.from} to {r.to}
         </p>
       )}
-      {r.past||elapsed?<p>Departure time has passed. This record is read-only.</p>:<>
+      {r.boardedAt?null:r.past||elapsed?(phase?null:<p>Departure time has passed. This record is read-only.</p>):<>
       {!r.mine && !r.joined && (
         <>
           <div className="journey-check">

@@ -1,3 +1,4 @@
+import {progressOps} from "./trip-progress.js"
 import {markBooking,dismissBooking,pendingBookings} from "./recovery.js"
 // Keep only an opaque key and a digest in tab storage. Never queue a write
 // for background replay after a user or membership change.
@@ -23,7 +24,7 @@ export async function sendBoard(action, request = fetch) {
   const headers = { "Content-Type": "application/json", "x-wayfolk": "1" }
   const write = action.op !== "read" && await intent(body)
   if (write) headers["Idempotency-Key"] = write.key
-  const booking=write&&["post","join","leave","approve","cancel"].includes(action.op)
+  const booking=write&&["post","join","leave","approve","cancel",...progressOps].includes(action.op)
   const unresolved=booking&&pendingBookings().includes(write.key)
   if(booking)markBooking(write.key,write.until)
   let uncertain=false

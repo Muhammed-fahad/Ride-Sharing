@@ -39,7 +39,7 @@ try{
   await call("a","stop",{session})
   assert.equal(await call("a","fix",fix),null)
   assert.equal((await call("b","watch")).point,null)
-  for(const patch of [{archived:true},{status:"Pending"},{parentRide:null},{peer:{gid:"x"}}]){
+  for(const patch of [{finishedAt:now},{archived:true},{status:"Pending"},{parentRide:null},{peer:{gid:"x"}}]){
     await put("rides/"+id,{...ride,...patch})
     assert.equal(await call("a","begin"),null)
     assert.equal(await call("b","watch"),null)

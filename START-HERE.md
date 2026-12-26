@@ -242,3 +242,9 @@ Only the latest rounded fix is kept per segment. Availability starts 15 minutes 
 For rollback, disable sharing and remove the provider key. Keep cleanup running until the table is empty. Restore the previous client and API together if required. Preserve booking records. Monitor aggregate HTTP failures under other and avoid retaining searches, coordinates or provider URLs. Recheck private discovery and manual booking.
 
 Local checks used simulated provider responses and tile fixtures. Real tile delivery, Geoapify responses, real-device GPS, scheduled deletion on the host, navigation and a two-device pilot remain unverified.
+
+### Checking a confirmed trip
+
+Use separate driver and passenger accounts. Open the confirmed booking in My rides. From 15 minutes before departure until the scheduled end, the driver can mark arrival. Once aboard, the passenger confirms boarding. The driver completes the trip and both participants can check history. Repeat with a passenger request so that the driver is the responding member. Boarding confirmation does not verify a pickup code.
+
+Check migration 0004 even with sharing disabled. Completion removes the booking’s last location in the same database transaction. Confirm that a delayed update cannot restore it. Leave sharing disabled until the hosting checks above pass.

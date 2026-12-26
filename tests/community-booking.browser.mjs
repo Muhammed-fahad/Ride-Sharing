@@ -92,7 +92,7 @@ try{
   assert.equal((await read("rider",{op:"read",query})).rides.filter(r=>!r.joined).length,1)
   assert.deepEqual(errors,[])
   console.log("Pending, approval, pickup disclosure, withdrawal and seat reopening passed")
-  const pickup=new Date(Date.now()+19800000+30*60000).toISOString()
+  const pickup=new Date(Date.now()+19800000+12*60000).toISOString()
   const post={op:"post",kind:"request",start:query.from,end:query.to,point:"Public stop",
     date:pickup.slice(0,10),time:pickup.slice(11,16),vehicle:"Either",limit:0,cost:0}
   for(const [user,activeId] of [["rider","a"],["outside","b"]]){
@@ -132,6 +132,27 @@ try{
   await driver.locator(".drive-notice").waitFor({state:"hidden"})
   assert.deepEqual(errors,[])
   console.log("Five memberships, independent alert toggles, single delivery and mute passed")
+  await click(driver,"Review request")
+  await click(driver,"Offer a lift")
+  await driver.locator(".trip").filter({hasText:"Pending"}).waitFor()
+  await rider.reload()
+  await rider.getByRole("navigation").getByText(/My rides/).click()
+  await rider.locator(".trip").filter({hasText:"Pending"}).click()
+  await click(rider,"Accept response")
+  await rider.locator(".trip").filter({hasText:"Confirmed"}).click()
+  await driver.evaluate(()=>window.dispatchEvent(new Event("focus")))
+  await driver.locator(".trip").filter({hasText:"Confirmed"}).click()
+  await click(driver,"I’m at pickup")
+  await click(rider,"I’m on board")
+  await click(driver,"Complete trip")
+  for(const page of [driver,rider]){
+    await page.locator(".wf-progress").getByText("Completed",{exact:true}).waitFor()
+    assert.equal(await page.locator(".wf-share").count(),0)
+    await click(page,"Close")
+    await page.locator(".trip").filter({hasText:"Completed"}).waitFor()
+  }
+  assert.deepEqual(errors,[])
+  console.log("Reverse-role request, arrival, passenger boarding, completion and history passed")
 }finally{
   await browser?.close()
   await mf.dispose()

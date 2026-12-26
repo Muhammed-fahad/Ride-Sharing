@@ -181,6 +181,9 @@ async function writeBatch(db, { state, original, partial }, intent, action, resp
           .prepare("DELETE FROM community_records WHERE id=? AND " + guard)
           .bind(id, token),
       );
+  if (action?.op==="finish") {
+    changes.push(db.prepare("DELETE FROM trip_fix WHERE ride=? AND "+guard).bind(action.id,token))
+  }
   if (intent) {
     // Expired keys are reusable. Never evict an unexpired receipt or write
     // one independently of the mutation (including on a lost head race).

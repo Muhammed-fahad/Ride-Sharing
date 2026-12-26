@@ -54,3 +54,19 @@
 }
 .wf-correction{margin:14px auto;max-width:32rem}
 .wf-correction button{white-space:normal;overflow-wrap:anywhere;height:auto;min-height:46px;padding:10px 16px}
+
+.wf-progress,.wf-samples{padding:16px;margin:14px 0;border-radius:14px;background:#edf4ff;line-height:1.5}
+.wf-progress strong{color:#144cb4;font-size:18px}
+.wf-progress .primary,.wf-profile>button{width:100%;justify-content:center;margin-top:12px;min-height:46px}
+.wf-profile label{min-height:44px}
+.wf-samples summary{cursor:pointer;padding-block:10px;font-weight:600}
+.wf-count{display:flex;align-items:center;justify-content:space-between;font-size:14px;color:#455875;min-height:46px}
+.wf-count button{color:#1751b8;min-height:44px}
+.directory .dirnav{flex-wrap:wrap}
+.directory .dirnav button,.directory .tools button,.activity button{min-height:44px;white-space:normal}
+@media(max-width:600px){
+  .directory .title,.activity>.row{flex-wrap:wrap;gap:6px}
+  .directory h1,.directory h2,.activity p,.trip .relation{overflow-wrap:anywhere}
+  .directory .finder input,.directory .finder select{min-width:0;font-size:16px}
+  .bar nav:not(:lang(en)) button{font-size:11px;min-width:0;line-height:1.4;white-space:normal;overflow-wrap:anywhere}
+}

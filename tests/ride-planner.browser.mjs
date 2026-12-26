@@ -7,8 +7,8 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||u
 const group={co:"Example",area:"Whitefield",type:"Workplace",gid:"sample"}
 const board={
   me:{name:"Local Member",groups:[group]},rides:[],flags:[],invites:[],incidents:[],
-  directory:[{...group,id:group.gid,status:"Approved",own:true}],
-  memberships:[{gid:group.gid,status:"Confirmed",mine:true,id:"member"}]
+  directory:[{...group,id:group.gid,aliases:[],status:"Approved",own:true}],
+  memberships:[{gid:group.gid,aliases:[],status:"Confirmed",mine:true,id:"member"}]
 }
 try{
   const page=await browser.newPage({viewport:{width:375,height:812},serviceWorkers:"block"})
@@ -52,6 +52,46 @@ try{
     await page.locator(".reviewing").waitFor()
     await click("Cancel")
   }
+  await page.setViewportSize({width:320,height:740})
+  await click("Your profile")
+  await page.keyboard.press("Shift+Tab")
+  assert(await page.evaluate(()=>document.activeElement.closest('[role="dialog"]')!==null))
+  await page.keyboard.press("Escape")
+  assert.equal(await page.evaluate(()=>document.activeElement.getAttribute("aria-label")),"Your profile")
+  await click("Directory")
+  await page.getByLabel("Search directory").fill("unlisted")
+  await page.getByText("No listings found").waitFor()
+  await click("Clear filters")
+  await click("My groups")
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Directory overflow")
+  await click("My rides")
+  await page.getByText("No rides yet").waitFor()
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Trips overflow")
+  for(const lang of ["ta","kn","en"]){
+    await click("Community board")
+    await page.getByLabel("Language").selectOption(lang)
+    await page.keyboard.press("Escape")
+    await page.locator("nav button").first().click()
+    assert.equal(await page.locator("nav").getAttribute("lang"),lang)
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Language overflow "+lang)
+  }
+  await page.route("**/api/maps",route=>route.fulfill({status:503,json:{}}))
+  await page.route("https://*.openstreetmap.org/**",route=>route.abort())
+  await click("Open street map")
+  await page.getByText(/Address lookup and road estimates are unavailable/).waitFor()
+  await page.evaluate(()=>Object.defineProperty(navigator,"geolocation",{value:{getCurrentPosition:(_,fail)=>fail({code:1})}}))
+  await click("Centre near me")
+  await page.getByText(/Location unavailable/).waitFor()
+  await click("Close map")
+  await page.getByPlaceholder("Destination",{exact:true}).fill("Manual stop")
+  await page.keyboard.press("Escape")
+  await click("Find rides")
+  await page.getByText("No matches yet",{exact:true}).waitFor()
+  await page.route("**/api/board",route=>route.fulfill({status:401,json:{}}))
+  await page.evaluate(()=>window.dispatchEvent(new Event("focus")))
+  await page.getByText("Sign-in needs attention").waitFor()
+  assert.equal(await page.locator(".trip").count(),0)
+  console.log("Profile focus, directory, trips, language switching, map outage, GPS denial and session expiry passed")
   assert.deepEqual(errors,[])
   console.log("Ride planner widths, validation, offline recovery, empty results and both review flows passed")
 }finally{

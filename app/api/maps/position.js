@@ -10,6 +10,7 @@ const access=`WITH segment AS (
  FROM community_records WHERE id='rides/'||?1
  AND json_extract(payload,'$.status')='Confirmed'
  AND json_extract(payload,'$.parentRide') IS NOT NULL
+ AND json_extract(payload,'$.finishedAt') IS NULL
  AND NOT coalesce(json_extract(payload,'$.archived'),0)
  AND json_extract(payload,'$.peer.gid')=json_extract(payload,'$.p.gid')
 ), allowed AS (

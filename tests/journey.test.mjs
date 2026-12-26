@@ -23,3 +23,41 @@ test("An expired mobile verification never auto-replays a write",async()=>{
   }),{code:"VERIFY_MOBILE"})
   assert.equal(calls,1)
 })
+
+import {privateUpdate} from "../app/private-board.js"
+
+for(const kind of ["offer","request"])test(kind+" lifecycle checks participants, order, deadlines and stale revisions",t=>{
+  const start=Date.parse("2030-01-01T12:00:00+05:30")
+  let now=start-900001
+  t.mock.method(Date,"now",()=>now)
+  const driver=kind==="offer"?"owner":"guest"
+  const passenger=driver==="owner"?"guest":"owner"
+  const g={gid:"g",co:"Club"}
+  const r={id:"leg",parentRide:"post",p:g,peer:g,owner:"owner",guest:"guest",
+    revision:1,kind,status:"Confirmed",start:"A",end:"B",date:"2030-01-01",time:"12:00",durationMinutes:30}
+  const names=["owner","guest","outsider"]
+  const s={users:Object.fromEntries(names.map(name=>[name,{name,groups:[g]}])),
+    dir:[{id:"g",status:"Approved"}],links:names.map(user=>({gid:"g",user,status:"Confirmed"})),rides:[r]}
+  const run=(user,op,revision=r.revision)=>privateUpdate(s,user,{op,id:r.id,revision})
+  assert.throws(()=>run(driver,"arrive"))
+  now=start-900000
+  assert.throws(()=>run("outsider","arrive"))
+  assert.throws(()=>run(passenger,"arrive"))
+  assert.throws(()=>run(passenger,"board"))
+  run(driver,"arrive")
+  assert.equal(r.arrivedAt,now)
+  assert.throws(()=>run(driver,"arrive"))
+  assert.throws(()=>run(driver,"board"))
+  assert.throws(()=>run(passenger,"board",1))
+  now=start
+  run(passenger,"board")
+  assert.throws(()=>run("guest","leave"))
+  assert.throws(()=>run("owner","cancel"))
+  assert.throws(()=>run(passenger,"finish"))
+  now+=3600000
+  run(driver,"finish")
+  assert.equal(r.finishedAt,now)
+  assert.throws(()=>run(driver,"finish"))
+  assert.equal(s.users[passenger].activity.length,2)
+  assert.equal(s.users.outsider.activity,undefined)
+})

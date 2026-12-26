@@ -1,3 +1,4 @@
+import {progress,progressOps} from "./trip-progress.js"
 import { publicPins } from "./geo.js"
 import { incidentAction, incidentsView } from "./incidents.js"
 import { timetable } from "./timetable.js"
@@ -160,7 +161,7 @@ export function update(s,u,a,admin=false,safety=admin,sweepTime){
  const name=clean(a.name)
  check(name&&a.adult===true&&!a.groups,'Enter your name and confirm you are an adult.')
  s.users[u]={name,groups:groups(s.users[u]),activity:s.users[u]?.activity||[],...(s.users[u]?.savedPlaces?{savedPlaces:s.users[u].savedPlaces}:{})}
- }else if(!['post','join','cancel','approve','leave'].includes(a.op)){
+ }else if(!['post','join','cancel','approve','leave',...progressOps].includes(a.op)){
  govern(s,u,a,admin);reconcile(s)
  }else if(a.op==='post'){
  check(a.limit!==5||s.dir.some(g=>g.id===p?.parent&&g.status==='Approved'))
@@ -183,6 +184,23 @@ export function update(s,u,a,admin=false,safety=admin,sweepTime){
  }else{
  check(r&&!r.archived&&eligible(s,r.owner,r.p.gid)&&(!r.guest||eligible(s,r.guest,r.peer?.gid)),'This post is unavailable.')
  if(a.op==='join')check(p&&allowed(r,p),'This post is unavailable.')
+ if(progressOps.includes(a.op)){
+  check(r.guest && r.peer?.gid===r.p.gid && (r.owner===u||r.guest===u),'This trip is unavailable.')
+  check(a.revision===r.revision,'This trip changed. Refresh My rides.')
+  const driver=r.kind==='offer'?r.owner:r.guest
+  const step=progress(r,driver===u,now,departure(r))
+  check(step?.op===a.op,'This step is unavailable. Check the trip time and current status.')
+  const [field,message]={
+   arrive:['arrivedAt','Driver arrived at pickup'],
+   board:['boardedAt','Passenger confirmed boarding'],
+   finish:['finishedAt','Trip completed']
+  }[a.op]
+  r[field]=now
+  r.revision++
+  notify(s,u===r.owner?r.guest:r.owner,r,message)
+  return s
+ }
+ check(!r.boardedAt,'This trip already started.')
  check(departure(r)>now,'This ride has departed.')
  check((a.revision??0)===(r.revision||0),'This booking changed. Refresh My rides before taking action.')
  const conflicts=person=>s.rides.some(x=>x!==r&&!x.archived&&x.status==='Confirmed'&&[x.owner,x.guest].includes(person)&&overlaps(x,r))

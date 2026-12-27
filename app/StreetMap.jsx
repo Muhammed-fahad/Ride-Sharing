@@ -17,7 +17,8 @@ function Canvas({initial,points,legs,select,focus,driver}){
     import("leaflet").then(mod=>{
       if(disposed)return
       const L=mod.default||mod
-      instance=L.map(el.current,{scrollWheelZoom:false,attributionControl:true}).setView(origin.current||bengaluru,origin.current?15:12)
+      // A pending Leaflet zoom transition can fire after the map pane is removed.
+      instance=L.map(el.current,{zoomAnimation:false,scrollWheelZoom:false,attributionControl:true}).setView(origin.current||bengaluru,origin.current?15:12)
       instance.attributionControl.setPrefix(false)
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
         maxZoom:19,referrerPolicy:"strict-origin-when-cross-origin",
@@ -125,8 +126,12 @@ function Planner({points,fields=[],apply,request,centre,driver,watch}){
     say("Locating…")
     navigator.geolocation.getCurrentPosition(({coords,timestamp})=>{
       if(id!==gps.current)return
-      if(!Number.isFinite(coords.accuracy)||coords.accuracy>500||Date.now()-timestamp>15000)return fail()
-      choose({point:coarsePoint(coords.latitude,coords.longitude),centreOnly:true})
+      const age=Date.now()-timestamp
+      if(!coords||!Number.isFinite(coords.accuracy)||coords.accuracy<0||coords.accuracy>500||
+        !Number.isFinite(timestamp)||age<0||age>15000)return fail()
+      let point
+      try{point=coarsePoint(coords.latitude,coords.longitude)}catch{return fail()}
+      choose({point,centreOnly:true})
       say("Centred nearby. Tap a public landmark to select a pin.")
     },fail,{timeout:10000,maximumAge:0})
   }

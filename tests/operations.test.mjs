@@ -55,3 +55,27 @@ test("only authenticated same-site reads are accepted and audited without secret
   assert.ok(!(await ok.text()).includes(key))
   assert.deepEqual(actions,["denied","denied","denied","denied","view"])
 })
+
+test("operator sees an outage and a healthy replacement window",async t=>{
+  let clock=0
+  const feed=windowFeed(()=>clock),key=randomBytes(32).toString("hex")
+  const server=operatorServer(feed,key,()=>{})
+  server.listen(0,"127.0.0.1")
+  await once(server,"listening")
+  t.after(()=>server.close())
+  t.mock.method(console,"info",feed.push)
+  async function batch(failures){
+    for(let i=0;i<100;i++)
+      await observe("board",()=>new Response(null,{status:i<failures?503:200}))
+    const res=await fetch("http://127.0.0.1:"+server.address().port+"/",{
+      headers:{authorization:"Basic "+Buffer.from("ops:"+key).toString("base64")}
+    })
+    assert.equal(res.status,200)
+    return res.text()
+  }
+  assert.match(await batch(3),/Server errors at or above/)
+  clock=301000
+  const healthy=await batch(0)
+  assert.match(healthy,/board · 100 requests/)
+  assert.doesNotMatch(healthy,/Server errors at or above/)
+})

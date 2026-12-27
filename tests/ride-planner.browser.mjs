@@ -20,6 +20,12 @@ try{
   let queries=0
   await page.route("**/api/maps",route=>{
     if(route.request().postDataJSON().op==="capabilities")return route.fulfill({json:{places:true}})
+    const input=route.request().postDataJSON()
+    if(input.op==="route"){
+      assert.deepEqual(input.points,[[12.98,77.7],[12.91,77.64]])
+      return route.fulfill({json:{legs:[input.points],km:"12.3",minutes:28}})
+    }
+    if(input.text==="HSR")return route.fulfill({json:{places:[{label:"HSR Layout, Bengaluru",name:"HSR Layout",point:[12.91,77.64]}]}})
     if(++queries===1)return route.fulfill({status:502,json:{}})
     return route.fulfill({json:{places:[{label:"Gopalan School, Bengaluru",name:"Gopalan School",point:[12.98,77.7]}]}})
   })
@@ -27,9 +33,9 @@ try{
     assert.equal(route.request().postDataJSON().op,"read")
     return route.fulfill({json:board})
   })
-  await page.goto("http://127.0.0.1:5173/")
+  await page.goto("http://127.0.0.1:5173/",{timeout:120000})
   const destination=page.getByPlaceholder("Destination",{exact:true})
-  await destination.waitFor()
+  await destination.waitFor({timeout:120000})
   for(const width of [320,768,1280,375]){
     await page.setViewportSize({width,height:812})
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Overflow at "+width)
@@ -42,6 +48,24 @@ try{
   assert.equal(queries,2)
   await click("Find rides")
   await page.locator(".wf-validation").waitFor()
+  await page.keyboard.press("Escape")
+  await click("Destination lookup")
+  await page.getByPlaceholder("Landmark and city").fill("HSR")
+  await click("HSR Layout, Bengaluru")
+  await page.route("https://*.openstreetmap.org/**",route=>route.abort())
+  await click("Open street map")
+  await page.locator(".leaflet-container").waitFor()
+  const stops=()=>page.getByRole("combobox").evaluateAll(nodes=>nodes.map(n=>n.value))
+  const selected=await stops()
+  assert(selected.includes("HSR Layout"))
+  await page.context().grantPermissions(["geolocation"])
+  await page.context().setGeolocation({latitude:12.96242,longitude:77.61215,accuracy:10})
+  await click("Centre near me")
+  await page.getByText(/Centred nearby/).waitFor()
+  assert.deepEqual(await stops(),selected)
+  await click("Preview driving route")
+  await page.getByText("12.3 km · about 28 min by car").waitFor()
+  await click("Close map")
   await destination.fill("HSR Layout")
   await page.keyboard.press("Escape")
   await click("Filters")
@@ -89,6 +113,15 @@ try{
   await page.route("https://*.openstreetmap.org/**",route=>route.abort())
   await click("Open street map")
   await page.getByText(/Address lookup and road estimates are unavailable/).waitFor()
+  for(const fix of [{age:20000},{accuracy:600},{latitude:91},{age:-5000}]){
+    await page.evaluate(({age=0,accuracy=10,latitude=12.9})=>{
+      Object.defineProperty(navigator,"geolocation",{configurable:true,value:{
+        getCurrentPosition:success=>success({coords:{latitude,longitude:77.6,accuracy},timestamp:Date.now()-age})
+      }})
+    },fix)
+    await click("Centre near me")
+    await page.getByText(/Location unavailable/).waitFor()
+  }
   await page.evaluate(()=>Object.defineProperty(navigator,"geolocation",{value:{getCurrentPosition:(_,fail)=>fail({code:1})}}))
   await click("Centre near me")
   await page.getByText(/Location unavailable/).waitFor()

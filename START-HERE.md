@@ -4,7 +4,12 @@ Use Node 24 and npm in this folder. Run npm ci once on a fresh copy. Run npm run
 
 1. npm test runs the original community scenarios plus regression tests using Node and a fresh in-memory SQLite database. This works without installing web dependencies on Node 24.
 2. npm run test:d1 runs migrations and concurrent requests in a temporary local Miniflare D1 database using the locked Wrangler installation.
-3. npm run build compiles the application for deployment.
+3. npm run test:load checks local D1 under concurrent demand.
+4. npm run build compiles the application for deployment.
+5. node tests/restore-drill.mjs restores a disposable SQLite snapshot and checks that confirmed rides survive while old verification and location records are removed.
+6. node tests/scheduled-drill.mjs invokes the built Worker twice in Miniflare and checks that only expired locations are deleted.
+
+Both drills run in npm run verify. Hosted backup restoration and the hosted cleanup schedule require separate verification.
 
 Run npm run dev and choose Explore sample rides for the local demo. A previously selected sample board can reopen within the same browser tab. The demo stores fictional members and rides in the current browser. It cannot sync across devices. The hosted Community board requires trusted sign-in, D1 and personal mobile verification. Keep the local server private. Editing this copy has no effect on the hosted app.
 

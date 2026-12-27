@@ -1,4 +1,4 @@
-import {twilioReady, twilio} from "./twilio.js";
+import {twilioConfigIssues, twilio} from "./twilio.js";
 // The hosting account remains the principal. The provider issues and consumes
 // SMS codes. Only an opaque challenge and keyed phone tag reach D1.
 const minute = 60000;
@@ -16,16 +16,30 @@ export async function isVerified(db, userId, now = Date.now()) {
   return !!row && row.verified_until > now;
 }
 
-function configured(env) {
+const providerName = env => typeof env.WAYFOLK_VERIFY_PROVIDER === "string"
+  ? env.WAYFOLK_VERIFY_PROVIDER.trim() : "";
+
+function configurationIssues(env) {
+  const fields = [];
+  if (!env.DB) fields.push("DB");
+  if (typeof env.WAYFOLK_PHONE_KEY !== "string" || env.WAYFOLK_PHONE_KEY.length < 32) fields.push("WAYFOLK_PHONE_KEY");
+  if (providerName(env) === "twilio") return fields.concat(twilioConfigIssues(env));
+  if (providerName(env) && providerName(env) !== "adapter") return fields.concat("WAYFOLK_VERIFY_PROVIDER");
   try {
-    if (env.WAYFOLK_VERIFY_PROVIDER === "twilio")
-      return !!env.DB && env.WAYFOLK_PHONE_KEY?.length >= 32 && twilioReady(env);
-    if (env.WAYFOLK_VERIFY_PROVIDER && env.WAYFOLK_VERIFY_PROVIDER !== "adapter") return false;
     const url = new URL(env.WAYFOLK_VERIFY_URL);
-    return !!(env.DB && url.protocol === "https:" && !url.username && !url.password &&
-      !url.search && !url.hash && env.WAYFOLK_VERIFY_TOKEN?.trim() &&
-      env.WAYFOLK_PHONE_KEY?.length >= 32);
-  } catch { return false; }
+    if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) fields.push("WAYFOLK_VERIFY_URL");
+  } catch { fields.push("WAYFOLK_VERIFY_URL"); }
+  if (typeof env.WAYFOLK_VERIFY_TOKEN !== "string" || !env.WAYFOLK_VERIFY_TOKEN.trim()) fields.push("WAYFOLK_VERIFY_TOKEN");
+  if (!providerName(env) && fields.includes("WAYFOLK_VERIFY_URL") &&
+      (env.TWILIO_ACCOUNT_SID || env.TWILIO_VERIFY_SERVICE_SID)) return fields.filter(f=>f!=="WAYFOLK_VERIFY_URL"&&f!=="WAYFOLK_VERIFY_TOKEN").concat("WAYFOLK_VERIFY_PROVIDER");
+  return fields;
+}
+
+function configured(env) { return configurationIssues(env).length === 0; }
+
+function reportConfiguration(issues) {
+  // Enumerated setting names only, never values, user IDs, or request details.
+  try { console.info(JSON.stringify({event:"wayfolk.mobile_configuration",issues})); } catch {}
 }
 
 async function phoneTag(phone, secret) {
@@ -37,7 +51,7 @@ async function phoneTag(phone, secret) {
 }
 
 async function provider(env, request, payload) {
-  if (env.WAYFOLK_VERIFY_PROVIDER === "twilio") return twilio(env, request, payload);
+  if (providerName(env) === "twilio") return twilio(env, request, payload);
   if (payload.challenge.includes(".")) throw Error();
   const res = await request(env.WAYFOLK_VERIFY_URL, {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(8000),
@@ -59,7 +73,11 @@ export async function handleMobile(req, env, account, request = fetch, clock = D
   const {op, phone, code} = (await req.json().catch(() => null)) || {};
   const db = env.DB;
   try {
-    if (op === "status") return reply({ available: configured(env), verified: await isVerified(db, account, clock()) });
+    if (op === "status") {
+      const issues = configurationIssues(env);
+      if (issues.length) reportConfiguration(issues);
+      return reply({ available: issues.length === 0, verified: await isVerified(db, account, clock()) });
+    }
     if (op !== "send" && op !== "verify") return error(400, "Invalid request.");
     if (!configured(env)) return unavailable();
     if (typeof phone !== "string" || !/^\+91[6-9]\d{9}$/.test(phone))

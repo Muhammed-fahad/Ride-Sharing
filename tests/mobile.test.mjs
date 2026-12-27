@@ -135,3 +135,28 @@ test("Twilio does not fall back to the adapter or trust mismatched or expired ap
   assert.equal((await api("verify","a",{code},async()=>new Response(null,{status:404}))).status,400);
   assert.equal(await verified(),false);
 });
+
+test("Twilio configuration logs only invalid setting names and accepts surrounding whitespace",async(t)=>{
+  const {api,env,provider}=twilioFixture();
+  const messages=[];
+  t.mock.method(console,"info",m=>messages.push(JSON.parse(m)));
+  const validService=env.TWILIO_VERIFY_SERVICE_SID;
+  env.TWILIO_VERIFY_SERVICE_SID="VE"+"9".repeat(32);
+  env.TWILIO_AUTH_TOKEN="  ";
+  const result=await api("status");
+  assert.deepEqual(await result.json(),{available:false,verified:false});
+  assert.deepEqual(messages,[{event:"wayfolk.mobile_configuration",issues:["TWILIO_VERIFY_SERVICE_SID","TWILIO_AUTH_TOKEN"]}]);
+  env.TWILIO_VERIFY_SERVICE_SID=" "+validService+"\n";
+  env.TWILIO_AUTH_TOKEN=" fixture\n";
+  env.WAYFOLK_VERIFY_PROVIDER=" twilio ";
+  env.TWILIO_ACCOUNT_SID=" "+env.TWILIO_ACCOUNT_SID+" ";
+  assert.deepEqual(await (await api("status")).json(),{available:true,verified:false});
+  assert.equal(messages.length,1);
+  const account=env.TWILIO_ACCOUNT_SID.trim();
+  const sent=await api("send","a",{},async(url,opts)=>{
+    assert.equal(opts.headers.Authorization,"Basic "+btoa(account+":fixture"));
+    assert.ok(url.includes("/"+validService+"/"));
+    return Response.json({sid:"VE"+"c".repeat(32),account_sid:account,service_sid:validService,channel:"sms",to:phone,status:"pending"});
+  });
+  assert.equal(sent.status,200);
+});

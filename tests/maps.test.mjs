@@ -69,3 +69,20 @@ test("directions send one rounded pin, never a ride, origin or user",async()=>{
   assert.equal(navigationUrl(null),null)
   assert.equal(navigationUrl([12,181]),null)
 })
+
+test("provider diagnostics identify rejected access without disclosing secrets or locations",async t=>{
+  const logs=[]
+  t.mock.method(console,"info",line=>logs.push(JSON.parse(line)))
+  const job=plan({op:"suggest",text:"Private location"})
+  for(const status of [401,403,429,500]){
+    await assert.rejects(provider(job,"hidden",async()=>new Response(null,{status})))
+  }
+  const data=await provider(job," hidden ",async url=>{
+    assert.equal(new URL(url).searchParams.get("apiKey"),"hidden")
+    return Response.json({results:[null,{name:"Gate",formatted:"Gate",lat:12,lon:77,country_code:"in"}]})
+  })
+  assert.equal(data.places.length,1)
+  assert.deepEqual(logs.map(x=>x.outcome),["access_denied","access_denied","rate_limit","upstream","ok"])
+  for(const row of logs) assert.deepEqual(Object.keys(row),["event","operation","outcome","durationMs"])
+  assert.doesNotMatch(JSON.stringify(logs),/hidden|Private location|Gate/)
+})

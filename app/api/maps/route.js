@@ -8,7 +8,7 @@ import {position} from "./position.js"
 
 const fail=status=>new Response(null,{status})
 export async function POST(req){
-  return observe("other",async()=>{
+  return observe("maps",async()=>{
     if(Number(req.headers.get("content-length"))>1024)return fail(413)
     if(req.headers.get("x-wayfolk")!=="1")return fail(401)
     const user=await getChatGPTUser()

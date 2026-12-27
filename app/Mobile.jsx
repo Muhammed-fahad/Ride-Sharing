@@ -44,7 +44,7 @@ export default function Mobile({language,enter,busy}) {
       }else if(op!=="send"&&data.verified===true){
         setCode("");setPhone("");setStage("board");enter()
       }else if(op==="status"&&data.available===true)setStage("send")
-      else setProblem("Phone verification is unavailable. You can explore sample rides while you wait.")
+      else setProblem("Phone verification is temporarily unavailable. Please try again later.")
     }catch{
       if(request.current===controller)setProblem("Couldn’t confirm verification. Check your connection and try again.")
     }finally{
@@ -52,21 +52,22 @@ export default function Mobile({language,enter,busy}) {
       if(request.current===controller){request.current=null;setPending("")}
     }
   }
+  const tr=label=>translate(language,label)
   const verify=stage==="verify"
   return <div className="mobile-check" aria-busy={!!pending||busy}>
     <ShieldCheck aria-hidden="true" size={28}/>
-    <h2>{stage==="board"?"Mobile verified":verify?"Check your messages":"Verify your mobile"}</h2>
-    {stage==="status"&&!pending&&<button className="outline" onClick={()=>run("status")}>Try again</button>}
+    <h2>{tr(stage==="board"?"Mobile verified":verify?"Check your messages":"Verify your mobile")}</h2>
+    {stage==="status"&&!pending&&<button className="outline" onClick={()=>run("status")}>{tr("Try again")}</button>}
     {stage==="board"&&!busy&&<button className="primary" onClick={enter}>Retry board</button>}
     {(stage==="send"||verify)&&<form onSubmit={e=>{e.preventDefault();run(stage)}}>
       {verify?<><p>Sent to +91 •••••• {indiaMobile(phone).slice(-4)}. Your code expires in five minutes. Never share it.</p>
-        <label>Verification code<input readOnly={!!pending} ref={field} autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={e=>setCode(e.target.value)} /></label></>:
+        <label>{tr("Verification code")}<input readOnly={!!pending} ref={field} autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={e=>setCode(e.target.value)} /></label></>:
         <><p>We’ll send a one-time code by SMS. Your number stays private from other members.</p>
-        <label>Mobile number <span>· India (+91)</span><input readOnly={!!pending} ref={field} autoComplete="tel-national" type="tel" maxLength={20} placeholder="10-digit number" value={phone} onChange={e=>setPhone(e.target.value)}/></label></>}
+        <label>{tr("Mobile number")} <span>· India (+91)</span><input readOnly={!!pending} ref={field} autoComplete="tel-national" type="tel" maxLength={20} placeholder="10-digit number" value={phone} onChange={e=>setPhone(e.target.value)}/></label></>}
       <button className="primary" lang={language} disabled={!!pending}>{translate(language,verify?"Verify code":"Send code")}</button>
       {verify&&<div className="row">
         <button type="button" disabled={!!pending||seconds>0} onClick={()=>run("send")}>{seconds?"Resend in "+seconds+"s":"Resend code"}</button>
-        <button type="button" disabled={!!pending} onClick={()=>{setCode("");setProblem("");setStage("send")}}>Change number</button>
+        <button type="button" disabled={!!pending} onClick={()=>{setCode("");setProblem("");setStage("send")}}>{tr("Change number")}</button>
       </div>}
     </form>}
     {pending&&<p role="status">{{status:"Checking your account…",send:"Sending code…",verify:"Checking code…"}[pending]}</p>}

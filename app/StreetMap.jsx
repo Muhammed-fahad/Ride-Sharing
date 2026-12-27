@@ -72,24 +72,28 @@ function Canvas({initial,points,legs,select,focus,driver}){
 
 function Lookup({request,choose}){
   const [text,type]=useState(""),[rows,list]=useState([]),[status,say]=useState("")
+  const [attempt,retry]=useState(0),[failed,fail]=useState(false)
   useEffect(()=>{
+    fail(false)
     if(text.trim().length<3)return
+    say("Finding places…")
     const controller=new AbortController()
     const timer=setTimeout(async()=>{
       try{
         const {places}=await mapsCall(request,{op:"suggest",text},controller.signal)
         if(!controller.signal.aborted){list(places);say(places.length?"":"No matches. Try a landmark or move the pin.")}
-      }catch(e){if(!controller.signal.aborted)say(e.message)}
+      }catch(e){if(!controller.signal.aborted){fail(true);say(e.name==="TimeoutError"?"Search timed out. Check your connection.":e.message)}}
     },450)
     return ()=>{clearTimeout(timer);controller.abort()}
-  },[text,request])
+  },[text,request,attempt])
   return <div><label>Find a public place in India
     <input value={text} maxLength={80} autoComplete="off" placeholder="Landmark and city"
       onKeyDown={e=>{if(e.key==="Enter")e.preventDefault()}}
       onChange={e=>{type(e.target.value);list([]);say("")}}/></label>
     <small>After three characters, your search goes to Geoapify.</small>
     {rows.map((r,i)=><button className="wf-place" type="button" key={i}
-      onClick={()=>{choose(r);type("");list([])}}>{r.label}</button>)}<p role="status">{status}</p></div>
+      onClick={()=>{choose(r);type("");list([]);say("")}}>{r.label}</button>)}<p role="status">{status}</p>
+    {failed&&<button type="button" className="wf-open" onClick={()=>retry(n=>n+1)}>Retry place search</button>}</div>
 }
 
 export function StreetMap(props){

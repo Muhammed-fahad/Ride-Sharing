@@ -392,7 +392,7 @@ export default function Page() {
     try {
       const saved=localStorage.getItem("wayfolk-language")
       if(["ta","kn"].includes(saved))setLanguage(saved)
-      if(sessionStorage.getItem('wayfolk-board')==='demo')switchBoard(false)
+      if(process.env.NODE_ENV==='development'&&sessionStorage.getItem('wayfolk-board')==='demo')switchBoard(false)
     }catch{ /* Hosted access does not depend on browser storage. */ }
 
   })
@@ -573,7 +573,7 @@ export default function Page() {
             </>}
       {!recheck&&<Mobile language={language} busy={busy} enter={()=>act({op:"read"},"",true,"0",true)}/>}
       {error&&<p role="alert">{error}</p>}
-      <button className="wf-preview" disabled={busy} onClick={()=>switchBoard(false)}>Explore sample rides</button>
+      {offline&&<p role="status">You’re offline. Reconnect to verify your number.</p>}
     </section>
   </main>
   const networkNotice=offline&&live?<p className="wf-offline" role="status">You’re offline. Reconnect to check availability or post a ride.</p>:null
@@ -920,7 +920,7 @@ export default function Page() {
             <button
               className="close"
               aria-label="Close" disabled={busy}
-              onClick={() => (me ? open("") : switchBoard(false))}
+              onClick={() => (me ? open("") : setEntry(true))}
             >
               <X />
             </button>
@@ -947,14 +947,14 @@ export default function Page() {
                   Open community board
                 </button>
                 </>}
-                <details className="wf-samples">
+                {process.env.NODE_ENV==="development"&&<details className="wf-samples">
                   <summary>Sample rides · local only</summary>
                   <p>Sample rides stay in this browser. Switching to a sample profile leaves the live board.</p>
                   <button className="outline" onClick={()=>switchBoard(false)}>Explore sample rides</button>
                   {!live&&<label>Demo member<select value={id} onChange={e=>switchBoard(false,e.target.value)}>
                     {Object.entries(data.me?demo().users:{}).map(([uid,p])=><option key={uid} value={uid}>{p.name} · Demo {Number(uid)+1}</option>)}
                   </select></label>}
-                </details>
+                </details>}
               </>
             )}
             {modal === "profile" && (

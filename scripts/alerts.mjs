@@ -2,7 +2,7 @@
 // These are operator prompts. Silence alone cannot distinguish a quiet
 // service from a broken collector, and no result triggers a page or retry.
 const severity = ["critical", "warning", "suppressed", "ok"]
-const endpoints = ["board", "mobile", "other"]
+const endpoints = ["board", "mobile", "maps", "other"]
 
 export function assess(summary) {
   const findings = []
@@ -37,7 +37,7 @@ export function assess(summary) {
     const requests = count(endpoint)
     if (!requests) {
       // 'other' is a fallback bucket, never a required traffic source.
-      if (observed && endpoint !== "other") add("warning", endpoint, "Empty endpoint coverage",
+      if (observed && ["board","mobile"].includes(endpoint)) add("warning", endpoint, "Empty endpoint coverage",
         "Confirm expected traffic and run a synthetic check for this endpoint.")
       continue
     }

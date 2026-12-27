@@ -4,6 +4,7 @@ import {createRequire} from "node:module"
 import {readFileSync,readdirSync} from "node:fs"
 import assert from "node:assert/strict"
 import {Miniflare} from "miniflare"
+import {position} from "../app/api/maps/position.js"
 import {serveBoard} from "../app/api/board/store.js"
 import {sync} from "../app/directory.js"
 import {day} from "../app/model.js"
@@ -37,7 +38,12 @@ try{
     page.on("pageerror",e=>errors.push(e.message))
     page.setDefaultTimeout(14000)
     await page.route("**/api/mobile",r=>r.fulfill({json:{available:true,verified:true}}))
-    await page.route("**/api/maps",r=>r.fulfill({json:{places:false}}))
+    await db.prepare("INSERT INTO mobile_verification(account,verified_until) VALUES(?,?)").bind(userId,Date.now()+7200000).run()
+    await page.route("**/api/maps",async r=>{
+      const input=r.request().postDataJSON()
+      const result=input.op==="capabilities"?{places:false,tracking:true}:await position(db,userId,input)
+      await r.fulfill({json:result||{},status:result?200:403})
+    })
     await page.route("**/api/board",async r=>{
       const req=r.request()
       const res=await api(userId,req.postData(),req.headers())
@@ -144,6 +150,12 @@ try{
   await driver.locator(".trip").filter({hasText:"Confirmed"}).click()
   await click(driver,"I’m at pickup")
   await click(rider,"I’m on board")
+  await driver.context().grantPermissions(["geolocation"])
+  await driver.context().setGeolocation({latitude:12.971,longitude:77.594,accuracy:20})
+  await click(driver,"Share my location")
+  await driver.getByText(/Sharing approximate location/).waitFor()
+  await click(rider,"Watch driver")
+  await rider.getByText(/Approximate driver location/).waitFor()
   await click(driver,"Complete trip")
   for(const page of [driver,rider]){
     await page.locator(".wf-progress").getByText("Completed",{exact:true}).waitFor()
@@ -152,6 +164,8 @@ try{
     await page.locator(".trip").filter({hasText:"Completed"}).waitFor()
   }
   assert.deepEqual(errors,[])
+  assert.equal(await db.prepare("SELECT COUNT(*) n FROM trip_fix").first("n"),0)
+  console.log("Location shared, viewed and cleared")
   console.log("Reverse-role request, arrival, passenger boarding, completion and history passed")
 }finally{
   await browser?.close()

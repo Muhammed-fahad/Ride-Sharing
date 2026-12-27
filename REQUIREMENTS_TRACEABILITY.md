@@ -6,8 +6,8 @@ Master Sprint 13 remains open. This checkpoint combines 13.3 service work and 13
 
 | ID | Requirement and acceptance test | Implementation and evidence | Status and remaining gate |
 |---|---|---|---|
-| 13-01 | A fresh visitor sees no fictional rides or sample destination. A verified member returns to the correct board. | app/page.jsx, app/Mobile.jsx, mobile browser scenario below | Local. Validate hosted identity and session changes. |
-| 13-02 | SMS reaches the correct account. Wrong, stale, mismatched and repeated approvals fail. | app/api/mobile/service.js and twilio.js, tests/mobile.test.mjs, tests/mobile-d1.mjs | Partial. Require configured Twilio Verify delivery, resend and limits on a real handset. |
+| 13-01 | A fresh visitor sees no fictional rides or sample destination. A verified member returns to the correct board. | app/page.jsx, app/Mobile.jsx, mobile browser scenario below | Hosted OTP followed by authenticated board access confirmed. Recheck account changes on phones. |
+| 13-02 | SMS reaches the correct account. Wrong, stale, mismatched and repeated approvals fail. | app/api/mobile/service.js and twilio.js, tests/mobile.test.mjs, tests/mobile-d1.mjs | The owner confirmed live Twilio delivery and verification on 27 December. Resend and limits still need handset trials. |
 | 13-03 | Search, offer and request support current location, autocomplete, geocoding, draggable public pins, manual fallback and road ETA. | app/StreetMap.jsx, app/RideEditor.jsx, tests/maps.test.mjs | Partial. Check Geoapify, tiles, GPS denial and road accuracy outdoors. Pin labels still drive ride matching. |
 | 13-04 | A Gopalan School to HSR Layout ride appears in its authorized community and eligible searches, including spelling variants. | app/feed.js, tests/discovery.test.mjs, tests/matching-parity.test.mjs | Local. Two browser contexts and local D1 verified correction, approval and isolation in tests/community-booking.browser.mjs. Confirm on devices. |
 | 13-05 | Five memberships produce only relevant alerts, without duplicates or private ride leaks. | tests/privacy-d1.mjs, tests/dispatch.test.mjs | Partial. Session preferences, mute and foreground deduplication verified locally. Test OS notification delivery and reconnect on devices. |
@@ -15,12 +15,12 @@ Master Sprint 13 remains open. This checkpoint combines 13.3 service work and 13
 | 13-07 | Every action handles waiting, empty, denied, disconnected and retry states. No fabricated production data, placeholder controls or duplicate writes. | tests/recovery-d1.mjs, tests/retry.test.mjs, tests/ride-planner.browser.mjs | Partial. Tested offline search, reconnect, empty results, simulated map outage, denied GPS and expired session. Check cold offline restart and account changes on phones. |
 | 13-08 | Two users request, match, book, approve, arrive, start, finish or cancel and see consistent status, seat count and history. | tests/d1.mjs, tests/contention.mjs, tests/driver-d1.mjs | Partial. Local two-account coverage includes seat reopening, driver arrival, passenger boarding, completion and both histories. Verify timing and reconnect on phones. |
 | 13-09 | Only authorized participants receive live positions. Withdraw consent, revoke access, expire fixes and verify deletion. | app/TripSharing.jsx, tests/location-d1.mjs | Partial. Foreground only. Verify hosted cleanup and two-device tracking. Background GPS needs explicit permission, stop controls and battery testing. |
-| 13-10 | An operator can see real errors, latency and alerts without exposing personal data. | scripts/operations.mjs, tests/dashboard.test.mjs, tests/operations.test.mjs | Partial. Validate private hosted stream, alert delivery, retention and response ownership. |
+| 13-10 | An operator can see real errors, latency and alerts without exposing personal data. | scripts/operations.mjs, tests/dashboard.test.mjs, tests/operations.test.mjs | Parsed 76 sanitized hosted events with 18 correlated requests. Continuous collection, retention, alert delivery and response ownership remain open. |
 | 13-11 | Verify release, source review, independent QA, readiness and rollback. | npm run verify, AGENTS.md, ENVIRONMENTS.md | Open until independent review and real-service gates pass. Only private dev publication authorized. |
 
 ### Sprint 13 follow-up checks
 
-Base revision 6de93b2. Node 24 verification passed with 217 unit tests, the local D1 and load suites and a production build. The separate browser checks use a fresh local dev server on 127.0.0.1 port 5173 with Playwright available to Node. Set CHROMIUM_PATH if the browser is installed separately.
+The current follow-up started from GitHub dev 65791e4. Earlier verification passed with 218 unit tests, the local D1 and load suites and a production build. The separate browser checks use a fresh local dev server on 127.0.0.1 port 5173 with Playwright available to Node. Set CHROMIUM_PATH if the browser is installed separately.
 
 | Check | Evidence and boundaries |
 |---|---|
@@ -29,6 +29,14 @@ Base revision 6de93b2. Node 24 verification passed with 217 unit tests, the loca
 | node scripts/dashboard.mjs --drills | Eight synthetic panels. No production alerts delivered. Verify hosted requests, spans, retention, outage notification and recovery on an approved deployment. |
 
 A failed exact search can offer a locally ranked correction. The member explicitly resubmits. No nearby or unapproved route lookup is enabled. Changing saved places preserves the same private projection. Driver alerts start disabled and require the active Drive screen, group, route and time window. Reload, loss of membership or an account switch clears the relevant preference. Transactional booking updates are separate.
+
+### Private Dev verification on 27 December 2026
+
+The owner confirmed an SMS and the protected board returned HTTP 200. The trial is restricted to verified recipients. Dev remains owner-only. A second participant needs a distinct authorized identity and trial-verified phone. No access expansion has been made.
+
+Five earlier map calls included one 502. The old logs cannot distinguish a capability check from a provider lookup. Inspect wayfolk.maps after selecting Pickup lookup and Destination lookup, then preview a driving route. Check both suggest and route for an ok outcome and visually confirm the stops. Access denial requires checking the key and restrictions. Rate limits require checking quota. A network failure or rejected geometry does not establish a bad key. Never record query text, credentials or coordinates in the handover.
+
+A sampled log export included 17 board calls, one mobile call and five other calls. The board p95 was 214 ms. These counts are below the alert threshold and cannot establish a service level. Review the previous private version before rolling back and preserve database migrations and the active secrets. Hosting currently exposes no verified minute timer or restore drill, so trip sharing stays disabled.
 
 Before closure, independently review a deployed candidate and run a consenting two-phone pilot with real login, SMS failures and resend, GPS permission changes, tile delivery, autocomplete, ETA, confirmed-trip tracking, location withdrawal and cleanup. Recheck 13-06 to 13-10. The web client stops sharing when hidden. Do not claim background tracking or real-world validation based on the browser test.
 

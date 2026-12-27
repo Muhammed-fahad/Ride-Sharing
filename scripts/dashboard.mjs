@@ -57,7 +57,7 @@ async function panel(title,description,lines,open) {
   <h2>Operator checks</h2>
   ${alerts.map(a=>`<div class="finding"><span class="${a.level}">${a.level}</span><div><b>${a.scope} · ${a.title}</b><p>${a.action}</p></div></div>`).join("")}
   <h2>Request performance</h2>
-  ${endpoints.filter(([key,r])=>key!=="other"||r.requests).map(([key,r])=>`
+  ${endpoints.filter(([key,r])=>!["other","maps"].includes(key)||r.requests).map(([key,r])=>`
     <h3>${key} · ${r.requests} requests</h3>
     <article>${tile("p50",ms(r.p50Ms))}${tile("p95",ms(r.p95Ms))}${tile("p99",ms(r.p99Ms))}${tile("5xx",r.errors)}</article>
     <p>${r.rejected} rejected (4xx), including ${r.conflicts} conflicts.</p>

@@ -21,6 +21,8 @@ export function normalize(job,body){
   if(!job.points){
     const places=[]
     for(const row of body.results.slice(0,5)){
+      if (!row || !Number.isFinite(row.lat) || !Number.isFinite(row.lon) ||
+          Math.abs(row.lat)>90 || Math.abs(row.lon)>180) continue
       const name=[row.name||row.address_line1,row.city].filter(Boolean).join(", ").slice(0,50)
       if(name&&typeof row.formatted==="string"&&row.country_code==="in")
         places.push({name,label:row.formatted.slice(0,160),point:stop([row.lat,row.lon])})
@@ -39,9 +41,23 @@ export function normalize(job,body){
   return {legs,km:(distance/1000).toFixed(1),minutes:Math.ceil(time/60)}
 }
 export async function provider(job,key,request=fetch){
-  const params=new URLSearchParams({...job.params,apiKey:key})
+  const operation=job.points?"route":"suggest"
+  let outcome="network"
+  const started=Date.now()
+  try {
+  const params=new URLSearchParams({...job.params,apiKey:key.trim()})
   const res=await request("https://api.geoapify.com/v1/"+job.path+"?"+params,{
     redirect:"error",signal:AbortSignal.timeout(6000),cache:"no-store"})
-  if(!res.ok||Number(res.headers.get("content-length"))>1500000)throw Error()
-  return normalize(job,await res.json())
+  if(!res.ok){
+    outcome=[401,403].includes(res.status)?"access_denied":res.status===429?"rate_limit":"upstream"
+    throw Error()
+  }
+  outcome="invalid_response"
+  if(Number(res.headers.get("content-length"))>1500000)throw Error()
+  const data=normalize(job,await res.json())
+  outcome=data.places?.length===0?"empty":"ok"
+  return data
+  } finally {
+    try {console.info(JSON.stringify({event:"wayfolk.maps",operation,outcome,durationMs:Math.max(0,Date.now()-started)}))} catch {}
+  }
 }

@@ -17,7 +17,12 @@ try{
   page.on("pageerror",error=>errors.push(error.message))
   const click=name=>page.getByRole("button",{name,exact:true}).first().click()
   await page.route("**/api/mobile",route=>route.fulfill({json:{available:true,verified:true}}))
-  await page.route("**/api/maps",route=>route.fulfill({json:{places:false}}))
+  let queries=0
+  await page.route("**/api/maps",route=>{
+    if(route.request().postDataJSON().op==="capabilities")return route.fulfill({json:{places:true}})
+    if(++queries===1)return route.fulfill({status:502,json:{}})
+    return route.fulfill({json:{places:[{label:"Gopalan School, Bengaluru",name:"Gopalan School",point:[12.98,77.7]}]}})
+  })
   await page.route("**/api/board",route=>{
     assert.equal(route.request().postDataJSON().op,"read")
     return route.fulfill({json:board})
@@ -30,6 +35,11 @@ try{
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Overflow at "+width)
   }
   assert.equal(await page.locator(".empty").count(),0)
+  await click("Pickup lookup")
+  await page.getByPlaceholder("Landmark and city").fill("Gopalan")
+  await click("Retry place search")
+  await click("Gopalan School, Bengaluru")
+  assert.equal(queries,2)
   await click("Find rides")
   await page.locator(".wf-validation").waitFor()
   await destination.fill("HSR Layout")

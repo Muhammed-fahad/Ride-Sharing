@@ -9,6 +9,7 @@ import "./stop-input.css";
 import "./ride-planner.css";
 
 export const metadata: Metadata = {
+  manifest: "/manifest.webmanifest",
   title: "Wayfolk · Community rides",
   icons: { icon: "/favicon.svg" },
   description: "Share your commute across Whitefield.",

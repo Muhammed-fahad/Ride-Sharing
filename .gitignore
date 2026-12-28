@@ -43,3 +43,15 @@ yarn-error.log*
 
 # OS metadata
 .DS_Store
+
+# Local companion builds and signing settings
+/native/android/.gradle/
+/native/android/build/
+/native/android/local.properties
+/native/android/gradle.properties
+/native/ios/build/
+xcuserdata/
+*.keystore
+*.jks
+*.p12
+*.mobileprovision

@@ -1,4 +1,5 @@
 "use client"
+import {PushControl} from "./DeviceControls.jsx"
 import React,{useEffect,useState} from "react"
 import {allowAlerts} from "./dispatch-health.js"
 
@@ -40,6 +41,7 @@ export default function TripAlerts({request,activity}){
     return ()=>{ctrl.abort();clearInterval(timer);close();document.removeEventListener("visibilitychange",poll)}
   },[enabled,activity,request])
   return <div className="activity">
+    <PushControl request={request}/>
     <label><input type="checkbox" checked={enabled} onChange={async e=>{
       if(!e.target.checked){set(false);say("");return}
       const granted=await allowAlerts(window.Notification)

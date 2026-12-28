@@ -1,3 +1,4 @@
+import {manageDevice,submitDevice} from "../app/api/tracker/session.js"
 import assert from "node:assert/strict"
 import {Miniflare} from "miniflare"
 import {readFileSync,readdirSync} from "node:fs"
@@ -21,6 +22,36 @@ try{
   }
   const call=(user,op,args={},ms=0)=>position(db,user,{op,id,...args},now+ms)
   await put("rides/"+id,ride)
+  const env={DB:db,WAYFOLK_PHONE_TRACKING:"enabled",WAYFOLK_TRIP_SHARING:"enabled"}
+  await db.prepare("INSERT INTO trip_cleanup VALUES(1,?)").bind(now).run()
+  const pair=(user="a")=>manageDevice(db,user,{op:"pair",id,routeConsent:true},now)
+  assert.equal(await pair("b"),null)
+  const {code}=await pair()
+  const claim={op:"claim",code}
+  assert.equal(await submitDevice(env,claim,now+120000),null)
+  assert.equal(await submitDevice({...env,WAYFOLK_PHONE_TRACKING:"disabled"},claim,now),null)
+  const claims=await Promise.all([submitDevice(env,claim,now),submitDevice(env,claim,now)])
+  assert.equal(claims.filter(Boolean).length,1)
+  const {token}=claims.find(Boolean)
+  const row=await db.prepare("SELECT session FROM trip_fix WHERE ride=?").bind(id).first()
+  assert.ok(!row.session.includes(token)&&!row.session.includes(code))
+  assert.equal(await submitDevice(env,{op:"watch",token},now),null)
+  const upload={op:"fix",sampled:now,token,point:[12.97111,77.59123],accuracy:30}
+  assert.equal(await submitDevice(env,{...upload,accuracy:251},now),null)
+  assert.ok(await submitDevice(env,upload,now))
+  assert.deepEqual((await call("b","watch")).point,[12.971,77.591])
+  assert.equal(await submitDevice(env,upload,now),null)
+  await manageDevice(db,"b",{op:"disconnect",id},now)
+  assert.ok((await manageDevice(db,"a",{op:"deviceStatus",id},now)).connected)
+  await manageDevice(db,"a",{op:"disconnect",id},now)
+  assert.equal(await submitDevice(env,{...upload,sampled:now+1},now+1),null)
+  const next=await submitDevice(env,{op:"claim",code:(await pair()).code},now)
+  await put("rides/"+id,{...ride,finishedAt:now})
+  assert.equal(await submitDevice(env,{...upload,token:next.token},now),null)
+  await submitDevice({...env,WAYFOLK_PHONE_TRACKING:"disabled"},{op:"stop",token:next.token},now)
+  assert.equal((await manageDevice(db,"a",{op:"deviceStatus",id},now)).connected,false)
+  await put("rides/"+id,ride)
+  console.log("Phone pairing, single redemption, location access and revocation passed")
   assert.equal(await call("b","begin"),null)
   assert.equal(await call("a","begin",{},-900001),null)
   assert.equal(await call("a","begin",{},1800000),null)

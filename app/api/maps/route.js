@@ -1,3 +1,5 @@
+import {manageDevice} from "../tracker/session.js"
+import {pushConfig,subscription} from "../board/push.js"
 import {cleanupReady} from "./cleanup.js"
 import {getChatGPTUser} from "../../chatgpt-auth"
 import {env} from "cloudflare:workers"
@@ -26,9 +28,22 @@ export async function POST(req){
       input=JSON.parse(raw)
       if(!input?.op)return fail(400)
     }catch{return fail(400)}
-    const ok=data=>Response.json(data,{headers:{"X-Wayfolk-Viewer":viewer}})
+    const ok=data=>Response.json(data,{headers:{"X-Wayfolk-Viewer":viewer,"Cache-Control":"private, no-store"}})
     const canTrack=async()=>env.WAYFOLK_TRIP_SHARING==="enabled" && await cleanupReady(env.DB)
-    if(input.op==="capabilities")return ok({places:!!env.WAYFOLK_GEOAPIFY_KEY,tracking:await canTrack()})
+    const push=pushConfig(env)
+    const phone=env.WAYFOLK_PHONE_TRACKING==="enabled"
+    if(input.op==="capabilities")return ok({places:!!env.WAYFOLK_GEOAPIFY_KEY,tracking:await canTrack(),
+      ...(phone?{phone:true}:{}),...(push?{pushKey:push.publicKey}:{})})
+    if(["pushOn","pushOff","pushStatus"].includes(input.op)){
+      if(!push&&input.op!=="pushOff")return fail(503)
+      const result=await subscription(env.DB,uid,input)
+      return result?ok(result):fail(400)
+    }
+    if(["pair","deviceStatus","disconnect"].includes(input.op)){
+      if(input.op==="pair"&&(!phone||!await canTrack()))return fail(503)
+      const result=await manageDevice(env.DB,uid,input)
+      return result?ok(result):fail(403)
+    }
     if(["begin","fix","watch","stop"].includes(input.op)){
       if(input.op!=="stop"&&!await canTrack())return fail(503)
       const data=await position(env.DB,uid,input)

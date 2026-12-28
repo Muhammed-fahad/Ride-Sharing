@@ -1,3 +1,4 @@
+import {pushConfig,flushPush} from "../app/api/board/push.js"
 import handler from "vinext/server/fetch-handler";
 import { runWithConnectorBinding } from "../lib/connector-context";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
@@ -8,9 +9,11 @@ const worker = {
     const now = Date.now()
     try {
       await env.DB.batch([
+        env.DB.prepare("DELETE FROM trip_push WHERE expires<=?").bind(now),
         env.DB.prepare("DELETE FROM trip_fix WHERE expires<=?").bind(now),
         env.DB.prepare("INSERT INTO trip_cleanup(id,completed) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET completed=max(completed,excluded.completed)").bind(now),
       ])
+      await flushPush(env.DB,pushConfig(env),now).catch(()=>console.warn("Wayfolk push retry unavailable"))
       console.info(JSON.stringify({event:"wayfolk.cleanup",signal:"ok"}))
     } catch {
       console.error(JSON.stringify({event:"wayfolk.cleanup",signal:"failed"}))

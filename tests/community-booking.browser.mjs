@@ -1,3 +1,4 @@
+import {manageDevice} from "../app/api/tracker/session.js"
 // Local-only pilot. Separate browser contexts use synthetic identities and real
 // board operations on a single disposable D1 database. Simulated GPS and routing, no real SMS.
 import {createRequire} from "node:module"
@@ -42,7 +43,8 @@ try{
     await page.route("**/api/maps",async r=>{
       const input=r.request().postDataJSON()
       if(input.op==="route")return r.fulfill({json:{km:5,minutes:13}})
-      const result=input.op==="capabilities"?{places:false,tracking:true}:await position(db,userId,input)
+      const result=input.op==="capabilities"?{places:false,tracking:true,phone:true}:
+        ["deviceStatus","pair","disconnect"].includes(input.op)?await manageDevice(db,userId,input):await position(db,userId,input)
       await r.fulfill({json:result||{},status:result?200:403})
     })
     await page.route("**/api/board",async r=>{
@@ -200,6 +202,14 @@ try{
   await click(rider,"I’m on board")
   await driver.context().grantPermissions(["geolocation"])
   await driver.context().setGeolocation({latitude:12.971,longitude:77.594,accuracy:20})
+  await driver.getByText("Share while the phone is locked").click()
+  await click(driver,"Pair phone")
+  await driver.getByText(/Enter in your companion/).waitFor()
+  assert.equal(await rider.getByText(/Enter in your companion/).count(),0)
+  await click(driver,"Disconnect phone")
+  await driver.getByText("Disconnected.",{exact:true}).waitFor()
+  assert.equal(await db.prepare("SELECT COUNT(*) n FROM trip_fix").first("n"),0)
+  console.log("Driver-only companion pairing and disconnect passed")
   await driver.getByLabel(/Allow passenger ETA/).check()
   await click(driver,"Share my location")
   await driver.getByText(/Sharing approximate location/).waitFor()

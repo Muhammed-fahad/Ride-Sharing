@@ -1,3 +1,4 @@
+import {flushPush} from "./push.js"
 import {detours} from "./detours.js"
 import {pickupDeadline} from "../../trip-progress.js"
 import {privateBoard, privateUpdate} from "../../private-board.js"
@@ -162,7 +163,7 @@ export async function commitState(db, snapshot, intent, action) {
   return (await writeBatch(db,snapshot,intent,action)).committed;
 }
 
-async function writeBatch(db, { state, original, partial }, intent, action, responseQuery, validUntil) {
+async function writeBatch(db, { state, original, partial }, intent, action, responseQuery, validUntil, recipients) {
   if (partial && !["post","join"].includes(action?.op)) throw Error("Incomplete board");
   const next = new Map();
   for (const [id, p] of Object.entries(state.users))
@@ -220,6 +221,9 @@ async function writeBatch(db, { state, original, partial }, intent, action, resp
       "DELETE FROM trip_fix WHERE ride IN (SELECT value FROM json_each(?)) AND "+guard
     ).bind(JSON.stringify(revoked),token))
   }
+  if(recipients?.length)changes.push(db.prepare(
+    "UPDATE trip_push SET pending=?,retry=0 WHERE account IN (SELECT value FROM json_each(?)) AND expires>? AND "+guard
+  ).bind(now,JSON.stringify(recipients),now,token))
   if (intent) {
     // Expired keys are reusable. Never evict an unexpired receipt or write
     // one independently of the mutation (including on a lost head race).
@@ -285,8 +289,8 @@ export async function allowSearch(db,userId,scope="search") {
 }
 
 // HTTP boundary. Never expose the internal transaction snapshot directly.
-export async function serveBoard(req, db, user, admin, safety = admin, route) {
-  const policy = {route}
+export async function serveBoard(req, db, user, admin, safety = admin, route, push) {
+  const policy = {route,push}
   const response = await handleBoard(req,db,user,admin,safety,policy)
   if (!response.ok) return response
   const board=await response.json()
@@ -357,6 +361,7 @@ export async function handleBoard(req, db, user, admin, safety = admin, policy) 
   const previousDeadline = ride?.pendingUntil;
   const pickup = ["arrive","renewPickup","board"].includes(action.op) && snapshot.state.rides.find(r=>r.id===action.id)
   const cutoff=pickup && (action.op==="board"?pickupDeadline(pickup,departure(pickup)):departure(pickup)+pickup.durationMinutes*60000)
+  const prior=policy?.push&&new Map(Object.entries(snapshot.state.users).map(([id,user])=>[id,user.activity?.[0]?.id]))
   let responseRide
   try {
     if (policy) responseRide=privateUpdate(snapshot.state,userId,action,admin,safety)
@@ -370,8 +375,10 @@ export async function handleBoard(req, db, user, admin, safety = admin, policy) 
   const fresh = action.op==="post" || action.op==="join";
   const validUntil = cutoff || (ride ? Math.min(departure(ride),
     (action.op==="join" ? responseRide?.pendingUntil??ride.pendingUntil : previousDeadline) ?? Infinity) : undefined);
+  const recipients=prior&&Object.entries(snapshot.state.users).filter(([id,user])=>id!==userId&&
+    user.activity?.[0]?.id&&prior.get(id)!==user.activity[0].id).map(([id])=>id)
   const {committed,records} = await writeBatch(db,snapshot,intent,action,
-    fresh ? viewQuery(db,userId,admin,safety) : null, validUntil);
+    fresh ? viewQuery(db,userId,admin,safety) : null, validUntil, recipients);
   if (!committed) {
     if (intent) {
       const current = await readForAction(db,userId,action,intent.id);
@@ -387,6 +394,7 @@ export async function handleBoard(req, db, user, admin, safety = admin, policy) 
       409,
     );
   }
+  if(recipients?.length)await flushPush(db,policy.push).catch(()=>{})
   // Some SQLite adapters expose only change counts for batched statements.
   if (fresh) {
     if (!records?.length) return result(await readView(db,userId,admin,safety));

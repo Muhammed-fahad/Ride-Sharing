@@ -1,0 +1,119 @@
+package dev.wayfolk.trips;
+
+import android.app.*;
+import android.content.*;
+import android.location.*;
+import android.os.*;
+import java.io.*;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.*;
+import javax.net.ssl.HttpsURLConnection;
+import org.json.JSONObject;
+
+public final class TripService extends Service implements LocationListener {
+    static volatile boolean running;
+    static volatile String message="Sharing off";
+    private final ExecutorService network=Executors.newSingleThreadExecutor();
+    private final Handler main=new Handler(Looper.getMainLooper());
+    private final Runnable expired=()->end("Sharing stopped. No recent location.");
+    private LocationManager gps;
+    private volatile boolean closed;
+    private String token;
+    private boolean sending;
+    private long last;
+    @Override public IBinder onBind(Intent i){return null;}
+
+    @Override public int onStartCommand(Intent intent,int flags,int id){
+        if(intent==null||"stop".equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
+        if(running)return START_NOT_STICKY;
+        final String code=intent.getStringExtra("code");
+        try{
+            NotificationManager manager=getSystemService(NotificationManager.class);
+            manager.createNotificationChannel(new NotificationChannel("trip","Trip sharing",NotificationManager.IMPORTANCE_LOW));
+            PendingIntent stop=PendingIntent.getService(this,0,new Intent(this,TripService.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);
+            Notification note=new Notification.Builder(this,"trip")
+                .setContentTitle("Wayfolk trip location active").setContentText("Sharing rounded GPS for one booking")
+                .setOngoing(true).setSmallIcon(android.R.drawable.ic_menu_mylocation)
+                .addAction(new Notification.Action.Builder(null,"Stop",stop).build()).build();
+            startForeground(1,note);
+            running=true;
+            message="Connecting to booking…";
+            gps=getSystemService(LocationManager.class);
+            if(!manager.areNotificationsEnabled()||!gps.isProviderEnabled(LocationManager.GPS_PROVIDER))
+                throw new IllegalStateException();
+            resetTimeout();
+            network.execute(()->{
+                try{
+                    token=post(new JSONObject().put("op","claim").put("code",code)).getString("token");
+                    main.post(()->{
+                        if(closed)return;
+                        try{
+                            message="Waiting for GPS…";
+                            gps.requestLocationUpdates(LocationManager.GPS_PROVIDER,12000L,0f,this,Looper.getMainLooper());
+                        }catch(RuntimeException e){end("Location unavailable.");}
+                    });
+                }catch(Exception e){main.post(()->end("Could not pair. Check access and request a fresh code."));}
+            });
+        }catch(RuntimeException e){end("Check notification permission and GPS.");}
+        return START_NOT_STICKY;
+    }
+
+    private void resetTimeout(){
+        main.removeCallbacks(expired);
+        main.postDelayed(expired,40000);
+    }
+    private void end(String reason){
+        if(!closed){message=reason;stopSelf();}
+    }
+    @Override public void onLocationChanged(Location location){
+        long now=System.currentTimeMillis(),age=now-location.getTime();
+        if(closed||sending||now-last<10000||age<0||age>12000||!location.hasAccuracy()||location.getAccuracy()>250)return;
+        last=now;
+        sending=true;
+        double lat=Math.round(location.getLatitude()*1000)/1000.0;
+        double lng=Math.round(location.getLongitude()*1000)/1000.0;
+        long sampled=location.getTime();
+        float accuracy=location.getAccuracy();
+        network.execute(()->{
+            if(closed)return;
+            try{
+                post(new JSONObject().put("op","fix").put("token",token).put("sampled",sampled)
+                    .put("point",new org.json.JSONArray().put(lat).put(lng)).put("accuracy",accuracy));
+                main.post(()->{if(!closed){sending=false;message="Sharing trip location";resetTimeout();}});
+            }catch(Exception e){main.post(()->end("Sharing stopped. Check the trip and reconnect."));}
+        });
+    }
+    @Override public void onProviderDisabled(String provider){end("GPS turned off.");}
+    @Override public void onProviderEnabled(String provider){}
+    @Override public void onStatusChanged(String provider,int status,Bundle extras){}
+    @Override public void onDestroy(){
+        closed=true;
+        main.removeCallbacksAndMessages(null);
+        if(gps!=null)gps.removeUpdates(this);
+        network.execute(()->{try{if(token!=null)post(new JSONObject().put("op","stop").put("token",token));}catch(Exception ignored){}});
+        network.shutdown();
+        if(running&&!message.startsWith("Sharing stopped")&&!message.startsWith("Could not"))message="Sharing off";
+        running=false;
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        super.onDestroy();
+    }
+    private JSONObject post(JSONObject body)throws Exception{
+        HttpsURLConnection connection=(HttpsURLConnection)new URL(BuildConfig.ORIGIN+"/api/tracker").openConnection();
+        try{
+            connection.setInstanceFollowRedirects(false);
+            connection.setUseCaches(false);
+            connection.setConnectTimeout(5000);
+            connection.setReadTimeout(6000);
+            connection.setRequestMethod("POST");
+            connection.setRequestProperty("Content-Type","application/json");
+            connection.setRequestProperty("X-Wayfolk-Device","1");
+            connection.setDoOutput(true);
+            try(OutputStream out=connection.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
+            if(connection.getResponseCode()!=200)throw new IOException();
+            try(BufferedReader in=new BufferedReader(new InputStreamReader(connection.getInputStream(),StandardCharsets.UTF_8))){
+                return new JSONObject(in.readLine());
+            }
+        }finally{connection.disconnect();}
+    }
+}

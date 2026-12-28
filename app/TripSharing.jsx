@@ -1,4 +1,5 @@
 "use client"
+import {PhoneControl} from "./DeviceControls.jsx"
 import React,{useEffect,useState} from "react"
 import {mapsCall} from "./maps-client.js"
 import {trackPickup} from "./driver-location.js"
@@ -7,6 +8,7 @@ import {departure} from "./model.js"
 
 export default function TripSharing({ride,request}){
   const driver=ride.kind==="offer"?ride.mine:ride.joined
+  const [phone,setPhone]=useState(false)
   const [enabled,allow]=useState(false),[active,set]=useState(false)
   const [message,say]=useState(""),[point,mark]=useState(null)
   const [routeConsent,consent]=useState(false)
@@ -15,7 +17,7 @@ export default function TripSharing({ride,request}){
   const start=departure(ride),end=start+ride.durationMinutes*60000
   useEffect(()=>{
     let mounted=true
-    mapsCall(request,{op:"capabilities"}).then(c=>{if(mounted)allow(c.tracking)}).catch(()=>{})
+    mapsCall(request,{op:"capabilities"}).then(c=>{if(mounted){allow(c.tracking);setPhone(c.phone===true)}}).catch(()=>{})
     return ()=>{mounted=false}
   },[request])
   useEffect(()=>{
@@ -84,8 +86,9 @@ export default function TripSharing({ride,request}){
   },[active,driver,end,id,request,start,routeConsent])
   if(!enabled)return null
   return <div className="wf-share">
-    <small>{driver?"Share rounded GPS with this confirmed passenger. Wayfolk stores the latest fix for up to 45 seconds of viewing. Map tiles can reveal the area to OpenStreetMap. Start while parked.":"The driver can share an approximate location for this booking."} Available from 15 minutes before pickup until scheduled arrival. Leaving this view stops updates.</small>
+    <small>{driver?"Share rounded GPS with this confirmed passenger. Wayfolk stores the latest fix for up to 45 seconds of viewing. Map tiles can reveal the area to OpenStreetMap. Start while parked.":"The driver can share an approximate location for this booking."} Available from 15 minutes before pickup until scheduled arrival. Leaving this view stops browser updates.</small>
     {driver&&!active&&ride.vehicle==="Car"&&ride.pins?.some(Boolean)&&<label><input type="checkbox" checked={routeConsent} onChange={e=>consent(e.target.checked)}/> Allow passenger ETA for this session. Geoapify will receive rounded locations and the relevant stop pin while the passenger watches.</label>}
+    {driver&&!active&&phone&&<PhoneControl request={request} id={id} routeConsent={routeConsent}/>}
     {!driver&&active&&point&&canRoute&&ride.vehicle==="Car"&&ride.pins?.[ride.boardedAt?1:0]&&
       <LiveEstimate key={ride.boardedAt?"drop":"pickup"} request={request} point={point} target={ride.pins[ride.boardedAt?1:0]} label={ride.boardedAt?"destination":"pickup"}/>}
     <button type="button" onClick={()=>{permit(false);if(active)consent(false);set(!active);mark(null);say(!active?"Connecting…":driver?"Stopped. The last fix expires within 45 seconds.":"")}}>

@@ -33,10 +33,19 @@ export const tripFix = sqliteTable("trip_fix", {
   sampled: integer("sampled").notNull(),
   routeConsent: integer("route_consent").notNull().default(0),
   expires: integer("expires").notNull(),
-}, table => [index("trip_fix_expiry").on(table.expires)]);
+}, table => [index("trip_fix_expiry").on(table.expires), index("trip_session").on(table.session)]);
 
 // Only the last successful scheduled sweep. No trip or account identifiers.
 export const tripCleanup = sqliteTable("trip_cleanup", {
   id: integer("id").primaryKey(),
   completed: integer("completed").notNull(),
 });
+
+// One current device per account. The endpoint never enters a board projection.
+export const tripPush = sqliteTable("trip_push", {
+  account: text("account").primaryKey(),
+  endpoint: text("endpoint").notNull().unique(),
+  expires: integer("expires").notNull(),
+  pending: integer("pending").notNull().default(0),
+  retry: integer("retry").notNull().default(0),
+}, table => [index("push_due").on(table.retry,table.pending)]);

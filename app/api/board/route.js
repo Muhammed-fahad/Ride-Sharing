@@ -1,3 +1,4 @@
+import {pushConfig} from "./push.js"
 import {provider} from "../maps/provider.js"
 import { observe } from "../telemetry.js";
 import {isVerified} from "../mobile/service.js";
@@ -36,7 +37,7 @@ async function serve(req,span) {
     ).join("") ===
     "352b3dbbd2f7c710705cde95003d9c9b21adf40ffb4e98b1c2f7f7bdade70902";
   const response=await span("board",()=>serveBoard(req, env.DB, user, admin, admin || canReview(user.userId, env.WAYFOLK_REVIEWER_IDS),
-    env.WAYFOLK_GEOAPIFY_KEY?job=>provider(job,env.WAYFOLK_GEOAPIFY_KEY):undefined));
+    env.WAYFOLK_GEOAPIFY_KEY?job=>provider(job,env.WAYFOLK_GEOAPIFY_KEY):undefined,pushConfig(env)));
   if(viewer&&response.ok)response.headers.set("X-Wayfolk-Viewer",viewer)
   return response
 }

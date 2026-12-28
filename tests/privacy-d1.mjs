@@ -1,3 +1,4 @@
+import {pushConfig,subscription,flushPush} from "../app/api/board/push.js"
 import assert from 'node:assert/strict'
 import {Miniflare} from 'miniflare'
 import {readFileSync,readdirSync} from 'node:fs'
@@ -22,10 +23,19 @@ try {
  }
  sync(s)
  await db.prepare('INSERT INTO board VALUES(1,?,1)').bind(JSON.stringify(s)).run()
+ const pair=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"])
+ const cfg=pushConfig({WAYFOLK_PUSH_JWK:JSON.stringify(await crypto.subtle.exportKey("jwk",pair.privateKey)),WAYFOLK_PUSH_CONTACT:"mailto:ops@example.invalid"})
+ const sent=[]
+ const endpoint="https://web.push.apple.com/"+"z".repeat(24)
+ cfg.transport=async(url,options)=>{sent.push({url,options});return new Response(null,{status:201})}
+ const now=Date.now()
+ assert.equal((await subscription(db,"owner",{op:"pushOn",endpoint})).enabled,false)
+ await db.prepare("INSERT INTO mobile_verification(account,verified_until) VALUES(?,?)").bind("owner",now+3600000).run()
+ assert.ok((await subscription(db,"owner",{op:"pushOn",endpoint})).enabled)
  async function call(userId,a,status=200,key){
    const req=new Request('https://example.test/api/board',{method:'POST',
      headers:{'x-wayfolk':'1',...(key?{'Idempotency-Key':key}:{})},body:JSON.stringify(a)})
-   const res=await serveBoard(req,db,{userId},false)
+   const res=await serveBoard(req,db,{userId},false,false,undefined,cfg)
    const answer=await res.json()
    assert.equal(res.status,status,JSON.stringify([a.op,answer.error]))
    assert.match(res.headers.get('cache-control'),/no-store/)
@@ -55,6 +65,20 @@ try {
  const [response]=await call('first',join,200,token)
  hidden(response)
  hidden(await call('first',join,200,token))
+ assert.equal(sent.length,1)
+ assert.equal(sent[0].url,endpoint)
+ assert.equal(sent[0].options.body.byteLength,0)
+ assert.equal(sent[0].options.redirect,"error")
+ const [header,payload,sig]=sent[0].options.headers.Authorization.split(",")[0].slice(8).split(".")
+ assert.equal(JSON.parse(Buffer.from(payload,"base64url")).aud,"https://web.push.apple.com")
+ assert.ok(await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},pair.publicKey,Buffer.from(sig,"base64url"),Buffer.from(header+"."+payload)))
+ await db.prepare("UPDATE trip_push SET pending=?").bind(now).run()
+ await flushPush(db,cfg,now,async()=>new Response(null,{status:503}))
+ await flushPush(db,cfg,now+1000)
+ assert.equal(sent.length,1)
+ await flushPush(db,cfg,now+60001,async()=>new Response(null,{status:410}))
+ assert.equal((await subscription(db,"owner",{op:"pushStatus",endpoint})).enabled,false)
+ console.log("Push opt-in, signed empty delivery, replay suppression, retry and invalidation passed")
  await call('first',join,400)
  assert.equal((await read('second',q)).length,1)
  await call('second',join)

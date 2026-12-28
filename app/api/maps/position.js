@@ -26,7 +26,7 @@ const access=`WITH segment AS (
  AND (SELECT count(*) FROM mobile_verification WHERE account IN (segment.owner,segment.guest) AND verified_until>?3)=2
 ) `
 
-export async function position(db,user,{op,id,session,point,sampled,routeConsent},now=Date.now()){
+export async function position(db,user,{op,id,session,point,sampled,routeConsent},now=Date.now(),replacement){
   if(typeof id!=="string"||!/^[a-f0-9-]{36}$/.test(id))return null
   const query=(sql,...args)=>db.prepare(access+sql).bind(id,user,now,...args).first()
   if(op==="stop"){
@@ -34,11 +34,16 @@ export async function position(db,user,{op,id,session,point,sampled,routeConsent
     await db.prepare("DELETE FROM trip_fix WHERE ride=? AND driver=? AND session=?").bind(id,user,session).run()
     return {stopped:true}
   }
+  if(op==="claim"&&replacement?.startsWith("phone:")&&session?.startsWith("pair:")){
+    return query(`UPDATE trip_fix SET session=?5,expires=min(?3+45000,(SELECT finish FROM allowed))
+      WHERE ride=?1 AND driver=?2 AND session=?4 AND expires>?3
+      AND (driver,rider) IN (SELECT driver,rider FROM allowed) RETURNING expires`,session,replacement)
+  }
   if(op==="begin"){
-    const token=crypto.randomUUID()
+    const token=replacement??crypto.randomUUID()
     await db.prepare("DELETE FROM trip_fix WHERE expires<=?").bind(now).run()
     return query(`INSERT OR REPLACE INTO trip_fix(ride,session,driver,rider,sampled,expires,route_consent)
-      SELECT ?1,?4,driver,rider,0,min(finish,?3+45000),?5 FROM allowed WHERE driver=?2 RETURNING session`,token,routeConsent===true?1:0)
+      SELECT ?1,?4,driver,rider,0,min(finish,?3+?6),?5 FROM allowed WHERE driver=?2 RETURNING session`,token,routeConsent===true?1:0,replacement?120000:45000)
   }
   if(op==="fix"){
     if(typeof session!=="string"||!Number.isSafeInteger(sampled)||sampled>now+1000||sampled<now-15000||

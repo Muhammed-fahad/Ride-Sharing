@@ -21,6 +21,7 @@ try {
      s.links.push({id:user+id,user,gid:id,status:'Confirmed'})
    }
  }
+ s.trust=Object.keys(s.users).map(user=>({id:"car-"+user,kind:"driver",user,vehicle:"Car",status:"Approved",revision:1,expires:Date.now()+320*86400000}))
  sync(s)
  await db.prepare('INSERT INTO board VALUES(1,?,1)').bind(JSON.stringify(s)).run()
  const pair=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"])
@@ -39,7 +40,7 @@ try {
    const answer=await res.json()
    assert.equal(res.status,status,JSON.stringify([a.op,answer.error]))
    assert.match(res.headers.get('cache-control'),/no-store/)
-   return answer.rides
+   return a.op==="contactCode"||a.op==="read"&&a.safetyView?answer.trust:answer.rides
  }
  const date=day(1),post={op:'post',activeId:'g',kind:'offer',start:'School',via:'Market',end:'Park',
    viaMinutes:25,detourMinutes:5,durationMinutes:60,point:'Secret gate',limit:0,vehicle:'Car',cost:20,
@@ -147,7 +148,14 @@ try {
  assert.equal(remaining.available,1)
  await call("outsider",{...party,revision:remaining.revision},400)
  const [winner]=(await read("owner")).filter(r=>r.parentRide===pool.id&&r.status==="Confirmed")
+ const contact=await call("outsider",{op:"contactCode"})
+ await call("owner",{op:"shareTrip",id:winner.id,code:contact.contactCode.code})
+ const following=async()=> (await call("outsider",{op:"read",safetyView:true})).following
+ assert.equal((await following())[0].start,winner.start)
+ assert.doesNotMatch(JSON.stringify(await following()),/owner|guest|Secret|pins|Private|pickupCode/)
+ assert.equal((await call("first",{op:"read",safetyView:true})).following.length,0)
  await call("owner",{op:"cancel",id:winner.id,revision:winner.revision})
+ assert.deepEqual(await following(),[])
  assert.equal((await findPool()).available,3)
  const alerts=await serveBoard(new Request("https://example.test/api/board",{method:"POST",
    headers:{"x-wayfolk":"1"},body:JSON.stringify({op:"read",activityOnly:true})}),db,{userId:"owner"},false)
@@ -177,6 +185,38 @@ try {
  assert.ok(roadResponse.some(r=>r.joined&&r.status==="Pending"&&r.date===roadPost.date))
  assert.equal(routeCalls,4)
  console.log("D1 road match rechecked before response and protected public pins")
+ // Exercise the real HTTP boundary with an independent reviewer, including a fresh scoped GET-equivalent read.
+ const reviewAction=async(action,safety=false)=>{
+   const res=await serveBoard(new Request("https://example.test/api/board",{method:"POST",
+     headers:{"x-wayfolk":"1"},body:JSON.stringify(action)}),db,{userId:"owner"},false,safety)
+   const answer=await res.json()
+   assert.equal(res.status,200,answer.error)
+   return answer.trust.reviews
+ }
+ const bikePost={...post,activeId:"k",vehicle:"Bike",date:day(8)}
+ await call("outsider",bikePost,400)
+ await call("outsider",{op:"applyDriver",vehicle:"Bike",attest:true})
+ assert.equal((await reviewAction({op:"read",safety:true})).some(x=>!x.mine),false)
+ const bike=(await reviewAction({op:"read"},true)).find(x=>x.vehicle==="Bike")
+ assert.equal(bike.name,"Private outsider")
+ const approval={op:"reviewDriver",ref:bike.id,revision:0,decision:"Approved",identity:true,licence:true,registration:true,insurance:true,until:day(30)}
+ await call("outsider",{...approval,admin:true,safety:true},400)
+ await reviewAction(approval,true)
+ const offered=(await call("outsider",bikePost)).find(x=>x.vehicle==="Bike")
+ assert.equal(offered.reviewed,true)
+ await reviewAction({...approval,decision:"Revoked",revision:1},true)
+ assert.equal((await read("outsider")).some(x=>x.id===offered.id),false)
+ await call("outsider",{op:"blockMember",id:pool.id,query:groupQuery})
+ assert.equal(await findPool(),undefined)
+ await call("outsider",{...party,seats:1,revision:remaining.revision+1},400)
+ const [block]=(await call("outsider",{op:"read",safetyView:true})).blocks
+ await call("outsider",{op:"unblock",ref:block.id})
+ assert.equal((await findPool()).available,3)
+ await db.prepare("INSERT INTO mobile_verification(account,verified_until) VALUES(?,?)").bind("outsider",now+3600000).run()
+ await call("outsider",{op:"deleteAccount",confirm:"DELETE"})
+ assert.equal(await db.prepare("SELECT account FROM mobile_verification WHERE account='outsider'").first(),null)
+ assert.equal(await db.prepare("SELECT id FROM community_records WHERE id='users/outsider' OR json_valid(payload) AND json_extract(payload,'$.user')='outsider'").first(),null)
+ console.log("Trusted contact access, cancellation, block, unblock and account erasure passed")
  for(let i=0;i<24;i++)await read('rate-test',q)
  await call('rate-test',{op:'read',query:q},429)
  assert.deepEqual(await read('rate-test'),[])

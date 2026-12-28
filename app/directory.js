@@ -98,6 +98,7 @@ export function govern(s,u,a,admin){
  let t=link(s,user,gid)
  need(!t||['Declined','Left'].includes(t.status),'Membership already exists or requires review.')
  if(!t){t={id:uid(),user,gid};s.links.push(t)}
+ delete t.workMatch;delete t.checkedAt
  Object.assign(t,{status:'Pending',note,reason:'',manager:false,code:uid().slice(0,13),votes:[],invited:false,near:false})
  }
  need(s.users[u],'Complete your profile first.')
@@ -147,7 +148,7 @@ export function govern(s,u,a,admin){
  }
  case 'member':{
  need(l&&(admin||manages(s,u,l.gid))&&find(s,l.gid)?.status==='Approved')
- need(admin||l.user!==u&&!l.manager)
+ need(l.user!==u&&(admin||!l.manager),"Another reviewer must assess this membership.")
  need(({Pending:['Confirmed','Declined'],Confirmed:['Suspended'],Suspended:['Confirmed']})[l.status]?.includes(a.status),'Request changed. Refresh.')
  l.reason=a.status==='Confirmed'?'':reason();l.status=a.status
  if(l.status!=='Confirmed')l.manager=false
@@ -182,7 +183,7 @@ export function govern(s,u,a,admin){
  for(let t of [...s.links].filter(t=>t.gid===g.id)){
  let other=link(s,t.user,dest.id)
  if(other){if(t.status==='Suspended'){other.status='Suspended';other.manager=false}s.links=s.links.filter(x=>x!==t)}
- else {t.gid=dest.id;t.manager=false;t.votes=[];t.near=false;t.invited=false;t.note='Transferred after duplicate review';t.code=uid().slice(0,13);if(t.status==='Confirmed')t.status='Pending'}
+ else {t.gid=dest.id;delete t.workMatch;delete t.checkedAt;t.manager=false;t.votes=[];t.near=false;t.invited=false;t.note='Transferred after duplicate review';t.code=uid().slice(0,13);if(t.status==='Confirmed')t.status='Pending'}
  }
  for(let d of s.dir)if(d.parent===g.id){
    // A merge cannot silently expand the original audience.

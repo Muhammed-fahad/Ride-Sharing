@@ -1,3 +1,4 @@
+import {trustIndex,trustView} from "./trust.js"
 import {seatsLeft,reserved} from "./capacity.js"
 import {progress,progressOps,canReportAbsence,pickupDeadline,maxAttempts} from "./trip-progress.js"
 import { publicPins } from "./geo.js"
@@ -105,6 +106,7 @@ export function view(s,u,admin=false,safety=admin){
  const index=viewIndex(s)
  let me=s.users[u]
  const rides=[],now=Date.now()
+ const trust=trustIndex(s,u,now)
  for(const stored of s.rides){
   let r=stored
   const past=departure(r)<=now
@@ -117,9 +119,11 @@ export function view(s,u,admin=false,safety=admin){
    release(r)
   }
   const mine=r.owner===u,joined=r.guest===u
+  if(trust.excluded.has(mine?r.guest:r.owner))continue
   if(r.guest&&!eligible(s,r.guest,r.peer?.gid,index))continue
   if(!mine&&!joined&&(past||r.guest||!groups(me).some(g=>eligible(s,u,g.gid,index)&&allowed(r,g))))continue
   const post={...r}
+  trust.decorate(post,r)
   delete post.owner
   delete post.guest
   if(!((r.kind==="offer"?mine:joined)&&r.status==="Confirmed"&&!r.finishedAt&&!r.boardedAt&&
@@ -136,7 +140,7 @@ export function view(s,u,admin=false,safety=admin){
   }
   rides.push({...post,durationMinutes:duration(r),mine,joined,past,revision:r.revision||0})
  }
- return {...directoryView(s,u,admin,index),me,rides,incidents:incidentsView(s,u,safety)}
+ return {...directoryView(s,u,admin,index),...trustView(s,u,safety,now),me,rides,incidents:incidentsView(s,u,safety)}
 }
 function check(t,msg='Check your details and try again.'){if(!t)throw Error(msg)}
 function clean(x){check(typeof x==='string'&&x.length<=50);return x.trim()}
@@ -163,7 +167,9 @@ export function update(s,u,a,admin=false,safety=admin,sweepTime){
    else delete person.savedPlaces
  }
  else if(a.op==='profile'){
- const name=clean(a.name)
+ const name=clean(a.name).normalize("NFKC")
+ check(!s.users[u]||s.users[u].name===name||!s.trust?.some(t=>t.user===u&&t.kind==="driver"&&t.status==="Approved"&&t.expires>Date.now()),"Contact a safety reviewer before changing a reviewed name.")
+ check(!/[\p{Cc}\p{Cf}]/u.test(name)&&!/^wayfolk[\s._-]*(admin|support|safety|staff|verified)/i.test(name),"Use your regular display name.")
  check(name&&a.adult===true&&!a.groups,'Enter your name and confirm you are an adult.')
  s.users[u]={name,groups:groups(s.users[u]),activity:s.users[u]?.activity||[],...(s.users[u]?.savedPlaces?{savedPlaces:s.users[u].savedPlaces}:{})}
  }else if(!['post','join','cancel','approve','leave',...progressOps].includes(a.op)){

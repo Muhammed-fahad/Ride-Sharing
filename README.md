@@ -1,6 +1,6 @@
 # Wayfolk · Development
 
-This branch contains the Sprint 14 development build. Start with [the product guide](START-HERE.md) and [the promotion policy](ENVIRONMENTS.md).
+This branch contains the Sprint 15 development build. Start with [the product guide](START-HERE.md) and [the promotion policy](ENVIRONMENTS.md).
 
 Use Node 24. Run `npm ci`, then `npm run dev` and choose Explore sample rides for synthetic data. Use `npm run verify` for the release checks, unit and local D1 suites, load simulations and build. Hosted identity and SMS verification need separate configuration. See the [acceptance matrix](REQUIREMENTS_TRACEABILITY.md). No production credentials belong in this repository.
 
@@ -151,3 +151,7 @@ The portable build runs Vinext directly without a host `timeout` command. The ma
 
 - [vinext Documentation](https://github.com/cloudflare/vinext)
 - [Drizzle D1 Guide](https://orm.drizzle.team/docs/get-started/d1-new)
+
+## Trust and trip safety
+
+See [Sprint 15 checks](START-HERE.md#sprint-15) for membership review, driver eligibility, trusted contacts and trip safety. Existing drivers need a current review before offering new rides on the hosted board. The sample board cannot grant live permissions.

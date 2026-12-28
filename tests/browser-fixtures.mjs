@@ -19,6 +19,7 @@ try {
    s.users[user]={name:user}
    s.links.push({id:user,user,gid:user==="other"?"h":"g",status:"Confirmed"})
  }
+ s.trust=Object.keys(s.users).map(user=>({id:"car-"+user,kind:"driver",user,vehicle:"Car",status:"Approved",revision:1,expires:Date.now()+320*86400000}))
  sync(s)
  update(s,"poster",{op:"post",activeId:"g",kind:"offer",start:"Test origin",end:"Test destination",point:"Gate",
    vehicle:"Car",limit:0,date:day(1),time:"10:00",cost:0,pins:[[.018,.01],[.024,.015]]})

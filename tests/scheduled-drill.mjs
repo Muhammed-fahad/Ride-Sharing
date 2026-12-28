@@ -17,9 +17,12 @@ try{
   const now=Date.now()
   for(const [ride,expires] of [["expired",now-1],["active",now+120000]])
     await db.prepare("INSERT INTO trip_fix(ride,session,driver,rider,lat,lng,sampled,expires) VALUES(?, 'session', 'driver','guest', 10,20,?,?)").bind(ride,now-100,expires).run()
+  for(const [id,kind,expires] of [["code","contact",now-1],["signal","signal",now-1],["old","share",now-1],["live","share",now+120000],["review","driver",now-1]])
+    await db.prepare("INSERT INTO community_records VALUES(?,?)").bind("trust/"+id,JSON.stringify({kind,expires})).run()
   for(let i=0;i<2;i++){
     const result=await worker.scheduled({cron:"* * * * *"})
     assert.equal(result.outcome,"ok")
+    assert.deepEqual((await db.prepare("SELECT id FROM community_records WHERE id GLOB 'trust/*' ORDER BY id").all()).results,[{id:"trust/live"},{id:"trust/review"}])
     const tick=await db.prepare("SELECT completed FROM trip_cleanup WHERE id=1").first("completed")
     assert.ok(tick>=now)
     assert.equal(await cleanupReady(db,tick-1),false)

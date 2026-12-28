@@ -1,4 +1,5 @@
 "use client"
+import {checkRoute} from "./deviation.js"
 import {PhoneControl} from "./DeviceControls.jsx"
 import React,{useEffect,useState} from "react"
 import {mapsCall} from "./maps-client.js"
@@ -86,11 +87,12 @@ export default function TripSharing({ride,request}){
   },[active,driver,end,id,request,start,routeConsent])
   if(!enabled)return null
   return <div className="wf-share">
-    <small>{driver?"Share rounded GPS with this confirmed passenger. Wayfolk stores the latest fix for up to 45 seconds of viewing. Map tiles can reveal the area to OpenStreetMap. Start while parked.":"The driver can share an approximate location for this booking."} Available from 15 minutes before pickup until scheduled arrival. Leaving this view stops browser updates.</small>
-    {driver&&!active&&ride.vehicle==="Car"&&ride.pins?.some(Boolean)&&<label><input type="checkbox" checked={routeConsent} onChange={e=>consent(e.target.checked)}/> Allow passenger ETA for this session. Geoapify will receive rounded locations and the relevant stop pin while the passenger watches.</label>}
+    <small>{driver?"Share rounded GPS with this confirmed passenger. Wayfolk stores the latest fix for up to 45 seconds of viewing. Map tiles can reveal the area to OpenStreetMap. Start while parked.":"With driver consent, watching sends rounded locations and stop pins to Geoapify for car ETA and route checks."} Available from 15 minutes before pickup until scheduled arrival. Leaving this view stops browser updates.</small>
+    {driver&&!active&&ride.vehicle==="Car"&&ride.pins?.some(Boolean)&&<label><input type="checkbox" checked={routeConsent} onChange={e=>consent(e.target.checked)}/> Allow passenger ETA and route checks for this session. Geoapify receives rounded locations and stop pins while the passenger watches.</label>}
     {driver&&!active&&phone&&<PhoneControl request={request} id={id} routeConsent={routeConsent}/>}
     {!driver&&active&&point&&canRoute&&ride.vehicle==="Car"&&ride.pins?.[ride.boardedAt?1:0]&&
       <LiveEstimate key={ride.boardedAt?"drop":"pickup"} request={request} point={point} target={ride.pins[ride.boardedAt?1:0]} label={ride.boardedAt?"destination":"pickup"}/>}
+    {!driver&&active&&point&&canRoute&&ride.boardedAt&&ride.vehicle==="Car"&&ride.pins?.[0]&&ride.pins[1]&&<RouteCheck key={JSON.stringify(ride.pins)} request={request} point={point} pins={ride.pins}/>}
     <button type="button" onClick={()=>{permit(false);if(active)consent(false);set(!active);mark(null);say(!active?"Connecting…":driver?"Stopped. The last fix expires within 45 seconds.":"")}}>
       {driver?(active?"Stop sharing":"Share my location"):(active?"Close live view":"Watch driver")}</button>
     <small role="status">{message}</small>
@@ -142,4 +144,24 @@ function LiveEstimate({point,target,request,label}){
     return ()=>{ctrl.abort();clearTimeout(timer)}
   },[point,lat,lng,request])
   return <p role="status">Estimated time to {label} · {estimate?.point===point?estimate.text:"Checking roads…"}</p>
+}
+
+function RouteCheck({request,point,pins}){
+  const [stops]=useState(pins)
+  const [legs,route]=useState(null)
+  const [sample,record]=useState(null)
+  useEffect(()=>{
+    const ctrl=new AbortController()
+    mapsCall(request,{op:"route",points:stops},ctrl.signal).then(result=>{
+      if(!ctrl.signal.aborted)route(result.legs||[])
+    }).catch(()=>{if(!ctrl.signal.aborted)route([])})
+    return ()=>ctrl.abort()
+  },[stops,request])
+  useEffect(()=>{
+    if(!legs)return
+    const timer=setTimeout(()=>record(previous=>checkRoute(previous,point,legs)),0)
+    return ()=>clearTimeout(timer)
+  },[point,legs])
+  if(sample?.alert)return <p role="alert">You appear far from the suggested road route. Check with your driver when safe. Detours and GPS errors can cause this. Nobody has been alerted. <a href="tel:112">Dial 112 in India</a></p>
+  return <small>{sample?.unavailable?"Route check unavailable":sample?"Checking against a suggested route while this view stays open":"Checking the suggested route…"}</small>
 }

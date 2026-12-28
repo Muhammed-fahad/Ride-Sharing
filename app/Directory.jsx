@@ -5,7 +5,6 @@ import {
   Search,
   Plus,
   Building2,
-  Users,
   ShieldCheck,
   RefreshCw,
   MapPin,
@@ -140,6 +139,10 @@ export default function Directory({ data, act, choose, busy, live, language="en"
             onSubmit={submit((v) => send({ ...a, ...v }))}
           >
             <b>{text}</b>
+            {a.op==="member"&&a.status==="Confirmed"&&<>
+              <label><input required type="checkbox" name="checkedAdult" value="yes"/> Verified age 18 or older</label>
+              <label><input required type="checkbox" name="checkedMember" value="yes"/> Verified current membership independently</label>
+            </>}
             {hint && <small>{hint}</small>}
             {field === "target" ? (
               <label>
@@ -179,6 +182,7 @@ export default function Directory({ data, act, choose, busy, live, language="en"
                   Invitation code (optional)
                   <input name="invite" maxLength={50} />
                 </label>
+                {find(a.gid)?.type==="Workplace"&&<label><input type="checkbox" name="work" value="yes"/> Check my signed-in work domain if configured. Leave unchecked for manual review.</label>}
                 <Near g={find(a.gid)} />
               </>
             )}
@@ -246,7 +250,7 @@ export default function Directory({ data, act, choose, busy, live, language="en"
             <>
               {g.status === "Pending" && (
                 <>
-                  {action(
+                  {!g.own&&action(
                     "approve" + gid,
                     "Publish",
                     { op: "publish", gid },
@@ -590,6 +594,8 @@ export default function Directory({ data, act, choose, busy, live, language="en"
                     </div>
                     <p>{label(find(l.gid))}</p>
                     <small>{l.note}</small>
+                    {l.workMatch&&<small>Work domain matched · confirm current affiliation</small>}
+                    {l.checkedAt&&<small>Adult membership checked</small>}
                     {l.invited && <small>Valid invitation supplied</small>}
                     {l.near && (
                       <small>Device reported proximity (unverified)</small>
@@ -599,7 +605,7 @@ export default function Directory({ data, act, choose, busy, live, language="en"
                     )}
                     {l.manager && <b>Community admin</b>}
                     <div className="tools">
-                      {(admin || (!l.mine && !l.manager)) &&
+                      {(!l.mine && (admin || !l.manager)) &&
                         (l.status === "Confirmed"
                           ? ["Suspended"]
                           : l.status === "Pending"

@@ -27,7 +27,8 @@ try{
       s.links.push({id:user+id,user,gid:id,status:"Confirmed"})
     }
   }
-  sync(s)
+  s.trust=Object.keys(s.users).map(user=>({id:"car-"+user,kind:"driver",user,vehicle:"Car",status:"Approved",revision:1,expires:Date.now()+320*86400000}))
+ sync(s)
   await db.prepare("INSERT INTO board VALUES(1,?,1)").bind(JSON.stringify(s)).run()
   const api=(userId,body,headers={})=>serveBoard(new Request("https://example.test/api/board",{
     method:"POST",headers:{"x-wayfolk":"1",...headers},body}),db,{userId},false)
@@ -53,7 +54,7 @@ try{
     await db.prepare("INSERT INTO mobile_verification(account,verified_until) VALUES(?,?)").bind(userId,Date.now()+7200000).run()
     await page.route("**/api/maps",async r=>{
       const input=r.request().postDataJSON()
-      if(input.op==="route")return r.fulfill({json:{km:5,minutes:13}})
+      if(input.op==="route")return r.fulfill({json:{km:5,minutes:13,legs:[input.points]}})
       const result=input.op==="capabilities"?{places:false,tracking:true,phone:true,...(userId==="driver"?{pushKey:"simulated"}:{})}:
         input.op.startsWith("push")?await subscription(db,userId,input):
         ["deviceStatus","pair","disconnect"].includes(input.op)?await manageDevice(db,userId,input):await position(db,userId,input)
@@ -213,6 +214,7 @@ try{
   await rider.locator(".trip").filter({hasText:"Confirmed"}).click()
   await driver.evaluate(()=>window.dispatchEvent(new Event("focus")))
   await driver.locator(".trip").filter({hasText:"Confirmed"}).click()
+  assert.equal(await rider.getByRole("link",{name:/Dial 112/}).getAttribute("href"),"tel:112")
   await click(driver,"I’m at pickup")
   const pickupCode=await driver.getByTestId("pickup-code").innerText()
   assert.match(pickupCode,/^\d{6}$/)
@@ -250,11 +252,22 @@ try{
   for(const page of [driver,rider]){
     await page.locator(".wf-progress").getByText("Completed",{exact:true}).waitFor()
     assert.equal(await page.locator(".wf-share").count(),0)
+    await page.getByLabel("Rate the other member").waitFor()
     await click(page,"Close")
     await page.locator(".trip").filter({hasText:"Completed"}).waitFor()
   }
   assert.deepEqual(errors,[])
   assert.equal(await db.prepare("SELECT COUNT(*) n FROM trip_fix").first("n"),0)
+  await rider.locator(".trip").filter({hasText:"Completed"}).first().click()
+  await rider.getByLabel("Rate the other member").selectOption("5")
+  await click(rider,"Submit rating")
+  await rider.locator(".trip").filter({hasText:"Completed"}).first().click()
+  await rider.getByText("Rating submitted",{exact:true}).last().waitFor()
+  await click(rider,"Close")
+  await rider.locator(".wf-safety > summary").first().click()
+  await click(rider,"Get a 10-minute code")
+  await rider.locator(".wf-safety code").filter({hasText:/^[a-f0-9]{16}$/}).waitFor()
+  console.log("Completed trip rating and trusted contact code passed")
   await click(rider,"Explore")
   await rider.getByText("Recent trips in this community").click()
   await rider.locator(".saved-stops button").filter({hasText:query.from}).first().click()

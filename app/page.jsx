@@ -1,4 +1,5 @@
 "use client";
+import {SafetyCenter,SafetyRide,DeleteAccount} from "./Safety.jsx"
 import {restoreDemoPins} from "./demo-pins.js"
 import {routeSuggestion} from "./stop-input.js"
 import {pickupLandmarks} from "./landmarks.js"
@@ -319,12 +320,18 @@ export default function Page() {
     if (!switching && a.op !== "post") a.activeId = a.op==="join" ? selected?.viaGroup?.gid : member?.gid;
     const explicitSearch = a.op==="read" && a.query===query
     if (!switching && ["read","savePlace","removePlace"].includes(a.op)) a.query??=activeQuery
-    if (["join","reportRide"].includes(a.op)) a.query??=selected?.query??activeQuery
+    if (["join","reportRide","blockMember"].includes(a.op)) a.query??=selected?.query??activeQuery
     try {
       let d;
       if (real) {
         if(switching||!channel.current)channel.current=boardSession()
         d = await sendBoard(a,channel.current)
+        if(a.op==="deleteAccount"){
+          for(const key of pendingBookings())dismissBooking(key)
+          try{sessionStorage.removeItem("wayfolk-board")}catch{}
+          requireMobile()
+          return true
+        }
       } else {
         let s = demo();
         if (a.op !== "read") update(s, user, a, user === "0",demoReviewer(user));
@@ -644,6 +651,7 @@ export default function Page() {
         <datalist id="areas">
           {opts([...hubs, "Brookefield, Bengaluru", "Whitefield, Bengaluru"])}
         </datalist>
+        {live&&(mine||directory||!member)&&me&&<SafetyCenter {...{data,act,busy}}/>}
         {(mine||directory||!member)&&me&&<Reports {...{data,act,busy}}/>}
         {!modal&&notice&&<div role="status" className="booking-check">{notice}<button onClick={()=>setNotice("")}>Dismiss</button></div>}
         {!modal&&recovery}
@@ -1000,6 +1008,7 @@ export default function Page() {
                 {me&&<button type="button" className="outline" disabled={busy} onClick={()=>{open("");exitDrive();showDir(true)}}>{tr("Directory")} · {list.length}</button>}
               </form>
             )}
+            {live&&me&&modal==="profile"&&<DeleteAccount {...{act,busy}}/>}
             {modal==="ride"&&networkNotice}
             {modal === "ride" && selected && (
               <Ride request={live?channel.current:null} {...{data,live,language}} busy={busy||!!networkNotice} r={selected} act={act} from={selected.pickup||selected.start} to={selected.drop||selected.end} />
@@ -1030,6 +1039,7 @@ function StopNote({ride:r}) {
 function Ride({ request, r, act, from, to, data, live, busy, language }) {
   const [cancel, C] = useState(false);
   const [now,setNow]=useState(Date.now)
+  const [responseVehicle,setResponseVehicle]=useState("Car")
   const [seats,setSeats]=useState(1)
   const [pickupCode,setPickupCode]=useState("")
   const driver=r.kind==="offer"?r.mine:r.joined
@@ -1059,14 +1069,14 @@ function Ride({ request, r, act, from, to, data, live, busy, language }) {
   function run(op) {
     if(op==="board")setPickupCode("")
     act(
-      { op, id: r.id, from, to, revision:r.revision, ...(op==="join"?{seats}:{}), ...(op==="board"?{pickupCode}:{}) },
+      { op, id: r.id, from, to, revision:r.revision, ...(op==="join"?{seats,vehicle:responseVehicle}:{}), ...(op==="board"?{pickupCode}:{}) },
       op === "join" ? "Response sent for approval" : "Ride updated",
     );
   }
   return (
     <>
       <h2>{r.kind === "offer" ? "Ride offer" : "Ride request"}</h2>
-      <div className="person"><span className="avatar">{initials(r.p)}</span><div><b>{r.p.name}</b><small>{r.p.co} · {r.vehicle}{r.available>1?" · "+r.available+" seats":""}{r.instant?" · Ready now":""}{r.foldingSpace?" · Driver reports room for a folded wheelchair":""}</small></div><span className="relation">Membership only · Identity unverified</span></div>
+      <div className="person"><span className="avatar">{initials(r.p)}</span><div><b>{r.p.name}</b><small>{r.p.co} · {r.vehicle}{r.available>1?" · "+r.available+" seats":""}{r.instant?" · Ready now":""}{r.foldingSpace?" · Driver reports room for a folded wheelchair":""}</small></div><span className="relation">{r.reviewed?"Driver documents reviewed":"Membership only · Identity unverified"}</span></div>
       <StopNote ride={r}/>
                   <div className="path">
         <div>{r.start}</div>
@@ -1125,6 +1135,7 @@ function Ride({ request, r, act, from, to, data, live, busy, language }) {
             {Array.from({length:r.available},(_,i)=><option key={i}>{i+1}</option>)}</select>
             <small>₹{r.cost} per seat · ₹{r.cost*seats} total. One pickup code covers your party.</small></label>}
           <small>Your response stays anonymous for up to {HOLD_MINUTES} minutes. Other members can respond too. Approval shares names and agreed pickup details and closes conflicting journeys.</small>
+          {r.vehicle==="Either"&&<label>Reviewed vehicle<select value={responseVehicle} onChange={e=>setResponseVehicle(e.target.value)}><option>Car</option><option>Bike</option></select></label>}
           <button className="primary" onClick={() => run("join")}>
             {r.kind === "offer" ? "Request seat" : "Offer a lift"}
           </button>
@@ -1151,6 +1162,7 @@ function Ride({ request, r, act, from, to, data, live, busy, language }) {
         </button>
       )}
       </>}
+      {live&&<SafetyRide {...{data,r,act,busy}}/>}
       <ReportRide ride={r} {...{data,act,live,busy}}/>
     </>
   );

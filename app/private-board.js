@@ -1,3 +1,4 @@
+import {safetyAction,safetyOps,blocked,enforceReview} from "./trust.js"
 import {seatsLeft,allowedSeats,reserved} from "./capacity.js"
 import {datesFor} from "./schedule.js"
 import {nearby} from "./nearby.js"
@@ -40,7 +41,7 @@ function segment(r,q) {
 }
 
 const alias=({gid,co,type})=>({gid,co,type,name:'Community member'})
-export function privateBoard(board,q) {
+export function privateBoard(board,q,hosted=false) {
   const rides=[]
   const responding=new Set(board.rides.filter(r=>r.joined&&r.parentRide&&!r.past).map(r=>r.parentRide))
   const member=groups(board.me).some(g=>g.gid===q?.gid)&&
@@ -63,6 +64,7 @@ export function privateBoard(board,q) {
       } else rides.push(own)
       continue
     }
+    if(hosted&&r.kind==="offer"&&!r.reviewed)continue
     if (!member||r.status||r.parentRide||responding.has(r.id)||count>=20) continue
     const match=segment(r,q)
     if (!match) continue
@@ -70,6 +72,7 @@ export function privateBoard(board,q) {
     const {start,end,date,time,durationMinutes}=match
     rides.push({id,kind,vehicle,cost,revision,start,end,date,time,durationMinutes,
       p:alias(r.p),limit:0,mine:false,joined:false,past:false,
+      ...(r.reviewed?{reviewed:true}:{}),
       ...(match.roadExtra!=null?{roadExtra:match.roadExtra}:{}),
       ...(r.instant?{instant:true}:{}),
       ...(r.kind==="offer"?{available:seatsLeft(r,match.i,match.j)}:{}),
@@ -87,9 +90,19 @@ export function privateView(s,u,admin,safety,q) {
 
 // Keep the listing open. Each response has a separate revision and deadline.
 // All changes to a family of rides are committed under one database head.
-export function privateUpdate(s,u,a,admin=false,safety=admin) {
-  const run=action=>update(s,u,action,admin,safety)
+export function privateUpdate(s,u,a,admin=false,safety=admin,identity) {
+  const run=action=>{
+    update(s,u,action,admin,safety)
+    if(identity&&action.op==="apply"&&action.work==="yes")s.links.find(l=>l.gid===a.gid&&l.user===u).workMatch=true
+    if(identity&&action.op==="member"&&action.status==="Confirmed")s.links.find(l=>l.id===a.lid).checkedAt=Date.now()
+  }
   const r=s.rides.find(x=>x.id===a.id)
+  if(identity)enforceReview(s,u,a,r,identity)
+  if(a.op==="join"||a.op==="approve")requireThat(r&&!blocked(s,r.owner,a.op==="join"?u:r.guest))
+  if(safetyOps.includes(a.op)){
+    const visible=a.op==="blockMember"&&privateBoard(view(s,u,admin,safety),a.query,!!identity).rides.some(x=>x.id===a.id)
+    return safetyAction(s,u,a,r,safety,visible)
+  }
   if (a.op==='post') {
     requireThat(a.limit===0,'Choose one community only.')
     if(a.capacity!==undefined)allowedSeats(a.capacity,a.kind==="offer"&&a.vehicle==="Car"?4:1)
@@ -101,7 +114,7 @@ export function privateUpdate(s,u,a,admin=false,safety=admin) {
       // Validate every occurrence before committing any. A failed date leaves
       // both demo state and the D1 transaction unchanged.
       const draft=structuredClone(s)
-      for(const date of dates)privateUpdate(draft,u,{...a,date,weeks:1},admin,safety)
+      for(const date of dates)privateUpdate(draft,u,{...a,date,weeks:1},admin,safety,identity)
       Object.assign(s,draft)
       return
     }
@@ -112,7 +125,7 @@ export function privateUpdate(s,u,a,admin=false,safety=admin) {
       key(x.start)===key(a.start)&&key(x.end)===key(a.end)),'You already posted this trip. Check My rides.')
   }
   if (a.op==='reportRide') {
-    requireThat(privateView(s,u,admin,safety,a.query).rides.some(x=>x.id===a.id))
+    requireThat(privateBoard(view(s,u,admin,safety),a.query,!!identity).rides.some(x=>x.id===a.id))
   }
   if (a.op==='join') {
     const match=r&&segment(r,a.query)
@@ -126,7 +139,7 @@ export function privateUpdate(s,u,a,admin=false,safety=admin) {
     const {i,j,...trip}=match
     const seats=allowedSeats(a.seats===undefined?1:a.seats,seatsLeft(r,i,j))
     const child={id:crypto.randomUUID(),parentRide:r.id,seats,legs:[i,j],owner:r.owner,p:r.p,
-      vehicle:r.vehicle==="Either"&&["Bike","Car"].includes(a.query.vehicle)?a.query.vehicle:r.vehicle,
+      vehicle:r.vehicle==="Either"&&["Bike","Car"].includes(a.query.vehicle||a.vehicle)?(a.query.vehicle||a.vehicle):r.vehicle,
       cost:r.cost,kind:r.kind,limit:0,...trip,
       ...(r.foldingSpace?{foldingSpace:true}:{}),
       point:i===0?r.point:trip.start,...(r.pins?{pins:[r.pins[i],r.pins[j]]}:{})}
@@ -147,6 +160,9 @@ export function privateUpdate(s,u,a,admin=false,safety=admin) {
         segment(parent,{gid:r.p.gid,kind:r.kind,from:r.start,to:r.end,date:r.date,time:r.time}))
       requireThat(!s.rides.some(x=>!x.archived&&x.status==='Confirmed'&&x.parentRide!==parent.id&&
         [x.owner,x.guest].includes(u)&&overlaps(x,parent)),'A confirmed ride conflicts with this trip.')
+      // Passengers who have blocked each other cannot share an overlapping leg.
+      requireThat(!s.rides.some(x=>x.parentRide===parent.id&&!x.archived&&x.status==="Confirmed"&&
+        x.legs[0]<r.legs[1]&&r.legs[0]<x.legs[1]&&blocked(s,x.guest,r.guest)))
       allowedSeats(r.seats??1,seatsLeft(parent,...r.legs))
       run(a)
       parent.occupied=[...(parent.occupied||[]),...reserved(r)]

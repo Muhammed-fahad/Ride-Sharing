@@ -69,6 +69,16 @@ GitHub dev only. The Sprint 13 release gates still apply. The local scenarios be
 - app/api/board/push.js, app/DeviceControls.jsx and public/trip-worker.js implement opt-in closed-app alerts. tests/privacy-d1.mjs checks simulated signed delivery, no payload, retry, invalidation and receipt replay. tests/push.test.mjs checks notification content and endpoint restrictions. tests/restore-drill.mjs purges subscriptions on restore.
 - The [phone checks](START-HERE.md#sprint-14-phone-companions-and-web-push) require deployment approval and two consenting testers. They remain part of Sprint 14.
 
+## Sprint 15 development evidence
+
+GitHub dev only. Local tests use synthetic accounts and simulated providers. The acceptance gates below remain open.
+
+| ID | Implementation and local evidence | Remaining acceptance |
+|---|---|---|
+| 15-01 | app/directory.js, app/private-board.js and app/trust.js enforce independent approval, exact workplace domain matching and adult membership checks. test-communities.mjs and tests/sprint15.test.mjs cover governance, spoofing and revocation. tests/privacy-d1.mjs checks five-group isolation. | Configure a real workplace domain, check host identity provenance and audit pre-existing memberships. Manual verification requires trained reviewers. |
+| 15-02 | app/Safety.jsx and app/trust.js add driver review, private preset updates, reciprocal blocking, shared-leg checks and completed-trip ratings. tests/sprint15.test.mjs and tests/privacy-d1.mjs exercise role separation, expiry, revocation, blocking and account cleanup. tests/reviewers.mjs covers escalation. | Conduct an in-person review drill. Vehicle type alone cannot prevent substitution. Assess repeat registration abuse and operating procedures for appeals. No telephone relay is provided. |
+| 15-03 | app/TripSharing.jsx and app/deviation.js implement consent-based car route checks. tests/community-booking.browser.mjs checks the dialler link, ratings and contact code. tests/privacy-d1.mjs exercises limited sharing, revocation and deletion. tests/scheduled-drill.mjs and tests/restore-drill.mjs check cleanup and restore. | Test real road thresholds, physical phones, consent withdrawal and end-to-end deletion including backup reconciliation. Run a supervised safety exercise without calling emergency services. No background deviation monitor. |
+
 ## Follow-up scope and acceptance
 
 These items remain open. Each row identifies the milestone responsible for extending and rechecking the current work.

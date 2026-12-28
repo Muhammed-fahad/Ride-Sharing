@@ -32,7 +32,13 @@ const scopedSQL = `WITH
       AND (?2 OR json_extract(payload,'$.user')=?1
            OR json_extract(payload,'$.gid') IN managed)
   ),
+  shared AS (
+    SELECT 'rides/'||json_extract(payload,'$.rideId') FROM community_records WHERE id GLOB 'trust/*'
+      AND json_extract(payload,'$.kind')='share' AND json_extract(payload,'$.target')=?1
+  ),
   ride_rows AS (
+    SELECT rowid FROM community_records WHERE id IN shared
+    UNION ALL
     SELECT rowid FROM community_records WHERE id GLOB 'rides/*'
       AND json_extract(payload,'$.owner')=?1
     UNION ALL SELECT rowid FROM community_records WHERE id GLOB 'rides/*'
@@ -45,6 +51,8 @@ const scopedSQL = `WITH
   people AS (
     SELECT 'users/'||json_extract(payload,'$.user') FROM review
     UNION ALL SELECT 'users/'||value FROM review,json_each(review.payload,'$.votes')
+    UNION ALL SELECT 'users/'||json_extract(payload,'$.user') FROM community_records
+      WHERE ?4 AND id GLOB 'trust/*' AND json_extract(payload,'$.kind')='driver'
   )
 SELECT id,CASE
   WHEN id GLOB 'users/*' AND id!='users/'||?1
@@ -60,14 +68,17 @@ WHERE rowid IN (
   SELECT * FROM ride_rows
   UNION ALL SELECT rowid FROM community_records
     WHERE id='head' OR id='users/'||?1 OR id IN people OR id GLOB 'links/*'
-    OR id GLOB 'dir/*' OR id GLOB 'flags/*' OR id GLOB 'invites/*'
+    OR id GLOB 'dir/*' OR id GLOB 'trust/*' OR id GLOB 'flags/*' OR id GLOB 'invites/*'
 ) AND CASE
   WHEN id GLOB 'users/*' THEN id='users/'||?1 OR id IN people
+  WHEN id GLOB 'trust/*' THEN json_extract(payload,'$.kind') IN ('driver','rating')
+    OR json_extract(payload,'$.user')=?1 OR json_extract(payload,'$.target')=?1
   WHEN id GLOB 'flags/*' THEN json_extract(payload,'$.user')=?1
     OR (CASE WHEN json_extract(payload,'$.kind')='ride' THEN ?4 ELSE ?2 END)
   WHEN id GLOB 'invites/*' THEN ?2 OR json_extract(payload,'$.gid') IN managed
   WHEN id GLOB 'rides/*' THEN CASE
     WHEN json_extract(payload,'$.archived')=1 THEN 0
+    WHEN id IN shared THEN 1
     WHEN json_extract(payload,'$.owner')=?1 OR json_extract(payload,'$.guest')=?1 THEN 1
     WHEN json_extract(payload,'$.status')='Confirmed' AND json_type(payload,'$.guest')='text' AND json_extract(payload,'$.guest')!='' THEN 0
     WHEN json_extract(payload,'$.date')<?3
@@ -91,7 +102,7 @@ async function readView(db, userId, admin, safety) {
   return view(hydrate(results).state, userId, admin, safety);
 }
 
-const sets = ["rides", "links", "dir", "flags", "invites"];
+const sets = ["rides", "links", "dir", "flags", "invites", "trust"];
 // Include only the requested receipt, from the same snapshot as the head.
 export async function readState(db, receiptId) {
   const query = receiptId
@@ -126,7 +137,7 @@ function hydrate(results, receiptId) {
     const split = id.indexOf("/"),
       type = id.slice(0, split);
     if (type === "users") state.users[id.slice(split + 1)] = JSON.parse(body);
-    else if (sets.includes(type)) state[type].push(JSON.parse(body));
+    else if (sets.includes(type)) (state[type]??=[]).push(JSON.parse(body));
   }
   return receipt ? { state, original, receipt } : { state, original };
 }
@@ -221,6 +232,15 @@ async function writeBatch(db, { state, original, partial }, intent, action, resp
       "DELETE FROM trip_fix WHERE ride IN (SELECT value FROM json_each(?)) AND "+guard
     ).bind(JSON.stringify(revoked),token))
   }
+  if(action?.op==="deleteAccount"){
+    const deleted=[...original.keys()].find(id=>id.startsWith("users/")&&!next.has(id))
+    const account=deleted?.slice(6)??action.deletedAccount
+    if(!account)throw Error("Missing account")
+    for(const table of ["trip_push","mobile_verification"])changes.push(db.prepare(
+      "DELETE FROM "+table+" WHERE account=? AND "+guard).bind(account,token))
+    changes.push(db.prepare("DELETE FROM trip_fix WHERE (driver=? OR rider=?) AND "+guard).bind(account,account,token))
+    changes.push(db.prepare("UPDATE board SET data='{}' WHERE id=1 AND "+guard).bind(token))
+  }
   if(recipients?.length)changes.push(db.prepare(
     "UPDATE trip_push SET pending=?,retry=0 WHERE account IN (SELECT value FROM json_each(?)) AND expires>? AND "+guard
   ).bind(now,JSON.stringify(recipients),now,token))
@@ -289,13 +309,14 @@ export async function allowSearch(db,userId,scope="search") {
 }
 
 // HTTP boundary. Never expose the internal transaction snapshot directly.
-export async function serveBoard(req, db, user, admin, safety = admin, route, push) {
-  const policy = {route,push}
+export async function serveBoard(req, db, user, admin, safety = admin, route, push, workDomains) {
+  const policy = {route,push,identity:{email:user?.email}}
+  try{policy.identity.domains=JSON.parse(workDomains)}catch{ /* manual membership review */ }
   const response = await handleBoard(req,db,user,admin,safety,policy)
   if (!response.ok) return response
   const board=await response.json()
   if(policy.activityOnly)return result({events:(board.me?.activity||[]).map(x=>x.id)})
-  return result(privateBoard(board,policy.query))
+  return result(privateBoard(board,policy.query,true))
 }
 
 export async function handleBoard(req, db, user, admin, safety = admin, policy) {
@@ -313,7 +334,7 @@ export async function handleBoard(req, db, user, admin, safety = admin, policy) 
     JSON.stringify(action).length > 4096
   )
     return result({ error: "Invalid action." }, 400);
-  if (policy && action.query && ["read","join","reportRide","savePlace","removePlace"].includes(action.op)) {
+  if (policy && action.query && ["read","join","reportRide","blockMember","savePlace","removePlace"].includes(action.op)) {
     if (!await allowSearch(db,user.userId)) return result({error:"Too many searches. Try again in a minute."},429)
     if(action.query.mode==="road"){
       if(!policy.route)return result({error:"Road matching unavailable. Choose planned stops."},503)
@@ -359,12 +380,18 @@ export async function handleBoard(req, db, user, admin, safety = admin, policy) 
   const responding = action.op==="approve" || action.op==="join";
   const ride = responding && snapshot.state.rides.find(r=>r.id===action.id);
   const previousDeadline = ride?.pendingUntil;
+  const codeExpiry=action.op==="shareTrip"&&snapshot.state.trust?.find(t=>t.kind==="contact"&&t.code===action.code)?.expires
   const pickup = ["arrive","renewPickup","board"].includes(action.op) && snapshot.state.rides.find(r=>r.id===action.id)
   const cutoff=pickup && (action.op==="board"?pickupDeadline(pickup,departure(pickup)):departure(pickup)+pickup.durationMinutes*60000)
   const prior=policy?.push&&new Map(Object.entries(snapshot.state.users).map(([id,user])=>[id,user.activity?.[0]?.id]))
   let responseRide
   try {
-    if (policy) responseRide=privateUpdate(snapshot.state,userId,action,admin,safety)
+    if (policy) {
+      if(!snapshot.partial&&snapshot.state.trust)snapshot.state.trust=snapshot.state.trust.filter(t=>
+        !["contact","share","signal"].includes(t.kind)||t.expires>Date.now())
+      responseRide=privateUpdate(snapshot.state,userId,action,admin,safety,policy.identity)
+      if(action.op==="deleteAccount")action.deletedAccount=userId
+    }
     else update(snapshot.state, userId, action, admin, safety, snapshot.sweepTime);
   } catch (e) {
     return result(
@@ -373,7 +400,7 @@ export async function handleBoard(req, db, user, admin, safety = admin, policy) 
     );
   }
   const fresh = action.op==="post" || action.op==="join";
-  const validUntil = cutoff || (ride ? Math.min(departure(ride),
+  const validUntil = codeExpiry || cutoff || (ride ? Math.min(departure(ride),
     (action.op==="join" ? responseRide?.pendingUntil??ride.pendingUntil : previousDeadline) ?? Infinity) : undefined);
   const recipients=prior&&Object.entries(snapshot.state.users).filter(([id,user])=>id!==userId&&
     user.activity?.[0]?.id&&prior.get(id)!==user.activity[0].id).map(([id])=>id)

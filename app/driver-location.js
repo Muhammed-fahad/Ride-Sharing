@@ -28,7 +28,9 @@ export function trackPickup(geo,onPoint,onStop,clock=Date.now) {
     previous=point
     clearTimeout(deadline)
     deadline=setTimeout(fail,50000-Math.max(age,0))
-    timer=setTimeout(locate,moving?12000:30000)
+    // Budget ten seconds for acquisition plus ten for delivery before the 45s expiry.
+    const refresh=Math.min(moving?12000:25000,25000-Math.max(age,0))
+    timer=setTimeout(locate,refresh)
     onPoint(point,timestamp)
   }
   function locate(){

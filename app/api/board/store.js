@@ -127,6 +127,35 @@ function hydrate(results, receiptId) {
   }
   return receipt ? { state, original, receipt } : { state, original };
 }
+function revokedSegments(original,next) {
+  const groups=new Set(), members=new Set(), removed=new Set()
+  const memberKey=(gid,user)=>JSON.stringify([gid,user])
+  for(const [key,body] of original){
+    if(next.get(key)===body||!/^(rides|dir|links)\//.test(key))continue
+    const before=JSON.parse(body), after=next.has(key)?JSON.parse(next.get(key)):null
+    if(key.startsWith("dir/")&&before.status==="Approved"&&after?.status!=="Approved")
+      groups.add(before.id)
+    if(key.startsWith("links/")&&before.status==="Confirmed"&&
+       (after?.status!=="Confirmed"||after.gid!==before.gid||after.user!==before.user))
+      members.add(memberKey(before.gid,before.user))
+    if(key.startsWith("rides/")&&before.status==="Confirmed"&&before.parentRide&&
+       (after?.status!=="Confirmed"||after.finishedAt!=null||after.archived||
+        before.owner!==after.owner||before.guest!==after.guest||before.kind!==after.kind||
+        before.parentRide!==after.parentRide||before.p?.gid!==after.p?.gid||before.peer?.gid!==after.peer?.gid))
+      removed.add(before.id)
+  }
+  if(groups.size||members.size){
+    for(const [key,body] of original){
+      if(!key.startsWith("rides/"))continue
+      const ride=JSON.parse(body), gid=ride.p?.gid
+      if(ride.parentRide&&ride.status==="Confirmed"&&(groups.has(gid)||
+        members.has(memberKey(gid,ride.owner))||members.has(memberKey(gid,ride.guest))))
+        removed.add(ride.id)
+    }
+  }
+  return [...removed]
+}
+
 export async function commitState(db, snapshot, intent, action) {
   return (await writeBatch(db,snapshot,intent,action)).committed;
 }
@@ -181,8 +210,13 @@ async function writeBatch(db, { state, original, partial }, intent, action, resp
           .prepare("DELETE FROM community_records WHERE id=? AND " + guard)
           .bind(id, token),
       );
-  if (action?.op==="finish") {
-    changes.push(db.prepare("DELETE FROM trip_fix WHERE ride=? AND "+guard).bind(action.id,token))
+  // Only full snapshots can revoke a membership or a confirmed segment.
+  // Purge in the guarded batch so a losing writer cannot erase a valid fix.
+  if (!partial) {
+    const revoked = revokedSegments(original,next)
+    if (revoked.length) changes.push(db.prepare(
+      "DELETE FROM trip_fix WHERE ride IN (SELECT value FROM json_each(?)) AND "+guard
+    ).bind(JSON.stringify(revoked),token))
   }
   if (intent) {
     // Expired keys are reusable. Never evict an unexpired receipt or write

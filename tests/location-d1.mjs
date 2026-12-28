@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import {Miniflare} from "miniflare"
 import {readFileSync,readdirSync} from "node:fs"
+import {readState,commitState} from "../app/api/board/store.js"
 import {position} from "../app/api/maps/position.js"
 
 const mf=new Miniflare({modules:true,script:"export default {}",d1Databases:["DB"]})
@@ -50,6 +51,31 @@ try{
   const cleanup=readFileSync("worker/index.ts","utf8").match(/prepare\("(DELETE FROM trip_fix WHERE expires<=\?)"\)/)[1]
   await db.prepare(cleanup).bind(now+45000).run()
   assert.equal(await db.prepare("SELECT ride FROM trip_fix").first(),null)
+  await put("head","seed")
+  const other=crypto.randomUUID()
+  for(const revoke of [
+    s=>{s.rides.find(r=>r.id===id).status="Cancelled"},
+    s=>{s.links.find(l=>l.user==="b").status="Suspended"},
+    s=>{s.dir[0].status="Suspended"},
+    s=>{s.rides=s.rides.filter(r=>r.id!==id)}
+  ]){
+    await put("dir/g",{id:"g",status:"Approved"})
+    for(const user of ["a","b","outsider"])await put("links/"+user,{id:user,user,gid:"g",status:"Confirmed"})
+    await put("rides/"+id,ride)
+    const live=await call("a","begin")
+    assert.ok(await call("a","fix",{...fix,session:live.session}))
+    await db.prepare("INSERT OR REPLACE INTO trip_fix VALUES(?, 'separate', 'x', 'y', 1,2,?,?)").bind(other,now,now+45000).run()
+    const stale=await readState(db)
+    revoke(stale.state)
+    await put("head",crypto.randomUUID())
+    assert.equal(await commitState(db,stale),false)
+    assert.equal(await db.prepare("SELECT COUNT(*) n FROM trip_fix").first("n"),2)
+    const current=await readState(db)
+    revoke(current.state)
+    assert.equal(await commitState(db,current),true)
+    assert.deepEqual((await db.prepare("SELECT ride FROM trip_fix").all()).results,[{ride:other}])
+  }
+  await put("rides/"+id,{...ride,kind:"request"})
   await db.prepare("DELETE FROM mobile_verification WHERE account='a'").run()
   assert.equal(await call("b","begin"),null)
   console.log("D1 location checks passed including role reversal, expiry, revocation and late fixes")

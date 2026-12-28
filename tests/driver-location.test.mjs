@@ -28,10 +28,24 @@ test("Moving and stationary fixes use different intervals and missing fixes stop
   trackPickup(geo,()=>{},()=>failed++,()=>100000)
   t.mock.timers.tick(12000)
   assert.equal(calls,2)
-  t.mock.timers.tick(29999)
+  t.mock.timers.tick(24999)
   assert.equal(calls,2)
   t.mock.timers.tick(1)
   assert.equal(calls,3)
-  t.mock.timers.tick(20000)
+  t.mock.timers.tick(25000)
   assert.equal(failed,1)
+})
+
+test("Stationary refresh accounts for the age of the previous GPS sample",t=>{
+  t.mock.timers.enable({apis:["setTimeout"]})
+  let calls=0
+  const geo={getCurrentPosition(ok){calls++;ok({...position,timestamp:85000})}}
+  const close=trackPickup(geo,()=>{},assert.fail,()=>100000)
+  t.mock.timers.tick(12000)
+  assert.equal(calls,2)
+  t.mock.timers.tick(9999)
+  assert.equal(calls,2)
+  t.mock.timers.tick(1)
+  assert.equal(calls,3)
+  close()
 })

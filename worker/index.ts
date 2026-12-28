@@ -5,7 +5,17 @@ import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 const worker = {
   async scheduled(_event: ScheduledController, env: Cloudflare.Env) {
     if (!env.DB) throw new Error("Missing maintenance database")
-    await env.DB.prepare("DELETE FROM trip_fix WHERE expires<=?").bind(Date.now()).run()
+    const now = Date.now()
+    try {
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM trip_fix WHERE expires<=?").bind(now),
+        env.DB.prepare("INSERT INTO trip_cleanup(id,completed) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET completed=max(completed,excluded.completed)").bind(now),
+      ])
+      console.info(JSON.stringify({event:"wayfolk.cleanup",signal:"ok"}))
+    } catch {
+      console.error(JSON.stringify({event:"wayfolk.cleanup",signal:"failed"}))
+      throw new Error("Trip cleanup failed")
+    }
   },
   fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
     if ((request.method === "GET" || request.method === "HEAD") &&

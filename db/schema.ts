@@ -33,3 +33,9 @@ export const tripFix = sqliteTable("trip_fix", {
   sampled: integer("sampled").notNull(),
   expires: integer("expires").notNull(),
 }, table => [index("trip_fix_expiry").on(table.expires)]);
+
+// Only the last successful scheduled sweep. No trip or account identifiers.
+export const tripCleanup = sqliteTable("trip_cleanup", {
+  id: integer("id").primaryKey(),
+  completed: integer("completed").notNull(),
+});

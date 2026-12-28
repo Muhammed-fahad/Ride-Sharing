@@ -1,3 +1,4 @@
+import {cleanupReady} from "./cleanup.js"
 import {getChatGPTUser} from "../../chatgpt-auth"
 import {env} from "cloudflare:workers"
 import {isVerified} from "../mobile/service.js"
@@ -26,9 +27,10 @@ export async function POST(req){
       if(!input?.op)return fail(400)
     }catch{return fail(400)}
     const ok=data=>Response.json(data,{headers:{"X-Wayfolk-Viewer":viewer}})
-    if(input.op==="capabilities")return ok({places:!!env.WAYFOLK_GEOAPIFY_KEY,tracking:env.WAYFOLK_TRIP_SHARING==="enabled"})
+    const canTrack=async()=>env.WAYFOLK_TRIP_SHARING==="enabled" && await cleanupReady(env.DB)
+    if(input.op==="capabilities")return ok({places:!!env.WAYFOLK_GEOAPIFY_KEY,tracking:await canTrack()})
     if(["begin","fix","watch","stop"].includes(input.op)){
-      if(env.WAYFOLK_TRIP_SHARING!=="enabled")return fail(503)
+      if(input.op!=="stop"&&!await canTrack())return fail(503)
       const data=await position(env.DB,uid,input)
       return data?ok(data):fail(403)
     }

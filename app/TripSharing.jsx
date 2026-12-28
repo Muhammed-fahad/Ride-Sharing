@@ -47,7 +47,7 @@ export default function TripSharing({ride,request}){
         const remaining=result.ttl-(Date.now()-before)
         clearTimeout(expiry)
         if(result.point&&remaining>0){
-          mark(result.point);say("Approximate driver location · updates every 10 seconds")
+          mark(result.point);say("Approximate driver location · checking every 10 seconds")
           expiry=setTimeout(()=>{mark(null);say("Waiting for a fresh location.")},remaining)
         }else{mark(null);say("Waiting for the driver to share a fresh location.")}
         timer=setTimeout(watch,10000)

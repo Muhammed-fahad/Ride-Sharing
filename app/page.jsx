@@ -561,19 +561,19 @@ export default function Page() {
     <button type="button" className="outline" disabled={busy} onClick={()=>act({op:"read",checkBooking:pending.at(-1)})}>Check booking status</button>
     <button type="button" disabled={busy} onClick={()=>{dismissBooking(pending.at(-1));setPending(pendingBookings());setNotice("")}}>Dismiss reminder</button>
   </section>:null
-  if(entry)return <main className="wf-entry">
+  if(entry)return <main className="wf-entry" lang={language}>
     <section aria-label="Community sign in">
       <strong><Route aria-hidden="true"/> Wayfolk</strong>
-      <h1>Share your commute</h1>
-      <p>Find a seat or offer one to people in your community.</p>
+      <h1>{tr("Share your commute")}</h1>
+      <p>{tr("Find a seat or offer one to people in your community.")}</p>
       {recheck&&<>
-              <h2>Sign-in needs attention</h2>
-              <p role="alert">Your session changed. Check your account and verify your mobile before continuing. Check My rides before repeating an update.</p>
-              <button className="primary" onClick={()=>setRecheck(false)}>Check account</button>
+              <h2>{tr("Sign-in needs attention")}</h2>
+              <p role="alert">{tr("Your session changed. Check your account and verify your mobile before continuing. Check My rides before repeating an update.")}</p>
+              <button className="primary" onClick={()=>setRecheck(false)}>{tr("Check account")}</button>
             </>}
       {!recheck&&<Mobile language={language} busy={busy} enter={()=>act({op:"read"},"",true,"0",true)}/>}
       {error&&<p role="alert">{error}</p>}
-      {offline&&<p role="status">You’re offline. Reconnect to verify your number.</p>}
+      {offline&&<p role="status">{tr("You’re offline. Reconnect to verify your number.")}</p>}
     </section>
   </main>
   const networkNotice=offline&&live?<p className="wf-offline" role="status">You’re offline. Reconnect to check availability or post a ride.</p>:null

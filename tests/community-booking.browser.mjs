@@ -156,6 +156,14 @@ try{
   await driver.getByText(/Sharing approximate location/).waitFor()
   await click(rider,"Watch driver")
   await rider.getByText(/Approximate driver location/).waitFor()
+  // Leaving the foreground withdraws consent, even if the passenger keeps watching.
+  const stopped=driver.waitForResponse(r=>r.url().endsWith("/api/maps")&&r.request().postDataJSON().op==="stop")
+  await driver.evaluate(()=>window.dispatchEvent(new Event("pagehide")))
+  assert.equal((await stopped).status(),200)
+  assert.equal(await db.prepare("SELECT COUNT(*) n FROM trip_fix").first("n"),0)
+  await rider.getByText(/Waiting for the driver/).waitFor()
+  await click(driver,"Share my location")
+  await driver.getByText(/Sharing approximate location/).waitFor()
   await click(driver,"Complete trip")
   for(const page of [driver,rider]){
     await page.locator(".wf-progress").getByText("Completed",{exact:true}).waitFor()

@@ -1,3 +1,4 @@
+import {cleanupReady} from "../app/api/maps/cleanup.js"
 import assert from "node:assert/strict"
 import {Miniflare} from "miniflare"
 import {readFileSync,readdirSync} from "node:fs"
@@ -12,13 +13,21 @@ try{
     for(const sql of readFileSync("drizzle/"+file,"utf8").split("--> statement-breakpoint"))
       if(sql.trim())await db.prepare(sql).run()
   const worker=await mf.getWorker()
+  assert.equal(await cleanupReady(db),false)
   const now=Date.now()
   for(const [ride,expires] of [["expired",now-1],["active",now+120000]])
     await db.prepare("INSERT INTO trip_fix VALUES(?, 'session', 'driver','guest', 10,20,?,?)").bind(ride,now-100,expires).run()
   for(let i=0;i<2;i++){
     const result=await worker.scheduled({cron:"* * * * *"})
     assert.equal(result.outcome,"ok")
+    const tick=await db.prepare("SELECT completed FROM trip_cleanup WHERE id=1").first("completed")
+    assert.ok(tick>=now)
+    assert.equal(await cleanupReady(db,tick-1),false)
+    assert.equal(await cleanupReady(db,tick+149999),true)
+    assert.equal(await cleanupReady(db,tick+150000),false)
     assert.deepEqual((await db.prepare("SELECT ride FROM trip_fix").all()).results,[{ride:"active"}])
   }
+  await db.prepare("DROP TABLE trip_cleanup").run()
+  assert.equal(await cleanupReady(db),false)
   console.log("Built worker cleanup passed twice. Expired fix deleted, unexpired fix preserved.")
 }finally{await mf.dispose()}

@@ -171,3 +171,11 @@ These items remain open. Each row identifies the milestone responsible for exten
 | 14 and 18-01 | tests/beta-review.test.mjs and tests/community-booking.browser.mjs cover consent, rounded search area disclosure and withdrawal | Two physical phones, accessibility, lock and reconnect, independent safety review |
 | 17-04 | tests/operations.test.mjs and tests/scheduled-drill.mjs cover cleanup failures, silence and expiry | Recurring hosted sweep, real alert acknowledgement and staffed escalation |
 | 18-02 and 19-01 | BETA_REVIEW.md and scripts/launch-review.mjs govern separate reviews | Hold pending verified evidence, consent, operating approvals and explicit cohort authorization. Payments remain sandbox only. |
+
+## Sprint 20 — Explore and request handoff
+
+| Journey | Implementation | Verification | Boundary |
+|---|---|---|---|
+| Search near departure | Explore starts 15 minutes ahead in IST and offers a quick reset alongside editable scheduling | ride-planner.browser.mjs checks the initial time and narrow layouts. community-booking.browser.mjs explicitly schedules tomorrow's trip. | Time is a search preference, never a guaranteed arrival. |
+| Explore to post | A selected public pin follows its stop into the editor. Review and remove pins before publishing. Changing a stop invalidates its pin. GPS centering never selects a stop. | ride-planner.browser.mjs checks both pins, the immediate request option, editing and loss of eligibility | Community approval and consent still apply. Hosted sharing stays disabled pending reliable expiry. |
+| Mobile hierarchy | Community switcher, stacked stops, optional map tools, one primary search action and secondary posting controls | Synthetic previews and browser scenarios at 320, 375, 768 and 1280 pixels | Physical devices pending. Unified suggestions, estimated trip duration and pricing remain future work. |

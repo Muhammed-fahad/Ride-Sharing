@@ -96,7 +96,7 @@ function Lookup({request,choose}){
 }
 
 export function StreetMap(props){
-  const [open,toggle]=useState(false)
+  const [open,toggle]=useState(!!props.initiallyOpen)
   return <div className="wf-street">
     <button type="button" className="wf-open" aria-expanded={open} onClick={()=>toggle(!open)}>{open?"Close street map":"Open street map"}</button>
     {!open?<>{legal}{props.watch&&<small>The view follows the driver. The tile provider can infer their approximate area.</small>}</>:<Planner {...props}/>}
@@ -169,7 +169,7 @@ function Planner({points,fields=[],apply,request,centre,driver,watch}){
   </>
 }
 
-export function PlaceSearch({request,apply,from,to}){
+export function PlaceSearch({request,apply,from,to,selectedPins}){
   const [pins,setPins]=useState({})
   const [draft,setDraft]=useState(null)
   function applyStop(side,place){
@@ -192,7 +192,7 @@ export function PlaceSearch({request,apply,from,to}){
     mapsCall(request,{op:"capabilities"}).then(c=>{if(alive)enable(c.places)}).catch(()=>{})
     return ()=>{alive=false}
   },[request])
-  const points=[pins.start?.name===from?pins.start.point:null,pins.end?.name===to?pins.end.point:null]
+  const points=selectedPins?[selectedPins.start??null,selectedPins.end??null]:[pins.start?.name===from?pins.start.point:null,pins.end?.name===to?pins.end.point:null]
   return <>
     <div className="wf-tools">
       <div className="wf-tool-row">
@@ -203,7 +203,7 @@ export function PlaceSearch({request,apply,from,to}){
       </div>
       {showMap?<div className="wf-street">
         <Planner fields={["start","end"]} request={request} points={points} apply={applyStop}/>
-        <small>Search uses stop names. Pins help preview the road route.</small>
+        <small>Search uses stop names. Public pins follow your route into the ride editor. Review before posting.</small>
       </div>:side?<div className="wf-street">
         <Lookup key={side} request={request} choose={place=>applyStop(side,place)}/>
         <small>Powered by Geoapify. Matching uses public stop names.</small>

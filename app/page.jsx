@@ -1,4 +1,6 @@
 "use client";
+import {soon} from "./schedule.js"
+import {coarsePoint} from "./geo.js"
 import {SafetyCenter,SafetyRide,DeleteAccount} from "./Safety.jsx"
 import {restoreDemoPins} from "./demo-pins.js"
 import {routeSuggestion} from "./stop-input.js"
@@ -211,10 +213,11 @@ export default function Page() {
     [error, E] = useState(""),
     [busy, Y] = useState(false),
     [msg, N] = useState("");
-  const [from, F] = useState(start),
-    [to, O] = useState(end),
-    [when, W] = useState(day(1)),
-    [pickupTime,setPickupTime]=useState("18:00"),
+  const [initialTime]=useState(()=>soon())
+  const [from, setFrom] = useState(start),
+    [to, setTo] = useState(end),
+    [when, W] = useState(initialTime.date),
+    [pickupTime,setPickupTime]=useState(initialTime.time),
     [vehicle, V] = useState("Any vehicle"),
     [kind, K] = useState("offer");
   const [fullRoute,setFullRoute]=useState(false)
@@ -256,6 +259,16 @@ export default function Page() {
     member = React.useMemo(()=>current(me,idx),[me,idx]),
     list = React.useMemo(()=>groups(me),[me]);
   const groupId=member?.gid, limit=0
+  // Only explicit public map selections travel with a stop. Never persist GPS fixes.
+  const [toolsOpen,setToolsOpen]=useState(false)
+  const [pins,setPins]=useState({})
+  const F=(name,point)=>{setFrom(name);setPins(old=>({...old,start:point}))}
+  const O=(name,point)=>{setTo(name);setPins(old=>({...old,end:point}))}
+  useEffect(()=>{setPins({});setToolsOpen(false)},[groupId,id,live,entry])
+  function leaveSoon(){
+    const next=soon()
+    W(next.date);setPickupTime(next.time);setSearch(false)
+  }
   function D(board){
     setBoard(board)
     const memberships=groups(board.me)
@@ -339,7 +352,7 @@ export default function Page() {
         d = view(s, user, user === "0",demoReviewer(user),a.query);
       }
       if(switching)try{sessionStorage.setItem('wayfolk-board',real?'live':'demo')}catch{}
-      if(switching){setAlertGroups(new Set());setEntry(false);setRecheck(false)}
+      if(switching){leaveSoon();setAlertGroups(new Set());setEntry(false);setRecheck(false)}
       L(real);
       I(user);
       if(explicitSearch)searchOutcome(d.rides)
@@ -528,7 +541,11 @@ export default function Page() {
       window.removeEventListener("storage",refresh)
     }
   },[entry,live,id,modal,watching,busy,member?.gid,me,rides,online,activeQuery])
-  function post(k){exitDrive();K(k);open('post')}
+  function post(k){
+    exitDrive()
+    if(new Date(when+"T"+pickupTime+":00+05:30").getTime()<=Date.now())leaveSoon()
+    K(k);open('post')
+  }
  function submit(e){
    e.preventDefault()
    act({name:new FormData(e.target).get('name'),op:'profile',adult:true},'Profile saved')
@@ -595,7 +612,7 @@ export default function Page() {
     </section>
   </main>
   const networkNotice=offline&&live?<p className="wf-offline" role="status">You’re offline. Reconnect to check availability or post a ride.</p>:null
-  if(modal==='post')return <RideEditor offline={offline&&live} request={live?channel.current:null} {...{recovery,kind,from,to,when,list,data,live,busy,error,act,suggestions,pickupTime,initialGroup:groupId}} close={()=>open('')}/>
+  if(modal==='post')return <RideEditor initialPins={pins} offline={offline&&live} request={live?channel.current:null} {...{recovery,kind,from,to,when,list,data,live,busy,error,act,suggestions,pickupTime,initialGroup:groupId}} close={()=>open('')}/>
  return (
     <>
       <header inert={!!modal}>
@@ -680,6 +697,7 @@ export default function Page() {
               <>
                 <section className="wf-journey">
                   <div className="wf-heading">
+                    <span className="wf-scene" aria-hidden="true"/>
                     <h1 lang={language}>{tr("Where to?")}</h1>
                   <div className="group-picker">
                     <Users size={19}/><b>{context}</b><ChevronDown size={16}/>
@@ -688,18 +706,18 @@ export default function Page() {
                       <option value="directory">Find a community…</option>
                     </select>
                   </div>
-                  </div>
                 <div className="ride-tools">
+                  <div lang={language} className="actions">
+                    <button className="outline" onClick={()=>post("request")}><MessageSquarePlus size={18}/>{tr("Request a ride")}</button>
+                    <button className="outline" onClick={()=>post("offer")}><Plus size={19}/>{tr("Offer a ride")}</button>
+                  </div>
+                </div>
+                  </div>
+                <div className="wf-plan">
                   <div lang={language} className="switcher" role="group" aria-label="Ride type">
                     <button aria-pressed={tab==="offer"} onClick={()=>T("offer")}>{tr("Available rides")}</button>
                     <button aria-pressed={tab==="request"} onClick={()=>T("request")}>{tr("Ride requests")}</button>
                   </div>
-                  <div lang={language} className="actions">
-                    <button className="outline" onClick={()=>post("request")}><MessageSquarePlus size={18}/>{tr("Request a ride")}</button>
-                    <button className="primary" onClick={()=>post("offer")}><Plus size={19}/>{tr("Offer a ride")}</button>
-                  </div>
-                </div>
-                  <div className="wf-plan">
                 <form id="private-search" className="search wf-route" role="search" aria-busy={looking} onSubmit={e=>{
                   e.preventDefault()
 
@@ -711,7 +729,7 @@ export default function Page() {
                   }
                   if(busy||lock.current||looking)return
                   setSearch(false)
-                  setLooking(true)
+                  setLooking(true);setToolsOpen(false)
                   act({op:"read",query}).then(ok=>{if(ok)setSearch(query)}).finally(()=>setLooking(false))
                   if(window.matchMedia('(max-width:760px)').matches){
                     document.activeElement?.blur()
@@ -734,8 +752,8 @@ export default function Page() {
                     aria-label="Swap stops"
                     className="swap"
                     onClick={() => {
-                      F(to);setExactFrom(exactTo);setExactTo(exactFrom);
-                      O(from);
+                      F(to,pins.end);setExactFrom(exactTo);setExactTo(exactFrom);
+                      O(from,pins.start);
                     }}
                   >
                     <ArrowLeftRight size={17} />
@@ -767,9 +785,14 @@ export default function Page() {
                   </div>
                 </form>
                   <div className="wf-map-tools">
-                {live&&<PlaceSearch key={member.gid} from={from} to={to} request={channel.current} apply={(side,name)=>{
-                  if(side==="start"){F(name);setExactFrom(false)}else{O(name);setExactTo(false)}
-                }}/>}
+                <div className="wf-quick">
+                  <button type="button" onClick={leaveSoon}><CalendarDays size={16}/>{tr("In 15 min")}</button>
+                  {live&&<button type="button" aria-controls="wf-location" aria-expanded={toolsOpen} onClick={()=>setToolsOpen(!toolsOpen)}><MapPinned size={16}/>{tr("Map & places")}<ChevronDown size={15}/></button>}
+                </div>
+                {live&&toolsOpen&&<div id="wf-location"><PlaceSearch key={member.gid} from={from} to={to} request={channel.current} selectedPins={pins} apply={(side,name,point)=>{
+                  const pin=coarsePoint(...point)
+                  if(side==="start"){F(name,pin);setExactFrom(false)}else{O(name,pin);setExactTo(false)}
+                }}/></div>}
                 {!!recent.length&&<details className="saved-stops">
                   <summary>Recent trips in this community</summary>
                   {recent.map(r=><button type="button" key={r.id} onClick={()=>{F(r.start);O(r.end);setExactFrom(false);setExactTo(false);resetSearch()}}>{r.start} → {r.end}</button>)}
@@ -818,7 +841,8 @@ export default function Page() {
                   <button className="primary" onClick={()=>setFilterOpen(false)}>Done</button>
                 </div>}
                   </div>
-                  <p className="wf-rule">Exact stops within 30 minutes of pickup. Names and meeting points stay private until approval.</p>
+                  <p className="wf-rule">{tr("Exact stops within 30 minutes of pickup")}</p>
+                  <p className="wf-rule">{tr("Names and meeting points stay private until approval.")}</p>
                   </div>
                 </section>
                 <div ref={resultsRef} className="wf-results" role="status">
@@ -891,7 +915,7 @@ export default function Page() {
                 <p>
                   {mine
                     ? "Your posts and responses will appear here."
-                    : search ? "Try another date, adjust your filters or post this trip." : "Enter your route, date and pickup time to see matches."}
+                    : search ? "Try another time or post your route for community members." : "Enter your route, date and pickup time to see matches."}
                 </p>
                 {correction&&<div className="wf-correction">
                   <p>Check the stop names in {context}</p>

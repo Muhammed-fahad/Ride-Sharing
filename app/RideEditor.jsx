@@ -42,13 +42,16 @@ export default function RideEditor({
   close,
   recovery,
   suggestions,
-  initialGroup, pickupTime,
+  initialGroup, pickupTime, initialPins={},
 }) {
   const offer = kind === "offer";
+  const [openPickup,setOpenPickup]=useState(false)
   const [step, go] = useState(0);
   const [problem, warn] = useState("");
   const [autoPoint,setAutoPoint]=useState("")
-  const [coords,setCoords] = useState({});
+  const [coords,setCoords] = useState(()=>({
+    start:initialPins.start?.join(", ")||"",end:initialPins.end?.join(", ")||""
+  }));
   const [count, setCount] = useState(0);
   const [trip, set] = useState({
     start: from,
@@ -115,6 +118,7 @@ export default function RideEditor({
     };
   }
   function move(n) {
+    setOpenPickup(false)
     warn("");
     go(n);
   }
@@ -368,7 +372,14 @@ export default function RideEditor({
                     {...field("point")}
                   />
                 </label>
-                <StreetMap key={trip.activeId+"-"+count} fields={labels} request={request}
+                {labels.filter(k=>coords[k]).map(k=><div className="wf-pin-review" key={k}>
+                  <span>{k==="start"?"Pickup":k==="end"?"Destination":"Stop"} pin · {trip[k]}</span>
+                  <button type="button" onClick={()=>{
+                    setCoords(old=>({...old,[k]:""}))
+                    change({allowRouting:false,...(k==="start"?{allowNearby:false}:{})})
+                  }}>Remove pin</button>
+                </div>)}
+                <StreetMap initiallyOpen={openPickup} key={trip.activeId+"-"+count} fields={labels} request={request}
                   points={labels.map(k=>readMapPin(coords[k]))}
                   centre={live?landmarks[0]?.point:null}
                   apply={(field,pin)=>{
@@ -415,6 +426,7 @@ export default function RideEditor({
             )}
             {step === 1 && (
               <>
+                {!offer&&!prepared.pins?.[0]&&<><small>Opening the map sends your IP and map area to OpenStreetMap.</small><button type="button" className="outline" onClick={()=>{move(0);setOpenPickup(true)}}>Choose pickup on map</button></>}
                 <button type="button" className="outline" onClick={()=>change({...soon(),weeks:1})}>Leave in 15 minutes</button>
                 {!offer&&<><button type="button" className="outline" disabled={!prepared.pins?.[0]} onClick={()=>change({...soon(Date.now(),10),weeks:1,instant:true,allowNearby:true})}>Request now</button>
                   <small>{!prepared.pins?.[0]?"Add a public pickup pin first. ":""}Request now immediately lists your trip for nearby drivers in this community. Approve a response within ten minutes.</small></>}

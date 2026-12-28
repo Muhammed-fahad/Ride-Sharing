@@ -64,3 +64,31 @@
 .wf-online button,.wf-guide button{min-height:44px;padding:8px 12px;background:#eaf2ff;color:#174681;border-radius:12px;font-weight:600;font-size:14px}
 .wf-online button[aria-pressed=true],.wf-guide button{background:#115b50;color:white}
 .wf-guide strong{flex-basis:100%;font-size:18px}
+
+/* Search cards show the requested leg, independent of the My rides timeline. */
+.wf-match{font-size:15px;line-height:1.4;color:#112f50}
+.wf-match-top,.wf-match-top>span,.wf-match-footer,.wf-match-notes,.wf-order,.wf-alternatives{display:flex;align-items:center;gap:8px}
+.wf-match-top,.wf-order{justify-content:space-between}
+.wf-match-top>span:first-child{font-weight:650}
+.wf-match svg{flex:none}
+.wf-match-top .wf-share-price{display:grid;gap:0;text-align:right;font-size:12px;color:#526784}
+.wf-share-price b{font-size:22px;letter-spacing:-.04em;color:#0856bf;line-height:1.15}
+.wf-match-times{display:grid;gap:16px;margin:18px 0}
+.wf-match-times>span{display:grid;grid-template-columns:76px minmax(0,1fr);position:relative;gap:25px}
+.wf-match-times time{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.wf-match-times time small{display:block}
+.wf-match-times b{font-size:16px}
+.wf-match-times>span:before,.wf-match-times>span:first-child:after{content:"";position:absolute;left:80px;top:5px;width:11px;height:11px;background:#1268d5;border-radius:50%}
+.wf-match-times>span:last-child:before{background:#ed623e;border-radius:3px}
+.wf-match-times>span:first-child:after{left:85px;top:16px;bottom:-21px;height:auto;width:1px;border-left:1px dashed #91a4bb;background:none}
+.wf-match-notes{flex-wrap:wrap;font-size:13px;color:#445b76;margin-bottom:15px}
+.wf-match-notes strong{font-size:13px;letter-spacing:0;color:#105747;background:#e4f6ef;padding:5px 9px;border-radius:8px}
+.wf-match-footer{margin-top:auto;border-top:1px solid #e3ebf3;padding-top:13px;font-size:14px;font-weight:600;color:#204867}
+.wf-match-footer small{display:block;color:#526784;font-weight:400}
+.wf-match-footer svg:last-child{margin-left:auto}
+.wf-order,.wf-alternatives{flex-wrap:wrap;margin:12px 0}
+.wf-order select{width:auto;max-width:100%;min-height:44px}
+.wf-alternatives{justify-content:center}
+.wf-alternatives button{padding:10px 14px;background:#eef5ff;color:#164e9a;border-radius:14px;min-height:44px}
+.wf-approval{display:grid;gap:5px;background:#eff6ff;padding:15px;border-radius:16px;line-height:1.45;color:#183958}
+.wf-approval small{color:#42576b}

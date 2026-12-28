@@ -1,3 +1,4 @@
+import {comparePickup} from "./match-order.js"
 import {safetyAction,safetyOps,blocked,enforceReview} from "./trust.js"
 import {seatsLeft,allowedSeats,reserved} from "./capacity.js"
 import {datesFor} from "./schedule.js"
@@ -47,7 +48,9 @@ export function privateBoard(board,q,hosted=false) {
   const member=groups(board.me).some(g=>g.gid===q?.gid)&&
     board.memberships.find(l=>l.mine&&l.gid===q?.gid)?.status==='Confirmed'&&
     board.directory.some(g=>g.id===q?.gid&&g.status==='Approved')
-  let count=0
+  const ranked=typeof q?.date==="string"&&typeof q.time==="string"&&!q.mode&&!q.via
+  const candidates=[]
+  const compare=ranked?comparePickup(q):null
   for (const r of board.rides) {
     if (r.mine||r.joined) {
       const own={...r}
@@ -65,12 +68,12 @@ export function privateBoard(board,q,hosted=false) {
       continue
     }
     if(hosted&&r.kind==="offer"&&!r.reviewed)continue
-    if (!member||r.status||r.parentRide||responding.has(r.id)||count>=20) continue
+    if (!member||r.status||r.parentRide||responding.has(r.id)||(!ranked&&candidates.length>=20)) continue
     const match=segment(r,q)
     if (!match) continue
     const {id,kind,vehicle,cost,revision}=r
     const {start,end,date,time,durationMinutes}=match
-    rides.push({id,kind,vehicle,cost,revision,start,end,date,time,durationMinutes,
+    const candidate={id,kind,vehicle,cost,revision,start,end,date,time,durationMinutes,
       p:alias(r.p),limit:0,mine:false,joined:false,past:false,
       ...(r.reviewed?{reviewed:true}:{}),
       ...(match.roadExtra!=null?{roadExtra:match.roadExtra}:{}),
@@ -78,10 +81,15 @@ export function privateBoard(board,q,hosted=false) {
       ...(r.kind==="offer"?{available:seatsLeft(r,match.i,match.j)}:{}),
       ...(q.mode==="nearby"?{nearby:true,fixAt:q.fixAt}:{}),
       ...(r.foldingSpace?{foldingSpace:true}:{}),
-      partial:start!==r.start||end!==r.end,detourMinutes:r.detourMinutes})
-    count++
+      partial:start!==r.start||end!==r.end,detourMinutes:r.detourMinutes}
+    // Retain only the best 20 eligible legs even on a large board.
+    if(!ranked){candidates.push(candidate);continue}
+    let at=candidates.length
+    while(at&&compare(candidate,candidates[at-1])<0)at--
+    if(at<20)candidates.splice(at,0,candidate)
+    if(candidates.length>20)candidates.pop()
   }
-  return {...board,rides}
+  return {...board,rides:[...rides,...candidates]}
 }
 
 export function privateView(s,u,admin,safety,q) {

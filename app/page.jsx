@@ -27,6 +27,8 @@ import { stopTime } from "./timetable.js"
 import {boardSession} from "./board-session.js"
 import { sendBoard } from "./board-client.js"
 
+import MatchCard,{detourText} from "./MatchCard.jsx"
+import {adjacentWindows,comparePickup} from "./match-order.js"
 import {discover} from "./feed.js"
 import Directory from "./Directory.jsx";
 import { init } from "./directory.js";
@@ -51,8 +53,6 @@ import {
 import {
   holdExpired, HOLD_MINUTES, departure,
 
-  level,
-  distance,
   day,
   hubs,
 
@@ -228,6 +228,8 @@ export default function Page() {
   const [extra,setExtra]=useState("")
   const directOnly=tab==="offer" && fullRoute
   const maxDetourMinutes=tab==="offer" && extra!=="" ? Number(extra) : undefined
+  const [order,setOrder]=useState("pickup")
+  function clearFilters(){setFullRoute(false);setExtra("");setSpace(false);setPrice("");V("Any vehicle")}
   const [filterOpen,setFilterOpen]=useState(false)
   const resultsRef=useRef(null)
   const dialogRef=useRef(null)
@@ -308,7 +310,7 @@ export default function Page() {
     F(g.type === "Workplace" ? g.area : g.co);
     O(hosted ? "" : end);
 
-    setPrice("");setSpace(false);V("Any vehicle");setExtra("");setFullRoute(false);
+    clearFilters();setOrder("pickup")
     M(false);
     T("offer");
   }
@@ -557,18 +559,13 @@ export default function Page() {
    act({name:new FormData(e.target).get('name'),op:'profile',adult:true},'Profile saved')
  }
  const outcome=mine?{rides:rides.filter(r=>r.mine||r.joined),choices:[]}:search?
-    discover(rides.filter(r=>!r.mine&&!r.joined&&(tab!=="offer"||((!space||r.foldingSpace)&&(price===""||r.cost<=Number(price))))&&(!directOnly||!r.partial)&&(maxDetourMinutes==null||(r.detourMinutes??0)<=maxDetourMinutes)),member,{tab,limit,vehicle,directOnly,maxDetourMinutes,search,from,to,when,exactFrom,exactTo,memberships:list,groupId}):{rides:[],choices:[]}
+    discover(rides.filter(r=>!r.mine&&!r.joined&&(tab!=="offer"||((!space||r.foldingSpace)&&(price===""||r.cost<=Number(price))))&&(!directOnly||!r.partial)&&(maxDetourMinutes==null||(r.detourMinutes??(r.partial?Infinity:0))<=maxDetourMinutes)),member,{tab,limit,vehicle,directOnly,maxDetourMinutes,search,from,to,when,exactFrom,exactTo,memberships:list,groupId}):{rides:[],choices:[]}
  const {choices,side}=outcome
- const active=choices.length?[]:outcome.rides
+ const compare=comparePickup(query)
+ const active=choices.length?[]:mine?outcome.rides:[...outcome.rides].sort((a,b)=>
+   (order==="price"&&tab==="offer"?a.cost-b.cost:order==="duration"?a.durationMinutes-b.durationMinutes:0)||compare(a,b))
+ const hiddenMatches=search&&!mine&&!active.length&&!choices.length&&rides.some(r=>!r.mine&&!r.joined&&r.kind===tab&&departure(r)>Date.now())
  const calendarDay=when?new Date(when+'T12:00:00Z').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}):'Choose date'
-    const rel = (p,member) =>
-    level(p, member) === 0
-      ? "Same " + (p.type || "workplace").toLowerCase()
-      : level(p, member) === 1
-        ? "Same location"
-        : Number.isFinite(distance(p, member))
-          ? distance(p, member) + " km away"
-          : "Shared parent";
   function details(r) {
     R({...r,query:activeQuery});
     open("ride");
@@ -579,9 +576,9 @@ export default function Page() {
   useEffect(()=>{
     const target=retryRoute.current
     retryRoute.current=null
-    if(target&&target.gid===groupId&&target.from===from&&target.to===to)
+    if(target&&target.gid===groupId&&target.from===from&&target.to===to&&(!target.time||(target.time===pickupTime&&target.date===when)))
       document.getElementById("private-search")?.requestSubmit()
-  },[query,groupId,from,to])
+  },[query,groupId,from,to,pickupTime,when])
   const context=member?.co
   const recent=rides.filter(r=>r.p.gid===groupId&&r.finishedAt&&r.boardedAt&&(r.mine||r.joined)).sort((a,b)=>b.finishedAt-a.finishedAt).slice(0,3)
   const dirty=(tab==="offer"&&(price!==""||space))||directOnly||maxDetourMinutes!=null||vehicle!=='Any vehicle'
@@ -847,7 +844,7 @@ export default function Page() {
                       {[0,5,10,15,30].map(x=><option value={x} key={x}>{x===0?"No detour":x+" minutes"}</option>)}
                     </select></label>
                   </>}
-                  <button onClick={()=>{setFullRoute(false);setExtra("");setSpace(false);setPrice("");V("Any vehicle");}}>Reset</button>
+                  <button onClick={clearFilters}>Reset</button>
                   <button className="primary" onClick={()=>setFilterOpen(false)}>Done</button>
                 </div>}
                   </div>
@@ -891,10 +888,19 @@ export default function Page() {
               })}
             </section>}
             <span className="sr-journey" role="status">{busy||(!mine&&!search)?"":choices.length?choices.length+" stops to choose from":active.length+" rides shown"}</span>
+            {!mine&&search&&active.length>0&&<div className="wf-order">
+              <span>{time(pickupTime)} IST · pickup within 30 min either side</span>
+              {active.length>1&&<label>Sort matches <select value={tab!=="offer"&&order==="price"?"pickup":order} onChange={e=>setOrder(e.target.value)}>
+                <option value="pickup">Closest pickup time</option>
+                <option value="duration">Shortest trip</option>
+                {tab==="offer"&&<option value="price">Lowest share</option>}
+              </select></label>}
+            </div>}
             <section className="grid rides"  aria-label={mine?"My rides":tab==="offer"?"Available rides":"Ride requests"}>
               {active.map((r,i)=>{
+                if(!mine)return <MatchCard key={r.id} ride={r} query={query} time={time} onOpen={()=>details(r)}/>
                 const phase=progress(r,r.kind==="offer"?r.mine:r.joined,Date.now(),departure(r))
-                const status=mine?phase?.label??(r.past?(r.status==="Expired"?"Expired":"Departed"):r.status||(r.fullyBooked?"Booked":r.partlyBooked?"Partly booked":"Open")):r.mine?(r.kind==="offer"?"Your offer":"Your request"):rel(r.p,r.viaGroup)
+                const status=phase?.label??(r.past?(r.status==="Expired"?"Expired":"Departed"):r.status||(r.fullyBooked?"Booked":r.partlyBooked?"Partly booked":"Open"))
                 return <button className="trip" key={r.id} onClick={()=>details(r)}>
                   <div className="trip-time"><b>{time(r.time)}</b><span>{date(r.date)} · {r.durationMinutes} min</span><b>{r.cost?"₹"+r.cost:"Free"}</b></div>
                   {r.pickupMetres!=null&&<small className="stop-note">About {Math.round(r.pickupMetres/100)*100 || "<100"} m to pickup</small>}
@@ -903,7 +909,6 @@ export default function Page() {
                     <div>{r.from||r.pickup||r.start}</div>
                     <div>{r.to||r.drop||r.end}</div>
                   </div>
-                  {!mine&&key(r.drop)!==key(r.end)&&<small className="onway">Continues to {r.end}</small>}
                   <div className="person">
                     <span className={"avatar a"+(i%4)}>{initials(r.p)}</span>
                     <div><b>{r.p.name}</b><small>{r.p.co} · {r.vehicle}{r.available>1?" · "+r.available+" seats":""}{r.instant?" · Ready now":""}{r.foldingSpace?" · Driver reports room for a folded wheelchair":""}</small></div>
@@ -925,9 +930,16 @@ export default function Page() {
                 <p>
                   {mine
                     ? "Your posts and responses will appear here."
-                    : search ? "Try another time or post your route for community members." : "Enter your route, date and pickup time to see matches."}
+                    : hiddenMatches&&dirty ? "Your filters exclude the available matches." : search ? "No matching trips within 30 minutes of "+time(pickupTime)+" IST. Try another time or share your route." : "Enter your route, date and pickup time to see matches."}
                 </p>
-                {correction&&<div className="wf-correction">
+                {!mine&&search&&!error&&<div className="wf-alternatives">
+                  {dirty&&<button onClick={clearFilters}>{tr("Clear filters")}</button>}
+                  {adjacentWindows(query).map(slot=><button key={slot.time} disabled={busy||!!networkNotice} onClick={()=>{
+                    retryRoute.current={...slot,from,to,gid:groupId}
+                    W(slot.date);setPickupTime(slot.time)
+                  }}>Try {slot.date===when?"":date(slot.date)+" · "}{time(slot.time)}</button>)}
+                </div>}
+                {!hiddenMatches&&correction&&<div className="wf-correction">
                   <p>Check the stop names in {context}</p>
                   <button className="outline" disabled={busy||!!networkNotice} onClick={()=>{
                     retryRoute.current={...correction,gid:groupId}
@@ -1062,7 +1074,7 @@ export default function Page() {
   );
 }
 function StopNote({ride:r}) {
-  if(!r.via) return null
+  if(!r.via) return detourText(r)?<small className="stop-note">{detourText(r)}</small>:null
   const pickup=r.from||r.pickup||r.start
   const estimate=stopTime(r,pickup)
   return <small className="stop-note">
@@ -1104,7 +1116,7 @@ function Ride({ request, r, act, from, to, data, live, busy, language }) {
     if(op==="board")setPickupCode("")
     act(
       { op, id: r.id, from, to, revision:r.revision, ...(op==="join"?{seats,vehicle:responseVehicle}:{}), ...(op==="board"?{pickupCode}:{}) },
-      op === "join" ? "Response sent for approval" : "Ride updated",
+      op === "join" ? "Sent for approval · Check My rides" : op==="approve"?"Booking approved · Check My rides":"Ride updated",
     );
   }
   return (
@@ -1169,16 +1181,20 @@ function Ride({ request, r, act, from, to, data, live, busy, language }) {
           {r.available>1&&<label>Seats to reserve<select value={seats} onChange={e=>setSeats(+e.target.value)}>
             {Array.from({length:r.available},(_,i)=><option key={i}>{i+1}</option>)}</select>
             <small>₹{r.cost} per seat · ₹{r.cost*seats} total. One pickup code covers your party.</small></label>}
-          <small>Your response stays anonymous for up to {HOLD_MINUTES} minutes. Other members can respond too. Approval shares names and agreed pickup details and closes conflicting journeys.</small>
+          <div className="wf-approval">
+            <b>{r.kind==="offer"?seats+(seats===1?" seat":" seats")+" · ₹"+(r.cost*seats)+" requested":"Passenger budget · ₹"+r.cost}</b>
+            <span>{r.kind==="offer"?"The driver":"The passenger"} must approve before your trip is confirmed.</span>
+            <small>Pending for up to {HOLD_MINUTES} minutes. Approval shares names and pickup details and closes conflicting trips. Check My rides for updates.</small>
+          </div>
           {r.vehicle==="Either"&&<label>Reviewed vehicle<select value={responseVehicle} onChange={e=>setResponseVehicle(e.target.value)}><option>Car</option><option>Bike</option></select></label>}
-          <button className="primary" onClick={() => run("join")}>
+          <button className="primary" disabled={busy} onClick={() => run("join")}>
             {r.kind === "offer" ? "Request seat" : "Offer a lift"}
           </button>
         </>
       )}
       {r.mine && r.status === "Pending" && <small>Confirming closes overlapping posts and responses for both people.</small>}
       {r.mine && r.status === "Pending" && (
-        <button title="Confirm this trip for both people" className="primary" onClick={() => run("approve")}>
+        <button title="Confirm this trip for both people" disabled={busy} className="primary" onClick={() => run("approve")}>
           Accept response
         </button>
       )}

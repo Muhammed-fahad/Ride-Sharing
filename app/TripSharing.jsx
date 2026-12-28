@@ -60,7 +60,13 @@ export default function TripSharing({ride,request}){
         cancel=trackPickup(navigator.geolocation,async(p,time)=>{
           try{
             await mapsCall(request,{op:"fix",id,session,point:p,sampled:Math.floor(time)})
-            if(!closed)say("Sharing approximate location with this passenger.")
+            if(closed)return
+            const remaining=45000-(Date.now()-time)
+            if(remaining<=0)return fail()
+            mark(p)
+            clearTimeout(expiry)
+            expiry=setTimeout(()=>mark(null),remaining)
+            say("Sharing approximate location with this passenger.")
           }catch{fail()}
         },fail)
       }catch{fail()}
@@ -69,7 +75,6 @@ export default function TripSharing({ride,request}){
     document.addEventListener("visibilitychange",hidden)
     window.addEventListener("pagehide",stop)
     deadline=setTimeout(stop,end-Date.now())
-    say("Connecting…")
     if(driver)begin()
     else watch()
     return finish
@@ -77,9 +82,30 @@ export default function TripSharing({ride,request}){
   if(!enabled)return null
   return <div className="wf-share">
     <small>{driver?"Share rounded GPS with this confirmed passenger. Wayfolk stores the latest fix for up to 45 seconds of viewing. Map tiles can reveal the area to OpenStreetMap. Start while parked.":"The driver can share an approximate location for this booking."} Available from 15 minutes before pickup until scheduled arrival. Leaving this view stops updates.</small>
-    <button type="button" onClick={()=>{set(!active);mark(null);say(active&&driver?"Stopped. The last fix expires within 45 seconds.":"")}}>
+    <button type="button" onClick={()=>{set(!active);mark(null);say(!active?"Connecting…":driver?"Stopped. The last fix expires within 45 seconds.":"")}}>
       {driver?(active?"Stop sharing":"Share my location"):(active?"Close live view":"Watch driver")}</button>
     <small role="status">{message}</small>
+    {driver&&active&&point&&ride.vehicle==="Car"&&ride.pins?.[ride.boardedAt?1:0]&&
+      <Estimate key={ride.boardedAt?"destination":"pickup"} point={point} target={ride.pins[ride.boardedAt?1:0]} request={request} label={ride.boardedAt?"destination":"pickup"}/>}
     {!driver&&active&&<StreetMap points={ride.pins||[]} driver={point} watch/>}
   </div>
+}
+
+// The driver opts in for one estimate. Never forward a passenger's live view.
+function Estimate({point,target,request,label}){
+  const [sample,choose]=useState(null)
+  const [result,show]=useState("")
+  useEffect(()=>{
+    if(!sample||sample.point!==point)return
+    const ctrl=new AbortController()
+    mapsCall(request,{op:"route",points:[sample.point,sample.target]},ctrl.signal).then(route=>{
+      if(!ctrl.signal.aborted)show(route.km+" km · about "+route.minutes+" min by car")
+    }).catch(()=>{if(!ctrl.signal.aborted)show("Road estimate unavailable. Try again.")})
+    return ()=>ctrl.abort()
+  },[sample,point,request])
+  return <>
+    <small>While parked, send this rounded position and the {label} pin to Geoapify for one driving estimate.</small>
+    <button type="button" disabled={sample?.point===point&&!result} onClick={()=>{show("");choose({point,target})}}>Estimate to {label}</button>
+    {sample?.point===point&&<small role="status">{result||"Checking road time…"}</small>}
+  </>
 }

@@ -1,4 +1,4 @@
-import {progress,progressOps} from "./trip-progress.js"
+import {progress,progressOps,canReportAbsence,pickupDeadline,maxAttempts} from "./trip-progress.js"
 import { publicPins } from "./geo.js"
 import { incidentAction, incidentsView } from "./incidents.js"
 import { timetable } from "./timetable.js"
@@ -67,7 +67,7 @@ function expiryActivity(p,r,owner){
 }
 function release(r){
  if(r.parentRide)r.archived=true
- for(const k of ['guest','peer','from','to','status','pendingUntil'])delete r[k]
+ for(const k of ['guest','peer','from','to','status','pendingUntil','pickupCode','codeIssuedAt','codeAttempts','arrivedAt'])delete r[k]
  r.revision=(r.revision||0)+1
 }
 // Reads project the same revision that the next successful write will persist.
@@ -118,7 +118,11 @@ export function view(s,u,admin=false,safety=admin){
   const mine=r.owner===u,joined=r.guest===u
   if(r.guest&&!eligible(s,r.guest,r.peer?.gid,index))continue
   if(!mine&&!joined&&(past||r.guest||!groups(me).some(g=>eligible(s,u,g.gid,index)&&allowed(r,g))))continue
-  const {owner,guest,...post}=r
+  const post={...r}
+  delete post.owner
+  delete post.guest
+  if(!((r.kind==="offer"?mine:joined)&&r.status==="Confirmed"&&!r.finishedAt&&!r.boardedAt&&
+    r.codeAttempts<maxAttempts&&now<pickupDeadline(r,departure(r))))delete post.pickupCode
   if(r.status==='Pending'){
    post.pendingUntil=deadline(r)
    if(past){
@@ -189,8 +193,32 @@ export function update(s,u,a,admin=false,safety=admin,sweepTime){
   check(a.revision===r.revision,'This trip changed. Refresh My rides.')
   const driver=r.kind==='offer'?r.owner:r.guest
   const step=progress(r,driver===u,now,departure(r))
-  check(step?.op===a.op,'This step is unavailable. Check the trip time and current status.')
+  check(a.op==="noShow"?canReportAbsence(r,driver===u,now,departure(r)):step?.op===a.op,'This step is unavailable. Check the trip time and current status.')
+  if(a.op==="arrive"||a.op==="renewPickup"){
+   const random=new Uint32Array(1)
+   do {crypto.getRandomValues(random)} while(random[0]>=4294000000)
+   r.pickupCode=String(random[0]%1000000).padStart(6,"0")
+   r.codeIssuedAt=now
+   r.codeAttempts=0
+  }
+  if(a.op==="board"){
+   check(typeof a.pickupCode==="string"&&/^\d{6}$/.test(a.pickupCode),"Enter the six-digit pickup code.")
+   if(a.pickupCode!==r.pickupCode){
+    r.codeAttempts++
+    if(r.codeAttempts>=maxAttempts)delete r.pickupCode
+    r.revision++
+    return s
+   }
+  }
+  if(a.op==="board"||a.op==="noShow"){
+   delete r.pickupCode
+   delete r.codeIssuedAt
+   delete r.codeAttempts
+  }
+  if(a.op==="noShow")r.finishedAt=now
   const [field,message]={
+   noShow:["noShowAt","Pickup missed. Trip closed without boarding."],
+   renewPickup:["codeIssuedAt","New pickup code available from the driver"],
    arrive:['arrivedAt','Driver arrived at pickup'],
    board:['boardedAt','Passenger confirmed boarding'],
    finish:['finishedAt','Trip completed']

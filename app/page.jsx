@@ -12,7 +12,7 @@ import {translate} from "./journey.js"
 import RoadEstimate from "./RoadEstimate.jsx"
 import {StreetMap,PlaceSearch} from "./StreetMap.jsx"
 import {navigationUrl} from "./maps-client.js"
-import {progress,progressOps} from "./trip-progress.js"
+import {progress,progressOps,canReportAbsence,pickupDeadline,maxAttempts} from "./trip-progress.js"
 import TripSharing from "./TripSharing.jsx"
 import StopMap from "./StopMap.jsx"
 import {privateView as view, privateUpdate as update} from "./private-board.js"
@@ -178,6 +178,7 @@ export default function Page() {
     firstRead.current=value
     setChecking(value)
     setAvailable(value)
+    if(!value)setDriveQuery(null)
     if(value)E("")
   }
   function exitDrive(){setOnline(false);setDrive(false)}
@@ -185,7 +186,7 @@ export default function Page() {
   const tr=label=>translate(language,label)
   const pickupRef=useRef(null)
   const [offline,setOffline]=useState(false)
-  const [routeError,setRouteError]=useState("")
+  const [invalidQuery,setInvalidQuery]=useState(null)
   const [looking,setLooking]=useState(false)
   useEffect(()=>{
     const sync=()=>setOffline(!navigator.onLine)
@@ -200,7 +201,7 @@ export default function Page() {
   const [entry,setEntry]=useState(true)
   const [live, L] = useState(false),
     [id, I] = useState("0"),
-    [data, D] = useState({me:null,rides:[]}),
+    [data, setBoard] = useState({me:null,rides:[]}),
     [tab, T] = useState("offer"),
     [mine, M] = useState(false),
     [modal, B] = useState(""),
@@ -215,6 +216,8 @@ export default function Page() {
     [vehicle, V] = useState("Any vehicle"),
     [kind, K] = useState("offer");
   const [fullRoute,setFullRoute]=useState(false)
+  const [price,setPrice]=useState("")
+  const [space,setSpace]=useState(false)
   const [extra,setExtra]=useState("")
   const directOnly=tab==="offer" && fullRoute
   const maxDetourMinutes=tab==="offer" && extra!=="" ? Number(extra) : undefined
@@ -251,16 +254,18 @@ export default function Page() {
     member = React.useMemo(()=>current(me,idx),[me,idx]),
     list = React.useMemo(()=>groups(me),[me]);
   const groupId=member?.gid, limit=0
-  useEffect(()=>{
+  function D(board){
+    setBoard(board)
+    const memberships=groups(board.me)
     // A removed membership must not silently regain alert consent on rejoining.
     setAlertGroups(previous=>{
-      const retained=new Set([...previous].filter(gid=>list.some(g=>g.gid===gid)))
+      const retained=new Set([...previous].filter(gid=>memberships.some(g=>g.gid===gid)))
       return retained.size===previous.size?previous:retained
     })
-  },[list])
+  }
   const query=React.useMemo(()=>({gid:groupId,from,to,kind:tab,date:when,time:pickupTime}),
     [groupId,from,to,tab,when,pickupTime])
-  useEffect(()=>setRouteError(""),[query])
+  const routeError=invalidQuery===query?"Choose two different stops and a pickup time.":""
   const search=submitted===query
   useEffect(()=>{
     if(!search||looking||!window.matchMedia("(max-width:760px)").matches)return
@@ -282,7 +287,7 @@ export default function Page() {
     F(g.type === "Workplace" ? g.area : g.co);
     O(hosted ? "" : end);
 
-    V("Any vehicle");setExtra("");setFullRoute(false);
+    setPrice("");setSpace(false);V("Any vehicle");setExtra("");setFullRoute(false);
     M(false);
     T("offer");
   }
@@ -298,6 +303,7 @@ export default function Page() {
     setEntry(true);setRecheck(true);open("")
   }
   function open(m) {
+    if(m!=="ride")R(null)
     if(m)setOnline(false)
     if(m&&!modal)opener.current=document.activeElement
     E("");
@@ -332,7 +338,7 @@ export default function Page() {
       D(d);
       const updated=progressOps.includes(a.op)&&d.rides.find(r=>r.id===a.id)
       if(updated)R(updated)
-      else B("");
+      else {R(null);B("")}
       const gs = groups(d.me);
       if (!gs.length) {
         setSearch(false)
@@ -371,7 +377,7 @@ export default function Page() {
         if(d.recorded===true)dismissBooking(a.checkBooking)
         setNotice(d.recorded===true?"Update recorded. Check the current ride status below.":"No receipt found for this account yet. Check My rides before trying again.")
       }
-      if (n) N(n);
+      if (n) N(a.op==="board"&&updated&&!updated.boardedAt?"Pickup code did not match":n);
       return true;
     } catch (e) {
       if(real && (e.code==="VERIFY_MOBILE" || e.code==="SIGNED_OUT"))requireMobile()
@@ -517,7 +523,7 @@ export default function Page() {
    act({name:new FormData(e.target).get('name'),op:'profile',adult:true},'Profile saved')
  }
  const outcome=mine?{rides:rides.filter(r=>r.mine||r.joined),choices:[]}:search?
-    discover(rides.filter(r=>!r.mine&&!r.joined&&(!directOnly||!r.partial)&&(maxDetourMinutes==null||(r.detourMinutes??0)<=maxDetourMinutes)),member,{tab,limit,vehicle,directOnly,maxDetourMinutes,search,from,to,when,exactFrom,exactTo,memberships:list,groupId}):{rides:[],choices:[]}
+    discover(rides.filter(r=>!r.mine&&!r.joined&&(tab!=="offer"||((!space||r.foldingSpace)&&(price===""||r.cost<=Number(price))))&&(!directOnly||!r.partial)&&(maxDetourMinutes==null||(r.detourMinutes??0)<=maxDetourMinutes)),member,{tab,limit,vehicle,directOnly,maxDetourMinutes,search,from,to,when,exactFrom,exactTo,memberships:list,groupId}):{rides:[],choices:[]}
  const {choices,side}=outcome
  const active=choices.length?[]:outcome.rides
  const calendarDay=when?new Date(when+'T12:00:00Z').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}):'Choose date'
@@ -541,9 +547,10 @@ export default function Page() {
     retryRoute.current=null
     if(target&&target.gid===groupId&&target.from===from&&target.to===to)
       document.getElementById("private-search")?.requestSubmit()
-  },[query])
+  },[query,groupId,from,to])
   const context=member?.co
-  const dirty=directOnly||maxDetourMinutes!=null||vehicle!=='Any vehicle'
+  const recent=rides.filter(r=>r.p.gid===groupId&&r.finishedAt&&r.boardedAt&&(r.mine||r.joined)).sort((a,b)=>b.finishedAt-a.finishedAt).slice(0,3)
+  const dirty=(tab==="offer"&&(price!==""||space))||directOnly||maxDetourMinutes!=null||vehicle!=='Any vehicle'
   function resetSearch(){setSearch(false);setFilterOpen(false)}
   function selectScope(v){
     if(v==='directory'){showDir(true);return}
@@ -685,7 +692,7 @@ export default function Page() {
                   e.preventDefault()
 
                   if(!key(from)||!key(to)||key(from)===key(to)||!pickupTime){
-                    setRouteError("Choose two different stops and a pickup time.")
+                    setInvalidQuery(query)
                     const missing=!key(from)?pickupRef.current:e.currentTarget.querySelector('[placeholder="Destination"]')
                     missing?.focus()
                     return
@@ -751,6 +758,10 @@ export default function Page() {
                 {live&&<PlaceSearch key={member.gid} from={from} to={to} request={channel.current} apply={(side,name)=>{
                   if(side==="start"){F(name);setExactFrom(false)}else{O(name);setExactTo(false)}
                 }}/>}
+                {!!recent.length&&<details className="saved-stops">
+                  <summary>Recent trips in this community</summary>
+                  {recent.map(r=><button type="button" key={r.id} onClick={()=>{F(r.start);O(r.end);setExactFrom(false);setExactTo(false);resetSearch()}}>{r.start} → {r.end}</button>)}
+                </details>}
                 {!!me.savedPlaces?.length&&<details className="saved-stops">
                   <summary>Saved places ({me.savedPlaces.length})</summary>
                   <p>{live?"Only your profile sees this list.":"Demo places stay in this browser."} Choosing a place fills a search field. Only post public stops.</p>
@@ -772,6 +783,8 @@ export default function Page() {
                   </div>
                   <div className="wf-filters">
                 {!filterOpen&&dirty&&<div className="applied">
+                  {tab==="offer"&&space&&<button onClick={()=>setSpace(false)}>Folding wheelchair space<X size={14}/></button>}
+                  {tab==="offer"&&price!==""&&<button onClick={()=>setPrice("")}>Up to ₹{price}<X size={14}/></button>}
                   {directOnly&&<button onClick={()=>setFullRoute(false)}>Full route<X size={14}/></button>}
                   {maxDetourMinutes!=null&&<button onClick={()=>setExtra("")}>≤ {extra} extra min<X size={14}/></button>}
                   {vehicle!=='Any vehicle'&&<button aria-label={"Remove "+vehicle+" filter"} onClick={()=>V("Any vehicle")}>{vehicle}<X size={14}/></button>}
@@ -779,6 +792,8 @@ export default function Page() {
                 {filterOpen&&<div className="options" id="options">
                   <label>Vehicle<select value={vehicle} onChange={e=>V(e.target.value)}>{opts(["Any vehicle","Car","Bike"])}</select></label>
                   {tab==="offer"&&<>
+                    <label>Maximum per seat (₹)<input inputMode="numeric" placeholder="Any price" value={price} onChange={e=>setPrice(e.target.value.replace(/[^0-9]/g,"").slice(0,3))}/></label>
+                    <label><input type="checkbox" checked={space} onChange={e=>setSpace(e.target.checked)}/> Room for a folded wheelchair</label>
                     <label>Pickup and drop<select value={fullRoute?"full":"any"} onChange={e=>setFullRoute(e.target.value==="full")}>
                       <option value="any">Include intermediate stops</option><option value="full">Full route only</option>
                     </select></label>
@@ -787,7 +802,7 @@ export default function Page() {
                       {[0,5,10,15,30].map(x=><option value={x} key={x}>{x===0?"No detour":x+" minutes"}</option>)}
                     </select></label>
                   </>}
-                  <button onClick={()=>{setFullRoute(false);setExtra("");V("Any vehicle");}}>Reset</button>
+                  <button onClick={()=>{setFullRoute(false);setExtra("");setSpace(false);setPrice("");V("Any vehicle");}}>Reset</button>
                   <button className="primary" onClick={()=>setFilterOpen(false)}>Done</button>
                 </div>}
                   </div>
@@ -844,7 +859,7 @@ export default function Page() {
                   {!mine&&key(r.drop)!==key(r.end)&&<small className="onway">Continues to {r.end}</small>}
                   <div className="person">
                     <span className={"avatar a"+(i%4)}>{initials(r.p)}</span>
-                    <div><b>{r.p.name}</b><small>{r.p.co} · {r.vehicle}</small></div>
+                    <div><b>{r.p.name}</b><small>{r.p.co} · {r.vehicle}{r.foldingSpace?" · Driver reports room for a folded wheelchair":""}</small></div>
                     <span className="relation">{mine?(r.mine?(r.kind==="offer"?"Offer":"Request"):"Response")+" · ":""}{status}</span>
                   </div>
                 </button>
@@ -1010,12 +1025,15 @@ function StopNote({ride:r}) {
 function Ride({ request, r, act, from, to, data, live, busy, language }) {
   const [cancel, C] = useState(false);
   const [now,setNow]=useState(Date.now)
-  const phase=progress(r,r.kind==="offer"?r.mine:r.joined,now,departure(r))
+  const [pickupCode,setPickupCode]=useState("")
+  const driver=r.kind==="offer"?r.mine:r.joined
+  const phase=progress(r,driver,now,departure(r))
+  const needsTimer=!!phase&&!r.finishedAt
   useEffect(()=>{
-    if(!phase||r.finishedAt)return
+    if(!needsTimer)return
     const tick=setInterval(()=>setNow(Date.now()),5000)
     return ()=>clearInterval(tick)
-  },[r.id,r.finishedAt,!!phase])
+  },[r.id,needsTimer])
   const [elapsed, setElapsed] = useState(false)
   useEffect(() => {
     if (r.past) return
@@ -1033,15 +1051,16 @@ function Ride({ request, r, act, from, to, data, live, busy, language }) {
     <button className="primary" onClick={()=>act({op:"read"})}>Refresh board</button>
   </>
   function run(op) {
+    if(op==="board")setPickupCode("")
     act(
-      { op, id: r.id, from, to, revision:r.revision },
+      { op, id: r.id, from, to, revision:r.revision, ...(op==="board"?{pickupCode}:{}) },
       op === "join" ? "Response sent for approval" : "Ride updated",
     );
   }
   return (
     <>
       <h2>{r.kind === "offer" ? "Ride offer" : "Ride request"}</h2>
-      <div className="person"><span className="avatar">{initials(r.p)}</span><div><b>{r.p.name}</b><small>{r.p.co} · {r.vehicle}</small></div><span className="relation">Membership only · Identity unverified</span></div>
+      <div className="person"><span className="avatar">{initials(r.p)}</span><div><b>{r.p.name}</b><small>{r.p.co} · {r.vehicle}{r.foldingSpace?" · Driver reports room for a folded wheelchair":""}</small></div><span className="relation">Membership only · Identity unverified</span></div>
       <StopNote ride={r}/>
                   <div className="path">
         <div>{r.start}</div>
@@ -1054,11 +1073,15 @@ function Ride({ request, r, act, from, to, data, live, busy, language }) {
       {phase&&<section className="wf-progress" aria-label="Trip progress">
         <strong lang={language} role="status">{translate(language,phase.label)}</strong>
         {phase.hint&&<p>{phase.hint}</p>}
-        {phase.op&&<button type="button" className="primary" disabled={busy} onClick={()=>run(phase.op)}>{phase.button}</button>}
-        {r.finishedAt&&<p>Completed at {new Date(r.finishedAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</p>}
+        {driver&&phase.label==="At pickup"&&r.pickupCode&&<p>Pickup code <strong data-testid="pickup-code">{r.pickupCode}</strong> · valid until {new Date(pickupDeadline(r,departure(r))).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})} IST</p>}
+        {phase.op==="board"&&<label>Pickup code<input inputMode="numeric" autoComplete="off" maxLength={6} value={pickupCode} onChange={e=>setPickupCode(e.target.value.replace(/\D/g,""))}/></label>}
+        {phase.op==="board"&&r.codeAttempts>0&&<p role="alert">Code did not match. {maxAttempts-r.codeAttempts} attempts left.</p>}
+        {canReportAbsence(r,driver,now,departure(r))&&<button type="button" className="outline" disabled={busy} onClick={()=>{if(window.confirm("End this booking because the other member did not arrive?"))run("noShow")}}>Report missed pickup</button>}
+        {phase.op&&<button type="button" className="primary" disabled={busy||(phase.op==="board"&&pickupCode.length!==6)} onClick={()=>run(phase.op)}>{phase.button}</button>}
+        {r.finishedAt&&!r.noShowAt&&<p>Completed at {new Date(r.finishedAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</p>}
       </section>}
-      {live&&!r.finishedAt&&r.status==="Confirmed"&&r.parentRide&&(r.mine||r.joined)&&<TripSharing key={r.id} ride={r} request={request}/>}
-      {live&&r.status==="Confirmed"&&(r.mine||r.joined)&&r.pins?.some(Boolean)&&
+      {live&&!r.finishedAt&&r.status==="Confirmed"&&r.parentRide&&(r.mine||r.joined)&&<TripSharing key={"sharing-"+r.id} ride={r} request={request}/>}
+      {live&&!r.finishedAt&&r.status==="Confirmed"&&(r.mine||r.joined)&&r.pins?.some(Boolean)&&
         <div className="wf-share"><small>Open directions while parked. Google Maps receives the selected public pin.</small>
           {r.pins.map((pin,i)=>navigationUrl(pin,r.vehicle)&&<button type="button" key={i}
             onClick={()=>window.open(navigationUrl(pin,r.vehicle),"_blank","noopener,noreferrer")}>

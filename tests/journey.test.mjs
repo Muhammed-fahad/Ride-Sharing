@@ -38,7 +38,7 @@ for(const kind of ["offer","request"])test(kind+" lifecycle checks participants,
   const names=["owner","guest","outsider"]
   const s={users:Object.fromEntries(names.map(name=>[name,{name,groups:[g]}])),
     dir:[{id:"g",status:"Approved"}],links:names.map(user=>({gid:"g",user,status:"Confirmed"})),rides:[r]}
-  const run=(user,op,revision=r.revision)=>privateUpdate(s,user,{op,id:r.id,revision})
+  const run=(user,op,revision=r.revision)=>privateUpdate(s,user,{op,id:r.id,revision,pickupCode:r.pickupCode})
   assert.throws(()=>run(driver,"arrive"))
   now=start-900000
   assert.throws(()=>run("outsider","arrive"))
@@ -50,6 +50,7 @@ for(const kind of ["offer","request"])test(kind+" lifecycle checks participants,
   assert.throws(()=>run(driver,"board"))
   assert.throws(()=>run(passenger,"board",1))
   now=start
+  run(driver,"renewPickup")
   run(passenger,"board")
   assert.throws(()=>run("guest","leave"))
   assert.throws(()=>run("owner","cancel"))
@@ -58,6 +59,6 @@ for(const kind of ["offer","request"])test(kind+" lifecycle checks participants,
   run(driver,"finish")
   assert.equal(r.finishedAt,now)
   assert.throws(()=>run(driver,"finish"))
-  assert.equal(s.users[passenger].activity.length,2)
+  assert.equal(s.users[passenger].activity.length,3)
   assert.equal(s.users.outsider.activity,undefined)
 })

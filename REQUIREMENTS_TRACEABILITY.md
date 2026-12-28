@@ -53,6 +53,16 @@ Before closure, independently review a deployed candidate and run a consenting t
 
 At 375 by 812, use a clean tab and simulated account, board, tiles and map responses. Confirm the phone field appears before any sample board. Choose Explore sample rides. Clear the tab session and return as a verified member. Check that Destination is empty. Choose Gopalan School and HSR through lookup, open the map and preview the route. Move pickup to a new pin and name it Gate 3. Confirm the previous ETA disappears and there is no horizontal overflow. Respond to a board read with VERIFY_MOBILE and confirm sign-in recovery without demo content.
 
+## Sprint 14 development evidence
+
+All three rows remain partial. These changes target GitHub dev only. The Sprint 13 release gates above still apply.
+
+| ID | Implementation and local checks | Remaining acceptance |
+|---|---|---|
+| 14-01 | app/nearby.js, app/private-board.js and app/Driver.jsx. tests/sprint14.test.mjs checks opt-in, membership, radius, freshness, overlap and stop order. tests/community-booking.browser.mjs uses simulated GPS with overlapping communities. | Validate pickup accuracy and nearby buildings on phones. Automatic road detour matching still needs vetted routes. A nearby request stays inside one confirmed group. |
+| 14-02 | app/schedule.js, app/RideEditor.jsx and app/page.jsx. tests/privacy-d1.mjs checks atomic weekly posting, retry and rollback. tests/sprint14.test.mjs covers date boundaries and car space declarations. tests/contention.mjs covers competing seat requests. | Near-term scheduling starts at 15 minutes via shortcut. Instant dispatch, multi-seat reservations, intercity road trials and accessibility review remain open. Filters apply to the returned matches. |
+| 14-03 | app/model.js, app/trip-progress.js and app/TripSharing.jsx. tests/sprint14.test.mjs covers arrival, code visibility, expiry, failed attempts, replay and missed pickup. tests/community-booking.browser.mjs exercises boarding and simulated driver estimates. | One-shot car estimates only. Continuous rider ETA, real routing from a moving device, two-phone reconnect, background notifications, locked-screen GPS and hosted cleanup remain unverified or unavailable. |
+
 ## Follow-up scope and acceptance
 
 These items remain open. Each row identifies the milestone responsible for extending and rechecking the current work.

@@ -1,8 +1,18 @@
-// Confirmation is the seat reservation. Progress is separate so an occupied
-// segment never becomes available when the driver arrives or finishes early.
-export const progressOps=["arrive","board","finish"]
+// Pickup codes are issued to the driver for this segment only. The passenger
+// must still confirm boarding. Never use a sign-in challenge for a pickup.
+export const progressOps=["arrive","board","finish","renewPickup","noShow"]
+export const maxAttempts=5
+export function pickupDeadline(r,start){
+  return Math.min(start+r.durationMinutes*60000,(r.codeIssuedAt||0)+600000)
+}
+export function canReportAbsence(r,driver,now,start){
+  return r?.parentRide && r.status==="Confirmed" && !r.archived && !r.finishedAt && !r.boardedAt &&
+    now>=start+300000 && now<start+r.durationMinutes*60000+900000 &&
+    (driver ? !!r.arrivedAt && now>=r.arrivedAt+300000 : !r.arrivedAt)
+}
 export function progress(ride,driver,now,start){
   if(!ride?.parentRide||ride.status!=="Confirmed"||ride.archived)return null
+  if(ride.noShowAt)return {label:"Pickup missed",hint:"This trip ended without boarding."}
   if(ride.finishedAt)return {label:"Completed"}
   if(ride.boardedAt)return driver
     ? {label:"In progress",op:"finish",button:"Complete trip"}
@@ -10,9 +20,14 @@ export function progress(ride,driver,now,start){
   const end=start+ride.durationMinutes*60000
   if(!Number.isFinite(end)||now>=end)return {label:"Pickup window ended"}
   if(now<start-900000)return {label:"Confirmed",hint:"Arrival opens 15 minutes before pickup."}
-  if(ride.arrivedAt)return driver
-    ? {label:"At pickup",hint:"Waiting for the passenger to confirm boarding."}
-    : {label:"At pickup",op:"board",button:"I’m on board",hint:"Confirm only after meeting your driver and boarding."}
+  if(ride.arrivedAt){
+    if(now>=pickupDeadline(ride,start)||ride.codeAttempts>=maxAttempts)return driver
+      ? {label:"Pickup code expired",op:"renewPickup",button:"Get new pickup code"}
+      : {label:"Pickup code expired",hint:"Ask the driver for a new pickup code at the meeting point."}
+    return driver
+      ? {label:"At pickup",hint:"Show this pickup code to the passenger in person. Never share a sign-in code."}
+      : {label:"At pickup",op:"board",button:"I’m on board",hint:"Enter the driver’s pickup code only after boarding. Never enter your SMS sign-in code here."}
+  }
   return driver
     ? {label:"Confirmed",op:"arrive",button:"I’m at pickup"}
     : {label:"Confirmed",hint:"Waiting for your driver to mark arrival."}

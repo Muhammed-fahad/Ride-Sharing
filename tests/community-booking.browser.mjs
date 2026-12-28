@@ -1,5 +1,5 @@
 // Local-only pilot. Separate browser contexts use synthetic identities and real
-// board operations on a single disposable D1 database. No SMS, GPS or external map.
+// board operations on a single disposable D1 database. Simulated GPS and routing, no real SMS.
 import {createRequire} from "node:module"
 import {readFileSync,readdirSync} from "node:fs"
 import assert from "node:assert/strict"
@@ -41,6 +41,7 @@ try{
     await db.prepare("INSERT INTO mobile_verification(account,verified_until) VALUES(?,?)").bind(userId,Date.now()+7200000).run()
     await page.route("**/api/maps",async r=>{
       const input=r.request().postDataJSON()
+      if(input.op==="route")return r.fulfill({json:{km:5,minutes:13}})
       const result=input.op==="capabilities"?{places:false,tracking:true}:await position(db,userId,input)
       await r.fulfill({json:result||{},status:result?200:403})
     })
@@ -63,7 +64,11 @@ try{
   await driver.getByPlaceholder("Destination",{exact:true}).fill(query.to)
   await driver.getByPlaceholder("e.g. Main gate, visitor pickup").fill("Secret gate")
   await click(driver,"Continue")
+  await driver.getByLabel("Repeat").selectOption("2")
+  await driver.getByLabel(/Contribution per seat/).fill("40")
+  await driver.getByLabel("Room for a folded wheelchair").check()
   await click(driver,"Review ride")
+  await driver.getByText(/2 separate trips/).waitFor()
   await click(driver,"Publish offer")
   await driver.locator(".trip").first().waitFor()
   console.log("Posted through offer editor")
@@ -75,6 +80,13 @@ try{
   await rider.keyboard.press("Escape")
   await click(rider,"Find rides")
   await click(rider,"Search Gopalan School → HSR Layout")
+  await rider.locator(".trip").getByText(/Driver reports room/).first().waitFor()
+  await click(rider,"Filters")
+  await rider.getByLabel("Room for a folded wheelchair").check()
+  await rider.getByLabel(/Maximum per seat/).fill("39")
+  await rider.locator(".trip").waitFor({state:"hidden"})
+  await rider.getByLabel(/Maximum per seat/).fill("40")
+  await click(rider,"Done")
   await rider.locator(".trip").waitFor()
   for(const op of ["savePlace","removePlace"]){
     const result=await read("rider",{op,label:query.to,query})
@@ -99,8 +111,8 @@ try{
   assert.deepEqual(errors,[])
   console.log("Pending, approval, pickup disclosure, withdrawal and seat reopening passed")
   const pickup=new Date(Date.now()+19800000+12*60000).toISOString()
-  const post={op:"post",kind:"request",start:query.from,end:query.to,point:"Public stop",
-    date:pickup.slice(0,10),time:pickup.slice(11,16),vehicle:"Either",limit:0,cost:0}
+  const post={op:"post",kind:"request",start:query.from,end:query.to,point:"Public stop",allowNearby:true,pins:[[12.971,77.594],[12.94,77.62]],
+    date:pickup.slice(0,10),time:pickup.slice(11,16),vehicle:"Car",limit:0,cost:0}
   for(const [user,activeId] of [["rider","a"],["outside","b"]]){
     const res=await api(user,JSON.stringify({...post,activeId}))
     assert.equal(res.status,200)
@@ -112,6 +124,15 @@ try{
     if(msg.text().includes('"event":"wayfolk.dispatch","signal":"in_app"'))notices++
   })
   await click(driver,"Drive")
+  await driver.context().grantPermissions(["geolocation"])
+  await driver.context().setGeolocation({latitude:12.971,longitude:77.594,accuracy:30})
+  await driver.getByLabel("Matching mode").selectOption("nearby")
+  await click(driver,"Go online")
+  await driver.locator(".drive-feed article").first().waitFor({timeout:15000})
+  assert.equal(await driver.locator(".drive-feed article").count(),1)
+  await click(driver,"Go offline")
+  await driver.getByLabel("Matching mode").selectOption("route")
+  console.log("Destination-free GPS matching isolated one community")
   const option=driver.getByRole("checkbox",{name:/Request alerts/})
   await option.check()
   await click(driver,"Explore")
@@ -149,11 +170,17 @@ try{
   await driver.evaluate(()=>window.dispatchEvent(new Event("focus")))
   await driver.locator(".trip").filter({hasText:"Confirmed"}).click()
   await click(driver,"I’m at pickup")
+  const pickupCode=await driver.getByTestId("pickup-code").innerText()
+  assert.match(pickupCode,/^\d{6}$/)
+  assert.equal(await rider.getByTestId("pickup-code").count(),0)
+  await rider.getByLabel("Pickup code",{exact:true}).fill(pickupCode)
   await click(rider,"I’m on board")
   await driver.context().grantPermissions(["geolocation"])
   await driver.context().setGeolocation({latitude:12.971,longitude:77.594,accuracy:20})
   await click(driver,"Share my location")
   await driver.getByText(/Sharing approximate location/).waitFor()
+  await click(driver,"Estimate to destination")
+  await driver.getByText(/about 13 min by car/).waitFor()
   await click(rider,"Watch driver")
   await rider.getByText(/Approximate driver location/).waitFor()
   // Leaving the foreground withdraws consent, even if the passenger keeps watching.
@@ -173,6 +200,10 @@ try{
   }
   assert.deepEqual(errors,[])
   assert.equal(await db.prepare("SELECT COUNT(*) n FROM trip_fix").first("n"),0)
+  await click(rider,"Explore")
+  await rider.getByText("Recent trips in this community").click()
+  await rider.locator(".saved-stops button").filter({hasText:query.from}).first().click()
+  assert.equal(await rider.getByPlaceholder("Pickup location").inputValue(),query.from)
   console.log("Location shared, viewed and cleared")
   console.log("Reverse-role request, arrival, passenger boarding, completion and history passed")
 }finally{

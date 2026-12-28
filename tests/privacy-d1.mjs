@@ -95,6 +95,15 @@ try {
  await call('second',{...join,revision:newMatch.revision})
  await call('owner',{op:'cancel',id:listing.id,revision:newMatch.revision})
  assert.deepEqual(await read('second',q),[])
+ const weekly={...post,date:day(10),weeks:3,activeId:'k'}
+ const receipt=crypto.randomUUID()
+ for(let i=0;i<2;i++){
+   const posted=await call('outsider',weekly,200,receipt)
+   assert.deepEqual(posted.map(r=>r.date).sort(),[10,17,24].map(n=>day(n)))
+ }
+ await call('outsider',{...weekly,date:day(3),weeks:2},400)
+ assert.equal((await read('outsider')).length,3)
+ console.log('Weekly D1 publish, retry and conflict rollback passed')
  for(let i=0;i<24;i++)await read('rate-test',q)
  await call('rate-test',{op:'read',query:q},429)
  assert.deepEqual(await read('rate-test'),[])

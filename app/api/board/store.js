@@ -1,3 +1,4 @@
+import {pickupDeadline} from "../../trip-progress.js"
 import {privateBoard, privateUpdate} from "../../private-board.js"
 import {commandRows} from "./commands.js";
 import {independentChange,reserveHead,appendNotice} from "./parallel.js";
@@ -259,7 +260,7 @@ async function replay(db, snapshot, intent, userId, admin, safety) {
 }
 
 async function readForAction(db, userId, action, receiptId) {
-  if (action.op === "post" || action.op === "join") {
+  if ((action.op === "post" && !(action.weeks>1)) || action.op === "join") {
     const rows = await commandRows(db,userId,action,receiptId);
     if (rows) return {...hydrate(rows.results,receiptId),partial:true,sweepTime:rows.time};
   }
@@ -340,6 +341,8 @@ export async function handleBoard(req, db, user, admin, safety = admin, policy) 
   const responding = action.op==="approve" || action.op==="join";
   const ride = responding && snapshot.state.rides.find(r=>r.id===action.id);
   const previousDeadline = ride?.pendingUntil;
+  const pickup = ["arrive","renewPickup","board"].includes(action.op) && snapshot.state.rides.find(r=>r.id===action.id)
+  const cutoff=pickup && (action.op==="board"?pickupDeadline(pickup,departure(pickup)):departure(pickup)+pickup.durationMinutes*60000)
   let responseRide
   try {
     if (policy) responseRide=privateUpdate(snapshot.state,userId,action,admin,safety)
@@ -351,8 +354,8 @@ export async function handleBoard(req, db, user, admin, safety = admin, policy) 
     );
   }
   const fresh = action.op==="post" || action.op==="join";
-  const validUntil = ride ? Math.min(departure(ride),
-    (action.op==="join" ? responseRide?.pendingUntil??ride.pendingUntil : previousDeadline) ?? Infinity) : undefined;
+  const validUntil = cutoff || (ride ? Math.min(departure(ride),
+    (action.op==="join" ? responseRide?.pendingUntil??ride.pendingUntil : previousDeadline) ?? Infinity) : undefined);
   const {committed,records} = await writeBatch(db,snapshot,intent,action,
     fresh ? viewQuery(db,userId,admin,safety) : null, validUntil);
   if (!committed) {

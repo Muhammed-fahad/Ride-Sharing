@@ -6,6 +6,8 @@ import {allowAlerts,showAlert,dispatchSignal} from "./dispatch-health.js"
 import {demoRoadGraph} from "./roads.js"
 import localRoads from "./local-roads.json"
 import {createDriverMatcher} from "./driver.js"
+import {trackPickup} from "./driver-location.js"
+import {areaPoint,radii} from "./nearby.js"
 import {day,key} from "./model.js"
 
 export default function Driver({live,alerts,setAlerts,member,list,rides,groupId,limit,context,details,
@@ -15,6 +17,9 @@ export default function Driver({live,alerts,setAlerts,member,list,rides,groupId,
   const [time,setTime]=useState(()=>live?nextPickup.slice(11,16):pickupTime)
   const [vehicle,setVehicle]=useState("Car")
   const [horizon,setHorizon]=useState(live?60:2880)
+  const [near,setNear]=useState(false)
+  const [radius,setRadius]=useState(1)
+  const [fixAt,setFixAt]=useState(null)
   const [route,setRoute]=useState(live?["","",""]: [from,"",to])
   const [visible,setVisible]=useState(20)
   const [earliest,setEarliest]=useState(0)
@@ -50,14 +55,31 @@ export default function Driver({live,alerts,setAlerts,member,list,rides,groupId,
     closeAlert()
     setNotice(null)
     setOnline(false)
+    setFixAt(null)
+    setDriveQuery(null)
     setMessage(reason)
   }
   const stopSession=useEffectEvent(stop)
+  const located=useEffectEvent((point,at)=>{
+    if(!online||!near||document.hidden||!navigator.onLine)return
+    at=Math.floor(at)
+    setFixAt(at)
+    setDriveQuery({mode:"nearby",gid:member.gid,kind:"request",vehicle,radius,area:areaPoint(point),fixAt:at})
+    setOnline(true)
+  })
+  useEffect(()=>{
+    if(!online||!near)return
+    const disconnected=()=>stopSession("Connection lost. Nearby matching stopped.")
+    window.addEventListener("offline",disconnected)
+    const close=trackPickup(navigator.geolocation,located,stopSession)
+    return ()=>{close();window.removeEventListener("offline",disconnected)}
+  },[online,near,radius])
   function begin(){
-    if((!date||!time||!key(route[0])||!key(route[2])||new Set(stops.map(key)).size!==stops.length))
+    if(!near&&(!date||!time||!key(route[0])||!key(route[2])||new Set(stops.map(key)).size!==stops.length))
       return setMessage("Enter different start and destination stops, in travel order.")
     if(document.hidden||!navigator.onLine)return setMessage("Return to this page with a connection and try again.")
-    setDriveQuery({gid:member.gid,from:route[0],to:route[2],kind:"request",date,time})
+    if(near&&!navigator.geolocation)return setMessage("Location unavailable. Choose a planned route.")
+    setDriveQuery(near?null:{gid:member.gid,from:route[0],via:route[1].trim(),to:route[2],kind:"request",date,time})
     ledger.current=createDispatch(groupId)
     if(!live)setStats({alerts:0,reopened:0})
     setNotice(null)
@@ -80,11 +102,11 @@ export default function Driver({live,alerts,setAlerts,member,list,rides,groupId,
     }
   },[online,live])
   const suspended=refreshing==="offline"||refreshing==="retry"
-  const ready=online&&!problem&&!refreshing
+  const ready=online&&!problem&&!refreshing&&(!near||(!!fixAt&&now-fixAt<45000))
   const match=useMemo(()=>online?createDriverMatcher(rides,member,{vehicle,memberships:list,groupId,limit,graph}):null,
     [online,rides,member,vehicle,list,groupId,limit,graph])
-  const options=useMemo(()=>({mode:"route",horizon,route:route.filter(s=>key(s)),ignored,earliest,maxDetourMinutes:0}),
-    [horizon,route,ignored,earliest])
+  const options=useMemo(()=>({mode:near?"nearby":"route",fixAt,horizon:near?60:horizon,route:route.filter(s=>key(s)),ignored,earliest:near?0:earliest,maxDetourMinutes:0}),
+    [near,fixAt,horizon,route,ignored,earliest])
   const matches=useMemo(()=>ready?match(options,now):[],[ready,match,options,now])
   const deliver=useEffectEvent(()=>{
     if(!online)ledger.current=null
@@ -140,30 +162,38 @@ export default function Driver({live,alerts,setAlerts,member,list,rides,groupId,
     <div className="drive-layout">
       <section className="drive-panel" aria-label="Availability">
         {online?<div className="drive-summary">
-          <b>Route Ride · {vehicle}</b>
+          {near?<><b>Nearby · {vehicle} · {radius} km</b>
+            <p>{context} · next hour · {fixAt?"Location updated":"Finding location…"}</p>
+            {radius<5&&<button className="outline" onClick={()=>{setDriveQuery(null);setFixAt(null);setRadius(radius===1?2:5)}}>Expand to {radius===1?2:5} km</button>}
+          </>:<><b>Route Ride · {vehicle}</b>
           <p>{stops.join(" → ")} · {earliest>0?earliest+" min to ":""}{horizon===2880?"2 days":horizon<60?horizon+" min":horizon/60+" h"} · {context}</p>
-          <p>{date} · {time} IST ±30 min</p>
+          <p>{date} · {time} IST ±30 min</p></>}
         </div>:<>
         <fieldset>
           <legend className="sr-journey">Driving preferences</legend>
-          <p>Only exact routes in your selected community are matched. Location-only discovery is paused for privacy.</p>
-          {[0,2].map(i=><label key={i}>{i?"Route destination":"Route start"}<input list="stops" maxLength={50} value={route[i]} onChange={e=>setRoute(route.with(i,e.target.value))}/></label>)}
+          {live&&<label>Matching mode<select value={near?"nearby":"route"} onChange={e=>setNear(e.target.value==="nearby")}>
+            <option value="route">Planned route</option><option value="nearby">Nearby · no destination</option></select></label>}
+          {near?<><p>Going online sends a rounded area (about 1 km precision) while Drive is visible. Only opted-in requests in {context} for the next hour are shown. Riders never receive your search location.</p>
+          <label>Approximate radius<select value={radius} onChange={e=>setRadius(+e.target.value)}>{radii.map(n=><option key={n} value={n}>{n} km</option>)}</select></label></>:<>
+          <p>Match passengers between your stops in travel order, within your selected community.</p>
+          {[0,1,2].map(i=><label key={i}>{["Route start","Via (optional)","Route destination"][i]}<input list="stops" maxLength={50} value={route[i]} onChange={e=>setRoute(route.with(i,e.target.value))}/></label>)}
           <label>Pickup date<input type="date" min={day()} value={date} onChange={e=>setDate(e.target.value)}/></label>
           <label>Pickup time (IST ±30 min)<input type="time" value={time} onChange={e=>setTime(e.target.value)}/></label>
           <label>Earliest departure<select value={earliest} onChange={e=>setEarliest(+e.target.value)}>
             {[0,15,30,60].filter(n=>n<horizon).map(n=><option key={n} value={n}>{n?"In "+n+" minutes":"Now"}</option>)}
           </select></label>
+          </>}
           <div className="drive-options">
             <label>Vehicle<select value={vehicle} onChange={e=>setVehicle(e.target.value)}><option>Car</option><option>Bike</option></select></label>
-            <label>Leaving within<select value={horizon} onChange={e=>{setHorizon(+e.target.value);if(earliest>=+e.target.value)setEarliest(0)}}>
+            {!near&&<label>Leaving within<select value={horizon} onChange={e=>{setHorizon(+e.target.value);if(earliest>=+e.target.value)setEarliest(0)}}>
               <option value="30">30 minutes</option><option value="60">1 hour</option><option value="180">3 hours</option>
               {!live&&<option value="2880">2 days</option>}
-            </select></label>
+            </select></label>}
           </div>
         </fieldset>
         <p><b>Audience</b> · {context}</p>
         <button className="drive-link" onClick={leave}>Change groups in Explore</button>
-        <p>Stay on this screen for alerts. Going offline stops matching. A brief connection loss pauses matching for up to 30 seconds. Matching resumes on reconnect. Sessions end after 30 minutes.</p></>}
+        <p>Stay on this screen for alerts. Going offline stops matching. {near?"Connection loss ends nearby matching.":"A brief connection loss pauses matching for up to 30 seconds. Matching resumes on reconnect."} Sessions end after 30 minutes.</p></>}
         <label className="request-alerts"><input type="checkbox" checked={alerts}
           onChange={e=>toggleAlerts(e.target.checked)}/>Request alerts for {context}</label>
         <p>{!live?"Demo alerts appear here only.":fallback?"Browser alerts unavailable. Alerts appear here only.":"Optional silent browser alerts hide trip details."} Only while Drive is open. This choice lasts until you reload or switch accounts.</p>
@@ -174,7 +204,7 @@ export default function Driver({live,alerts,setAlerts,member,list,rides,groupId,
         <h2>Passenger requests</h2>
         <p>Check requests only when parked. The passenger confirms your offer.</p>
         {ready&&alerts&&notice&&matches.length>0&&<p className="drive-notice" role="status">{notice.text}</p>}
-        <div className="drive-status" role="status">{!online?"Go online to see requests.":refreshing==="offline"?"Connection lost. Reconnecting for up to 30 seconds…":refreshing==="retry"?"Reconnecting… Requests are hidden until the board refreshes.":refreshing?"Checking requests…":problem?"Refresh the board to reconnect.":matches.length?matches.length+" matching "+(matches.length===1?"request":"requests")+" · "+ordering:"No matches yet. Listening for new requests…"}</div>
+        <div className="drive-status" role="status">{!online?"Go online to see requests.":refreshing==="offline"?"Connection lost. Reconnecting for up to 30 seconds…":refreshing==="retry"?"Reconnecting… Requests are hidden until the board refreshes.":refreshing?"Checking requests…":problem?"Refresh the board to reconnect.":matches.length?matches.length+" matching "+(matches.length===1?"request":"requests")+" · "+ordering :near&&!fixAt?"Waiting for a fresh location…":"No matches yet. Listening for new requests…"}</div>
         {!live&&online&&<details className="demo-stats">
           <summary>Demo session stats</summary>
           <dl>

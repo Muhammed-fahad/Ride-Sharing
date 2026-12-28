@@ -112,7 +112,9 @@ The POST /api/mobile endpoint accepts status, send and verify operations as JSON
 
 D1 stores the account ID, a keyed phone tag, an opaque challenge, attempt count and timestamps. Raw numbers and codes are excluded from board and verification records. A tag is personal data. Arrange periodic deletion of expired rows and align backup and provider retention before launch. The team archive includes a maintenance query. Do not include mobile verification records in a board export.
 
-## Sprint 8 · Open Ride and Route Ride
+## Sprint 8 · Historical Open Ride and Route Ride
+
+The shared board now follows [Sprint 14](#sprint-14). Earlier examples below describe the original prototypes.
 
 In Demo board choose Drive, keep Car and choose Go online. Demo fixtures use a simulated point and a two-day departure window so tomorrow's requests appear. Ignore hides a request only in this session. Show ignored requests restores it. Review request stops availability. Choose Offer a lift to respond. Check My rides for Pending. Switch to the passenger's demo profile to approve it. Until the passenger accepts, the trip is not confirmed. Changing boards or leaving Drive ends availability.
 
@@ -252,6 +254,18 @@ Local checks used simulated provider responses and tile fixtures. Private Dev se
 
 ### Checking a confirmed trip
 
-Use separate driver and passenger accounts. Open the confirmed booking in My rides. From 15 minutes before departure until the scheduled end, the driver can mark arrival. Once aboard, the passenger confirms boarding. The driver completes the trip and both participants can check history. Repeat with a passenger request so that the driver is the responding member. Boarding confirmation does not verify a pickup code.
+Use separate driver and passenger accounts. Open the confirmed booking in My rides. From 15 minutes before departure until the scheduled end, the driver can mark arrival. Once aboard, the passenger confirms boarding. The driver completes the trip and both participants can check history. Repeat with a passenger request so that the driver is the responding member. The passenger must enter the driver’s current pickup code to board.
 
 Check migration 0004 even with sharing disabled. Completion removes the booking’s last location in the same database transaction. Confirm that a delayed update cannot restore it. Leave sharing disabled until the hosting checks above pass.
+
+
+## Sprint 14
+
+Use a disposable board with two verified test accounts. Only search in one approved community at a time. No deployment is part of this revision.
+
+1. Post an offer or request. Choose Leave in 15 minutes or a future date and time in India. Repeat creates one to four separate weekly departures. If a date conflicts, none should publish. Manage each trip separately. A seat covers one passenger per overlapping segment.
+2. For a request with a public pickup pin, explicitly enable nearby discovery. During the last hour before pickup, opted-in drivers in the same community can see public stop names, the time and budget. Choose public landmarks. Drivers could infer an area from searches. Pin coordinates, meeting notes and passenger identity stay hidden until confirmation.
+3. In Drive, enter an ordered route with an optional via stop or select Nearby without a destination. When parked, go online and allow location. Nearby sends a rounded search area to Wayfolk and uses an approximate 1, 2 or 5 km radius. The location is a search input and cannot prove physical presence. A fix expires after 45 seconds. Leaving the foreground, disconnecting or reviewing a request stops nearby matching. Reopen Drive to refresh an expired match. An offer still needs passenger approval.
+4. In Explore, filter returned offers by price or driver-declared folding wheelchair space. Confirm fit and transfer needs with the driver before travel. Recent trips reuses stops from completed trips in the selected community. Check the date and time again before searching.
+5. At pickup the driver marks arrival and shows the passenger a six-digit code in person. Enter it only once aboard. Never share the SMS login code. Five mistakes or ten minutes invalidate the pickup code. The driver can renew it before the scheduled end. A waiting passenger can report a missing driver five minutes after departure. A driver must also have waited five minutes after marking arrival. A missed pickup ends the trip without boarding.
+6. With tracking enabled in local tests, a car driver sharing a fresh position can request a one-time road estimate while parked. This sends a rounded fix and the relevant pin to Geoapify. The estimate disappears on a new fix, stop or expiry. Keep hosted tracking disabled until deletion and device checks pass.

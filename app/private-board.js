@@ -1,3 +1,5 @@
+import {datesFor} from "./schedule.js"
+import {nearby} from "./nearby.js"
 // The only ride projection for the HTTP API and the demo. Never spread a
 // stored ride into a search result, even if the UI doesn't display its fields.
 import {departure, groups, key, overlaps, stops, update, view} from './model.js'
@@ -7,7 +9,15 @@ function requireThat(ok, message='Refresh your search. This match is unavailable
 }
 
 function segment(r,q) {
-  if (!q || q.gid!==r.p.gid || q.kind!==r.kind || !q.gid ||
+  if (!q || q.gid!==r.p.gid || q.kind!==r.kind || !q.gid)return
+  if(q.mode==="nearby")return nearby(r,q,Date.now(),departure(r))
+  if(q.via&&r.kind==="request"){
+    if(![q.from,q.via,q.to].every(x=>typeof x==="string"&&key(x)&&x.length<=50))return
+    const route=[q.from,q.via,q.to].map(key)
+    if(new Set(route).size!==3||route.indexOf(key(r.start))<0||route.indexOf(key(r.end))<=route.indexOf(key(r.start)))return
+    q={...q,from:r.start,to:r.end}
+  }
+  if(
       ![q.from,q.to,q.date,q.time].every(x=>typeof x==='string'&&key(x)&&x.length<=50) ||
       !/^\d{4}-\d\d-\d\d$/.test(q.date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(q.time)) return
   const path=stops(r), names=path.map(key)
@@ -53,6 +63,8 @@ export function privateBoard(board,q) {
     const {start,end,date,time,durationMinutes}=match
     rides.push({id,kind,vehicle,cost,revision,start,end,date,time,durationMinutes,
       p:alias(r.p),limit:0,mine:false,joined:false,past:false,
+      ...(q.mode==="nearby"?{nearby:true,fixAt:q.fixAt}:{}),
+      ...(r.foldingSpace?{foldingSpace:true}:{}),
       partial:start!==r.start||end!==r.end,detourMinutes:r.detourMinutes})
     count++
   }
@@ -70,6 +82,17 @@ export function privateUpdate(s,u,a,admin=false,safety=admin) {
   const r=s.rides.find(x=>x.id===a.id)
   if (a.op==='post') {
     requireThat(a.limit===0,'Choose one community only.')
+    const dates=datesFor(a.date,a.weeks)
+    if(dates.length>1){
+      // Validate every occurrence before committing any. A failed date leaves
+      // both demo state and the D1 transaction unchanged.
+      const draft=structuredClone(s)
+      for(const date of dates)privateUpdate(draft,u,{...a,date,weeks:1},admin,safety)
+      Object.assign(s,draft)
+      return
+    }
+    if(a.foldingSpace)requireThat(a.foldingSpace===true&&a.kind==="offer"&&a.vehicle==="Car","Only car offers can declare folded wheelchair space.")
+    if(a.allowNearby)requireThat(a.allowNearby===true&&a.kind==='request'&&a.pins?.[0],'Choose a public pickup pin for nearby requests.')
     requireThat(!s.rides.some(x=>!x.archived&&x.owner===u&&x.date===a.date&&x.time===a.time&&
       key(x.start)===key(a.start)&&key(x.end)===key(a.end)),'You already posted this trip. Check My rides.')
   }
@@ -88,6 +111,7 @@ export function privateUpdate(s,u,a,admin=false,safety=admin) {
     const {i,j,...trip}=match
     const child={id:crypto.randomUUID(),parentRide:r.id,legs:[i,j],owner:r.owner,p:r.p,
       vehicle:r.vehicle,cost:r.cost,kind:r.kind,limit:0,...trip,
+      ...(r.foldingSpace?{foldingSpace:true}:{}),
       point:i===0?r.point:trip.start,...(r.pins?{pins:[r.pins[i],r.pins[j]]}:{})}
     s.rides.unshift(child)
     run({...a,id:child.id,revision:0})
@@ -115,6 +139,8 @@ export function privateUpdate(s,u,a,admin=false,safety=admin) {
   if (a.op==='cancel'&&r?.parentRide) requireThat(r.status==='Confirmed','Decline this response instead.')
   const release=r?.parentRide&&r.status==='Confirmed'&&['leave','cancel'].includes(a.op)
   run(a)
+  if (a.op==="post"&&a.foldingSpace===true)s.rides[0].foldingSpace=true
+  if (a.op==="post"&&a.allowNearby===true)s.rides[0].allowNearby=true
   if (release) {
     const parent=s.rides.find(x=>x.id===r.parentRide)
     if (parent) {

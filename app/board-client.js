@@ -3,26 +3,27 @@ import {markBooking,dismissBooking,pendingBookings} from "./recovery.js"
 // Keep only an opaque key and a digest in tab storage. Never queue a write
 // for background replay after a user or membership change.
 const memory = new Map()
-async function intent(body) {
+async function intent(body, persist) {
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body))
   const slot = "wayfolk-intent-" + Array.from(new Uint8Array(hash)).join("-")
   let record = memory.get(slot)
-  try { record ??= JSON.parse(sessionStorage.getItem(slot)) } catch {}
+  if(persist)try { record ??= JSON.parse(sessionStorage.getItem(slot)) } catch {}
   if (!record || record.until <= Date.now()) {
     record = { key: crypto.randomUUID(), until: Date.now() + 23 * 3600000 }
     memory.set(slot, record)
-    try { sessionStorage.setItem(slot, JSON.stringify(record)) } catch {}
+    if(persist)try { sessionStorage.setItem(slot, JSON.stringify(record)) } catch {}
   }
   return { key: record.key, until:record.until, clear() {
     memory.delete(slot)
-    try { sessionStorage.removeItem(slot) } catch {}
+    if(persist)try { sessionStorage.removeItem(slot) } catch {}
   }}
 }
 
 export async function sendBoard(action, request = fetch) {
   const body = JSON.stringify(action)
   const headers = { "Content-Type": "application/json", "x-wayfolk": "1" }
-  const write = action.op !== "read" && await intent(body)
+  // Keep even the digest of pickup codes and nearby areas out of tab storage.
+  const write = action.op !== "read" && await intent(body, action.op !== "board" && action.query?.mode !== "nearby")
   if (write) headers["Idempotency-Key"] = write.key
   const booking=write&&["post","join","leave","approve","cancel",...progressOps].includes(action.op)
   const unresolved=booking&&pendingBookings().includes(write.key)

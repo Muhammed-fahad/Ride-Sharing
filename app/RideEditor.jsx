@@ -1,4 +1,5 @@
 "use client";
+import {datesFor,soon} from "./schedule.js"
 import React, { useState, useEffect, useRef } from "react";
 import {
   Check,
@@ -62,6 +63,7 @@ export default function RideEditor({
     vehicle: offer ? "Car" : "Either",
     cost: "0",
     activeId: initialGroup || (list.length === 1 ? list[0].gid : ""),
+    weeks:1,allowNearby:false,foldingSpace:false,
     limit: 0,
   });
   const target = list.find((g) => g.gid === trip.activeId);
@@ -91,6 +93,7 @@ export default function RideEditor({
   const visibility=target?.co+" members with matching trips only"
   function change(fields) {
     if("activeId" in fields)setCoords({})
+    if("activeId" in fields||"start" in fields)fields={...fields,allowNearby:false}
     if("activeId" in fields || "start" in fields){
       const previous=autoPoint
       if(previous && previous===trip.point && !("point" in fields)) fields={...fields,point:""}
@@ -136,6 +139,7 @@ export default function RideEditor({
   const labels=["start",...["via","via2"].slice(0,count),"end"];
   function readPins() { return labels.map(name=>parsePin(coords[name])) }
   if (step>0 && labels.some(name=>coords[name]?.trim())) prepared.pins=readPins();
+  if(!prepared.pins?.[0])prepared.allowNearby=false
   function submit(e, submittedAt) {
     e.preventDefault();
     if (busy || (offline && step === 2)) return;
@@ -407,6 +411,7 @@ export default function RideEditor({
             )}
             {step === 1 && (
               <>
+                <button type="button" className="outline" onClick={()=>change({...soon(),weeks:1})}>Leave in 15 minutes</button>
                 <div className="when-pair">
                   <label>
                     Date
@@ -428,6 +433,12 @@ export default function RideEditor({
                   Estimated trip length (minutes)
                   <input type="number" required min="1" max="1440" step="1" {...field("durationMinutes")} />
                 </label>
+                <label>Repeat<select value={trip.weeks} onChange={e=>change({weeks:Number(e.target.value)})}>
+                  <option value="1">Just once</option>
+                  {[2,3,4].map(n=><option key={n} value={n}>Weekly · {n} trips</option>)}
+                </select></label>
+                {!offer&&prepared.pins?.[0]&&<label><input type="checkbox" checked={trip.allowNearby} onChange={e=>change({allowNearby:e.target.checked})}/> Include nearby drivers in this community
+                  <small>For the last hour before pickup, nearby drivers can see public stop names, time and budget without entering a destination. Your pin and name stay hidden until approval.</small></label>}
                 <small>Approval reserves the agreed leg. Other passengers can request separate, non-overlapping legs.</small>
                 {count>0 && <fieldset>
                   <legend>Stop timing</legend>
@@ -450,7 +461,7 @@ export default function RideEditor({
                           key={v}
                           type="button"
                           aria-pressed={v === trip.vehicle}
-                          onClick={() => change({ vehicle: v })}
+                          onClick={() => change({ vehicle: v, foldingSpace:false })}
                         >
                           {v === "Car" ? (
                             <CarFront size={20} />
@@ -463,6 +474,7 @@ export default function RideEditor({
                     )}
                   </div>
                 </fieldset>
+                {offer&&trip.vehicle==="Car"&&<label><input type="checkbox" checked={trip.foldingSpace} onChange={e=>change({foldingSpace:e.target.checked})}/> Room for a folded wheelchair</label>}
                 <label>
                   {offer ? "Contribution per seat (₹)" : "Budget (₹)"}
                   <input
@@ -482,6 +494,9 @@ export default function RideEditor({
               <>
                 {summary}
                 <JourneySummary ride={{...prepared,kind}}/>
+                {trip.foldingSpace&&<p>Room for a folded wheelchair</p>}
+                {trip.weeks>1&&<p>{trip.weeks} separate trips at {trip.time} IST · {datesFor(trip.date,trip.weeks).join(" · ")}. Manage each date in My rides.</p>}
+                {prepared.allowNearby&&<p>Nearby discovery enabled for each departure in this community.</p>}
                 <small>Only matching members see the requested leg. Approval shares your name, agreed meeting point and relevant pins. Use public stops only.</small>
                 <div className="edits">
                   {["Edit route", "Edit details"].map((s, i) => (

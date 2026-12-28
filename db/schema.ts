@@ -31,6 +31,7 @@ export const tripFix = sqliteTable("trip_fix", {
   lat: integer("lat"),
   lng: integer("lng"),
   sampled: integer("sampled").notNull(),
+  routeConsent: integer("route_consent").notNull().default(0),
   expires: integer("expires").notNull(),
 }, table => [index("trip_fix_expiry").on(table.expires)]);
 

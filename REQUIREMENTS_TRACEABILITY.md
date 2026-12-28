@@ -55,13 +55,13 @@ At 375 by 812, use a clean tab and simulated account, board, tiles and map respo
 
 ## Sprint 14 development evidence
 
-All three rows remain partial. These changes target GitHub dev only. The Sprint 13 release gates above still apply.
+GitHub dev only. The Sprint 13 release gates still apply. The local scenarios below use synthetic accounts, coordinates and provider responses. Field acceptance remains in Sprint 14.
 
-| ID | Implementation and local checks | Remaining acceptance |
+| ID | Implementation and local evidence | Remaining acceptance |
 |---|---|---|
-| 14-01 | app/nearby.js, app/private-board.js and app/Driver.jsx. tests/sprint14.test.mjs checks opt-in, membership, radius, freshness, overlap and stop order. tests/community-booking.browser.mjs uses simulated GPS with overlapping communities. | Validate pickup accuracy and nearby buildings on phones. Automatic road detour matching still needs vetted routes. A nearby request stays inside one confirmed group. |
-| 14-02 | app/schedule.js, app/RideEditor.jsx and app/page.jsx. tests/privacy-d1.mjs checks atomic weekly posting, retry and rollback. tests/sprint14.test.mjs covers date boundaries and car space declarations. tests/contention.mjs covers competing seat requests. | Near-term scheduling starts at 15 minutes via shortcut. Instant dispatch, multi-seat reservations, intercity road trials and accessibility review remain open. Filters apply to the returned matches. |
-| 14-03 | app/model.js, app/trip-progress.js and app/TripSharing.jsx. tests/sprint14.test.mjs covers arrival, code visibility, expiry, failed attempts, replay and missed pickup. tests/community-booking.browser.mjs exercises boarding and simulated driver estimates. | One-shot car estimates only. Continuous rider ETA, real routing from a moving device, two-phone reconnect, background notifications, locked-screen GPS and hosted cleanup remain unverified or unavailable. |
+| 14-01 | app/nearby.js, app/api/board/detours.js and app/Driver.jsx. tests/sprint14.test.mjs checks consent, radius, stale fixes, stop order, reversed intercity stops and the detour limit to the second. tests/privacy-d1.mjs rechecks the route at response time. tests/community-booking.browser.mjs checks nearby isolation. | Verify pickup accuracy, nearby buildings and intercity travel time with real phones and routing. Road comparisons are limited to cars and three candidates per refresh. |
+| 14-02 | app/schedule.js, app/capacity.js and app/RideEditor.jsx. tests/privacy-d1.mjs covers atomic series, approval races, cancellation and seat restoration. tests/community-booking.browser.mjs covers a two-seat party, ₹80 total, immediate discovery and recent trips. tests/sprint14.test.mjs checks invalid capacities, short dispatch windows and car space declarations. | Review accessibility and real-world pickup timing on devices. The folded wheelchair declaration is self-reported. A party shares one booking. |
+| 14-03 | app/model.js, app/trip-progress.js, app/TripSharing.jsx and app/TripAlerts.jsx. tests/sprint14.test.mjs covers pickup codes, lockout, replay and missed pickup. tests/location-d1.mjs checks opt-in expiry and revocation. tests/community-booking.browser.mjs exercises a generic hidden-tab approval alert, simulated car ETA and removal. tests/scheduled-drill.mjs checks local scheduled deletion. | Requires two consenting phones, reconnect and locked-screen trials, and hosted cleanup evidence. Browser alerts require a running tab. Continuous background GPS and closed-app push are unavailable in this build. Hosted sharing stays disabled. |
 
 ## Follow-up scope and acceptance
 

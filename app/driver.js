@@ -32,20 +32,24 @@ export function createDriverMatcher(rides,member,{vehicle,memberships,groupId,li
       earliest<0||horizon<=earliest)return []
     const planned=mode==="route"
     const area=mode==="nearby"
-    if(!planned&&!area&&mode!=="open")return []
+    const road=mode==="road"
+    if(!road&&!planned&&!area&&mode!=="open")return []
     if(planned&&(!Array.isArray(route)||route.length<2||!route.every(s=>typeof s==="string"&&key(s))||
       new Set(route.map(key)).size!==route.length))return []
-    const rows=planned||area?requests:(nearby??=pickupIndex(requests))(point,radius)
+    const rows=road||planned||area?requests:(nearby??=pickupIndex(requests))(point,radius)
     const results=[],seen=new Set(),arrivalTimes=new Map(),untilDeparture=new Map()
     for(const row of rows){
       const ms=departure(row)-now
       if(!(ms>0&&ms>=earliest*60000&&ms<=horizon*60000)||ignored?.has(row.id)||seen.has(row.id))continue
       if(confirmed.some(other=>overlaps(other,row)))continue
       const ride={...row}
-      if(area){
+      if(road){
+        if(!Number.isInteger(ride.roadExtra)||ride.roadExtra<0||ride.roadExtra>15)continue
+        ride.routeFit={exact:false,detourMinutes:ride.roadExtra}
+      }else if(area){
         if(!ride.nearby||ride.fixAt!==options.fixAt||!(now-ride.fixAt<45000))continue
       }else if(planned){
-        if(ride.nearby)continue
+        if(ride.nearby||ride.roadExtra!=null)continue
         const fit=routeFit(ride,{route,routePins,maxDetourMinutes,vehicle,graph,trips})
         if(!fit)continue
         if(maxDetourMinutes>0)ride.routeFit=fit
@@ -63,7 +67,7 @@ export function createDriverMatcher(rides,member,{vehicle,memberships,groupId,li
       results.push(ride)
     }
     return results.sort((a,b)=>{
-      if(planned||area){
+      if(planned||area||road){
         const extra=(a.routeFit?.detourMinutes??0)-(b.routeFit?.detourMinutes??0)
         if(extra)return extra
       }else{

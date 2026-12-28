@@ -10,7 +10,7 @@ const legal=<small>OpenStreetMap receives your IP and map area when opened. Use 
 function Canvas({initial,points,legs,select,focus,driver}){
   const el=useRef(null),[map,setMap]=useState(null),[error,warn]=useState("")
   const onSelect=useRef(select)
-  onSelect.current=select
+  useEffect(()=>{onSelect.current=select},[select])
   const origin=useRef(initial)
   useEffect(()=>{
     let disposed=false,instance,observer
@@ -75,9 +75,7 @@ function Lookup({request,choose}){
   const [text,type]=useState(""),[rows,list]=useState([]),[status,say]=useState("")
   const [attempt,retry]=useState(0),[failed,fail]=useState(false)
   useEffect(()=>{
-    fail(false)
     if(text.trim().length<3)return
-    say("Finding places…")
     const controller=new AbortController()
     const timer=setTimeout(async()=>{
       try{
@@ -90,11 +88,11 @@ function Lookup({request,choose}){
   return <div><label>Find a public place in India
     <input value={text} maxLength={80} autoComplete="off" placeholder="Landmark and city"
       onKeyDown={e=>{if(e.key==="Enter")e.preventDefault()}}
-      onChange={e=>{type(e.target.value);list([]);say("")}}/></label>
+      onChange={e=>{type(e.target.value);list([]);fail(false);say(e.target.value.trim().length<3?"":"Finding places…")}}/></label>
     <small>After three characters, your search goes to Geoapify.</small>
     {rows.map((r,i)=><button className="wf-place" type="button" key={i}
       onClick={()=>{choose(r);type("");list([]);say("")}}>{r.label}</button>)}<p role="status">{status}</p>
-    {failed&&<button type="button" className="wf-open" onClick={()=>retry(n=>n+1)}>Retry place search</button>}</div>
+    {failed&&<button type="button" className="wf-open" onClick={()=>{fail(false);say("Finding places…");retry(n=>n+1)}}>Retry place search</button>}</div>
 }
 
 export function StreetMap(props){
@@ -108,24 +106,27 @@ export function StreetMap(props){
 function Planner({points,fields=[],apply,request,centre,driver,watch}){
   const [field,pick]=useState(fields[0]),[focus,move]=useState(null),[route,show]=useState(null)
   const [places,enable]=useState(false),[notice,say]=useState(""),[waiting,wait]=useState(false)
-  const current=useRef(0),gps=useRef(0)
+  const generations=useRef({route:0,gps:0})
   const signature=JSON.stringify(points)
+  const [displayed,remember]=useState(signature)
+  if(displayed!==signature){remember(signature);show(null);wait(false);say("")}
   const active=fields.includes(field)?field:fields[0]
   const editable=!!apply
   useEffect(()=>{
     let mounted=true
+    const tokens=generations.current
     if(request)mapsCall(request,{op:"capabilities"}).then(c=>{if(mounted)enable(c.places)}).catch(()=>{})
-    return ()=>{mounted=false;gps.current++;current.current++}
+    return ()=>{mounted=false;tokens.gps++;tokens.route++}
   },[request])
-  useEffect(()=>{current.current++;show(null);wait(false);say("")},[signature])
-  function choose(place){gps.current++;move(place);say("")}
+  useEffect(()=>{generations.current.route++},[signature])
+  function choose(place){generations.current.gps++;move(place);say("")}
   function locate(){
-    const id=++gps.current
-    const fail=()=>{if(id===gps.current)say("Location unavailable. Choose a public stop on the map.")}
+    const id=++generations.current.gps
+    const fail=()=>{if(id===generations.current.gps)say("Location unavailable. Choose a public stop on the map.")}
     if(!navigator.geolocation)return fail()
     say("Locating…")
     navigator.geolocation.getCurrentPosition(({coords,timestamp})=>{
-      if(id!==gps.current)return
+      if(id!==generations.current.gps)return
       const age=Date.now()-timestamp
       if(!coords||!Number.isFinite(coords.accuracy)||coords.accuracy<0||coords.accuracy>500||
         !Number.isFinite(timestamp)||age<0||age>15000)return fail()
@@ -136,13 +137,13 @@ function Planner({points,fields=[],apply,request,centre,driver,watch}){
     },fail,{timeout:10000,maximumAge:0})
   }
   async function preview(){
-    const id=++current.current
+    const id=++generations.current.route
     wait(true);say("")
     try{
       const result=await mapsCall(request,{op:"route",points})
-      if(id===current.current)show(result)
-    }catch{if(id===current.current)say("No road estimate available. Keep your manual schedule.")}
-    finally{if(id===current.current)wait(false)}
+      if(id===generations.current.route)show(result)
+    }catch{if(id===generations.current.route)say("No road estimate available. Keep your manual schedule.")}
+    finally{if(id===generations.current.route)wait(false)}
   }
   const pin=focus&&!focus.centreOnly?focus:null
   return <>
@@ -171,12 +172,12 @@ function Planner({points,fields=[],apply,request,centre,driver,watch}){
 export function PlaceSearch({request,apply,from,to}){
   const [pins,setPins]=useState({})
   const [draft,setDraft]=useState(null)
-  function useStop(side,place){
+  function applyStop(side,place){
     if(!place.name?.trim())return setDraft({side,point:place.point})
     setDraft(null)
     const name=place.name.trim()
     setPins(old=>({...old,[side]:{name,point:place.point}}))
-    apply(side,name)
+    apply(side,name,place.point)
     choose("")
   }
   const [side,choose]=useState(""),[enabled,enable]=useState(false)
@@ -201,16 +202,16 @@ export function PlaceSearch({request,apply,from,to}){
           aria-expanded={side===k} onClick={()=>changeTool(k)}>{labels[k]} lookup</button>)}
       </div>
       {showMap?<div className="wf-street">
-        <Planner fields={["start","end"]} request={request} points={points} apply={useStop}/>
+        <Planner fields={["start","end"]} request={request} points={points} apply={applyStop}/>
         <small>Search uses stop names. Pins help preview the road route.</small>
       </div>:side?<div className="wf-street">
-        <Lookup key={side} request={request} choose={place=>useStop(side,place)}/>
+        <Lookup key={side} request={request} choose={place=>applyStop(side,place)}/>
         <small>Powered by Geoapify. Matching uses public stop names.</small>
       </div>:legal}
     </div>
     {draft&&<form className="wf-pin-name" onSubmit={e=>{
       e.preventDefault()
-      useStop(draft.side,{...draft,name:new FormData(e.currentTarget).get("name")})
+      applyStop(draft.side,{...draft,name:new FormData(e.currentTarget).get("name")})
     }} key={draft.point.join()+draft.side}>
       <label>Public {labels[draft.side].toLowerCase()} name
         <input name="name" required pattern=".*\S.*" maxLength={50} placeholder="Landmark or meeting point"/>

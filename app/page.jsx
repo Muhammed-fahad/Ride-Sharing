@@ -6,6 +6,7 @@ import StopInput from "./StopInput.jsx"
 import JourneySummary from "./JourneySummary.jsx"
 import {pendingBookings,dismissBooking} from "./recovery.js"
 import {dispatchSignal,retryDelay,searchOutcome} from "./dispatch-health.js"
+import TripAlerts from "./TripAlerts.jsx"
 import Driver from "./Driver.jsx"
 import Mobile from "./Mobile.jsx"
 import {translate} from "./journey.js"
@@ -501,7 +502,10 @@ export default function Page() {
     window.addEventListener("offline",disconnect)
     window.addEventListener("online",reconnect)
     if(online&&firstRead.current){firstRead.current=false;refresh()}
-    const interval=setInterval(refresh,watching?6000:online?10000:30000)
+    const immediate=rides.some(r=>r.mine&&r.instant&&!r.past&&!r.fullyBooked)
+    const interval=setInterval(refresh,watching?6000:activeQuery?.mode==="road"?30000:online||immediate?5000:30000)
+    function resume(){if(!document.hidden)refresh()}
+    document.addEventListener("visibilitychange",resume)
     window.addEventListener('focus',refresh)
     window.addEventListener('storage',refresh)
     return ()=>{
@@ -645,7 +649,7 @@ export default function Page() {
         {!modal&&recovery}
         {!modal&&busy&&<div className="sync-state" role="status">Updating rides…</div>}
         {!modal && error && <div role="alert" className="retry-box">{error} <button disabled={busy} onClick={()=>act({op:"read"})}>{search||mine?"Refresh board":"Retry connection"}</button></div>}
-        {drive&&member&&!directory?<Driver key={String(live)+id+member.gid}
+        {drive&&member&&!directory?<Driver request={channel.current} key={String(live)+id+member.gid}
           alerts={alertGroups.has(groupId)} setAlerts={setGroupAlerts}
           {...{live,member,list,groupId,limit,context,details,online,setOnline,from,to,setDriveQuery,when,pickupTime}} rides={rides}
           refreshing={checking} problem={error} leave={exitDrive}/> : directory || !member ? (
@@ -828,6 +832,7 @@ export default function Page() {
                 </button>
               </div>
             )}
+            {mine&&live&&<TripAlerts request={channel.current} activity={me.activity}/>}
             {mine&&me.activity?.length>0&&<section className="activity" aria-label="Ride updates">
               <div className="row"><b>Ride updates</b><button onClick={()=>act({op:"clearActivity",ids:me.activity.map(x=>x.id)})}>Dismiss updates</button></div>
               {me.activity.slice(0,3).map(x=><div key={x.id}><p>{x.message}</p><small>{x.route} · {date(x.date)} · {time(x.time)} IST</small></div>)}
@@ -859,7 +864,7 @@ export default function Page() {
                   {!mine&&key(r.drop)!==key(r.end)&&<small className="onway">Continues to {r.end}</small>}
                   <div className="person">
                     <span className={"avatar a"+(i%4)}>{initials(r.p)}</span>
-                    <div><b>{r.p.name}</b><small>{r.p.co} · {r.vehicle}{r.foldingSpace?" · Driver reports room for a folded wheelchair":""}</small></div>
+                    <div><b>{r.p.name}</b><small>{r.p.co} · {r.vehicle}{r.available>1?" · "+r.available+" seats":""}{r.instant?" · Ready now":""}{r.foldingSpace?" · Driver reports room for a folded wheelchair":""}</small></div>
                     <span className="relation">{mine?(r.mine?(r.kind==="offer"?"Offer":"Request"):"Response")+" · ":""}{status}</span>
                   </div>
                 </button>
@@ -1025,6 +1030,7 @@ function StopNote({ride:r}) {
 function Ride({ request, r, act, from, to, data, live, busy, language }) {
   const [cancel, C] = useState(false);
   const [now,setNow]=useState(Date.now)
+  const [seats,setSeats]=useState(1)
   const [pickupCode,setPickupCode]=useState("")
   const driver=r.kind==="offer"?r.mine:r.joined
   const phase=progress(r,driver,now,departure(r))
@@ -1053,14 +1059,14 @@ function Ride({ request, r, act, from, to, data, live, busy, language }) {
   function run(op) {
     if(op==="board")setPickupCode("")
     act(
-      { op, id: r.id, from, to, revision:r.revision, ...(op==="board"?{pickupCode}:{}) },
+      { op, id: r.id, from, to, revision:r.revision, ...(op==="join"?{seats}:{}), ...(op==="board"?{pickupCode}:{}) },
       op === "join" ? "Response sent for approval" : "Ride updated",
     );
   }
   return (
     <>
       <h2>{r.kind === "offer" ? "Ride offer" : "Ride request"}</h2>
-      <div className="person"><span className="avatar">{initials(r.p)}</span><div><b>{r.p.name}</b><small>{r.p.co} · {r.vehicle}{r.foldingSpace?" · Driver reports room for a folded wheelchair":""}</small></div><span className="relation">Membership only · Identity unverified</span></div>
+      <div className="person"><span className="avatar">{initials(r.p)}</span><div><b>{r.p.name}</b><small>{r.p.co} · {r.vehicle}{r.available>1?" · "+r.available+" seats":""}{r.instant?" · Ready now":""}{r.foldingSpace?" · Driver reports room for a folded wheelchair":""}</small></div><span className="relation">Membership only · Identity unverified</span></div>
       <StopNote ride={r}/>
                   <div className="path">
         <div>{r.start}</div>
@@ -1093,6 +1099,8 @@ function Ride({ request, r, act, from, to, data, live, busy, language }) {
         <div><dt>Meet at origin</dt><dd>{r.point||"Shared after approval"}</dd></div>
         <div><dt>Visible to</dt><dd>{r.p.co} only</dd></div>
       </dl>
+      {r.seats&&r.kind==="offer"&&<p>{r.seats} passenger seat{r.seats>1?"s":""} · ₹{r.cost*r.seats} total</p>}
+      {r.capacity>1&&<p>{r.capacity} passenger seats per leg</p>}
       {r.status==="Pending" && <p role="status">Awaiting approval until {new Date(r.pendingUntil).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})} IST. No seat is reserved until approval.</p>}
       {r.peer && (
         <p>
@@ -1113,6 +1121,9 @@ function Ride({ request, r, act, from, to, data, live, busy, language }) {
             <div>{from} → {to}</div>
             <small>{from===r.start?r.point||"Shared after approval":"Intermediate stop · Confirm the meeting point before travel."} · {stopTime(r,from)||"Time to be confirmed"}</small>
           </div>
+          {r.available>1&&<label>Seats to reserve<select value={seats} onChange={e=>setSeats(+e.target.value)}>
+            {Array.from({length:r.available},(_,i)=><option key={i}>{i+1}</option>)}</select>
+            <small>₹{r.cost} per seat · ₹{r.cost*seats} total. One pickup code covers your party.</small></label>}
           <small>Your response stays anonymous for up to {HOLD_MINUTES} minutes. Other members can respond too. Approval shares names and agreed pickup details and closes conflicting journeys.</small>
           <button className="primary" onClick={() => run("join")}>
             {r.kind === "offer" ? "Request seat" : "Offer a lift"}

@@ -8,16 +8,20 @@ import localRoads from "./local-roads.json"
 import {createDriverMatcher} from "./driver.js"
 import {trackPickup} from "./driver-location.js"
 import {areaPoint,radii} from "./nearby.js"
+import {PlaceSearch} from "./StreetMap.jsx"
 import {day,key} from "./model.js"
 
-export default function Driver({live,alerts,setAlerts,member,list,rides,groupId,limit,context,details,
+export default function Driver({live,request,alerts,setAlerts,member,list,rides,groupId,limit,context,details,
     online,setOnline,refreshing,problem,from,to,setDriveQuery,when,pickupTime,leave,clock=Date.now}) {
   const [nextPickup]=useState(()=>new Date(clock()+19800000+1800000).toISOString())
   const [date,setDate]=useState(live?nextPickup.slice(0,10):when)
   const [time,setTime]=useState(()=>live?nextPickup.slice(11,16):pickupTime)
   const [vehicle,setVehicle]=useState("Car")
   const [horizon,setHorizon]=useState(live?60:2880)
-  const [near,setNear]=useState(false)
+  const [mode,setMode]=useState("route")
+  const [pins,setPins]=useState([null,null])
+  const [cap,setCap]=useState(5)
+  const near=mode==="nearby",road=mode==="road"
   const [radius,setRadius]=useState(1)
   const [fixAt,setFixAt]=useState(null)
   const [route,setRoute]=useState(live?["","",""]: [from,"",to])
@@ -75,11 +79,12 @@ export default function Driver({live,alerts,setAlerts,member,list,rides,groupId,
     return ()=>{close();window.removeEventListener("offline",disconnected)}
   },[online,near,radius])
   function begin(){
+    if(road&&(!pins.every(Boolean)||vehicle!=="Car"))return setMessage("Choose two different mapped stops and Car.")
     if(!near&&(!date||!time||!key(route[0])||!key(route[2])||new Set(stops.map(key)).size!==stops.length))
       return setMessage("Enter different start and destination stops, in travel order.")
     if(document.hidden||!navigator.onLine)return setMessage("Return to this page with a connection and try again.")
     if(near&&!navigator.geolocation)return setMessage("Location unavailable. Choose a planned route.")
-    setDriveQuery(near?null:{gid:member.gid,from:route[0],via:route[1].trim(),to:route[2],kind:"request",date,time})
+    setDriveQuery(near?null:road?{mode,gid:member.gid,kind:"request",vehicle,date,time,pins,cap}:{gid:member.gid,from:route[0],via:route[1].trim(),to:route[2],kind:"request",vehicle,date,time})
     ledger.current=createDispatch(groupId)
     if(!live)setStats({alerts:0,reopened:0})
     setNotice(null)
@@ -105,8 +110,8 @@ export default function Driver({live,alerts,setAlerts,member,list,rides,groupId,
   const ready=online&&!problem&&!refreshing&&(!near||(!!fixAt&&now-fixAt<45000))
   const match=useMemo(()=>online?createDriverMatcher(rides,member,{vehicle,memberships:list,groupId,limit,graph}):null,
     [online,rides,member,vehicle,list,groupId,limit,graph])
-  const options=useMemo(()=>({mode:near?"nearby":"route",fixAt,horizon:near?60:horizon,route:route.filter(s=>key(s)),ignored,earliest:near?0:earliest,maxDetourMinutes:0}),
-    [near,fixAt,horizon,route,ignored,earliest])
+  const options=useMemo(()=>({mode,fixAt,horizon:near?60:horizon,route:route.filter(s=>key(s)),ignored,earliest:near?0:earliest,maxDetourMinutes:0}),
+    [mode,near,fixAt,horizon,route,ignored,earliest])
   const matches=useMemo(()=>ready?match(options,now):[],[ready,match,options,now])
   const deliver=useEffectEvent(()=>{
     if(!online)ledger.current=null
@@ -171,12 +176,18 @@ export default function Driver({live,alerts,setAlerts,member,list,rides,groupId,
         </div>:<>
         <fieldset>
           <legend className="sr-journey">Driving preferences</legend>
-          {live&&<label>Matching mode<select value={near?"nearby":"route"} onChange={e=>setNear(e.target.value==="nearby")}>
-            <option value="route">Planned route</option><option value="nearby">Nearby · no destination</option></select></label>}
+          {live&&<label>Matching mode<select value={mode} onChange={e=>{setMode(e.target.value);setRoute(["","",""]);setPins([null,null]);if(e.target.value==="road")setVehicle("Car")}}>
+            <option value="route">Planned route</option><option value="road">Car route with detours</option><option value="nearby">Nearby · no destination</option></select></label>}
           {near?<><p>Going online sends a rounded area (about 1 km precision) while Drive is visible. Only opted-in requests in {context} for the next hour are shown. Riders never receive your search location.</p>
           <label>Approximate radius<select value={radius} onChange={e=>setRadius(+e.target.value)}>{radii.map(n=><option key={n} value={n}>{n} km</option>)}</select></label></>:<>
           <p>Match passengers between your stops in travel order, within your selected community.</p>
-          {[0,1,2].map(i=><label key={i}>{["Route start","Via (optional)","Route destination"][i]}<input list="stops" maxLength={50} value={route[i]} onChange={e=>setRoute(route.with(i,e.target.value))}/></label>)}
+          {road?<><PlaceSearch request={request} from={route[0]} to={route[2]} apply={(side,name,pin)=>{
+            setRoute(old=>old.with(side==="start"?0:2,name))
+            setPins(old=>old.with(side==="start"?0:1,pin))
+          }}/>
+          <p>{route[0]||"Choose start"} → {route[2]||"Choose destination"}</p>
+          <label>Maximum road detour<select value={cap} onChange={e=>setCap(+e.target.value)}>{[5,10,15].map(n=><option key={n} value={n}>{n} min</option>)}</select></label>
+          <small>Geoapify compares your two public pins with up to three upcoming requests every 30 seconds. No passenger pins appear here.</small></>: [0,1,2].map(i=><label key={i}>{["Route start","Via (optional)","Route destination"][i]}<input list="stops" maxLength={50} value={route[i]} onChange={e=>setRoute(route.with(i,e.target.value))}/></label>)}
           <label>Pickup date<input type="date" min={day()} value={date} onChange={e=>setDate(e.target.value)}/></label>
           <label>Pickup time (IST ±30 min)<input type="time" value={time} onChange={e=>setTime(e.target.value)}/></label>
           <label>Earliest departure<select value={earliest} onChange={e=>setEarliest(+e.target.value)}>
@@ -184,7 +195,7 @@ export default function Driver({live,alerts,setAlerts,member,list,rides,groupId,
           </select></label>
           </>}
           <div className="drive-options">
-            <label>Vehicle<select value={vehicle} onChange={e=>setVehicle(e.target.value)}><option>Car</option><option>Bike</option></select></label>
+            <label>Vehicle<select disabled={road} value={vehicle} onChange={e=>setVehicle(e.target.value)}><option>Car</option><option>Bike</option></select></label>
             {!near&&<label>Leaving within<select value={horizon} onChange={e=>{setHorizon(+e.target.value);if(earliest>=+e.target.value)setEarliest(0)}}>
               <option value="30">30 minutes</option><option value="60">1 hour</option><option value="180">3 hours</option>
               {!live&&<option value="2880">2 days</option>}
@@ -218,7 +229,7 @@ export default function Driver({live,alerts,setAlerts,member,list,rides,groupId,
           <div className="drive-row"><b>{new Date(r.date+"T"+r.time+":00+05:30").toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})} IST</b>
             <span>{r.cost?"₹"+r.cost+" budget":"Free"}</span></div>
           <h3 id={"request-route-"+i}>{r.start} <ArrowRight size={17} aria-label="to"/> {r.end}</h3>
-          <p>{r.vehicle} · {r.viaGroup.co}</p>
+          <p>{r.instant?"Ready now · ":""}{r.vehicle} · {r.viaGroup.co}</p>
           {r.routeFit&&<p>{r.routeFit.exact?"Exact stops":r.routeFit.detourMinutes?"About "+r.routeFit.detourMinutes+" min extra":"On the way"}{!live&&" · Demo roads"}</p>}
           <div className="drive-row"><button aria-describedby={"request-route-"+i} className="drive-link" onClick={()=>setIgnored(new Set(ignored).add(r.id))}>Ignore</button>
             <button aria-describedby={"request-route-"+i} className="primary" onClick={()=>review(r)}>Review request</button></div>

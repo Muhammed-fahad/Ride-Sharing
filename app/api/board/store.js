@@ -1,3 +1,4 @@
+import {detours} from "./detours.js"
 import {pickupDeadline} from "../../trip-progress.js"
 import {privateBoard, privateUpdate} from "../../private-board.js"
 import {commandRows} from "./commands.js";
@@ -284,11 +285,13 @@ export async function allowSearch(db,userId,scope="search") {
 }
 
 // HTTP boundary. Never expose the internal transaction snapshot directly.
-export async function serveBoard(req, db, user, admin, safety = admin) {
-  const policy = {}
+export async function serveBoard(req, db, user, admin, safety = admin, route) {
+  const policy = {route}
   const response = await handleBoard(req,db,user,admin,safety,policy)
   if (!response.ok) return response
-  return result(privateBoard(await response.json(),policy.query))
+  const board=await response.json()
+  if(policy.activityOnly)return result({events:(board.me?.activity||[]).map(x=>x.id)})
+  return result(privateBoard(board,policy.query))
 }
 
 export async function handleBoard(req, db, user, admin, safety = admin, policy) {
@@ -308,10 +311,21 @@ export async function handleBoard(req, db, user, admin, safety = admin, policy) 
     return result({ error: "Invalid action." }, 400);
   if (policy && action.query && ["read","join","reportRide","savePlace","removePlace"].includes(action.op)) {
     if (!await allowSearch(db,user.userId)) return result({error:"Too many searches. Try again in a minute."},429)
+    if(action.query.mode==="road"){
+      if(!policy.route)return result({error:"Road matching unavailable. Choose planned stops."},503)
+      try{
+        const board=await readView(db,user.userId,admin,safety)
+        await detours(board,action.query,async job=>{
+          if(!await allowSearch(db,user.userId,"maps"))throw Error()
+          return policy.route(job)
+        },action.op==="read"?undefined:action.id)
+      }catch{return result({error:"Road estimate unavailable. Retry later or choose planned stops."},503)}
+    }
     if (["read","savePlace","removePlace"].includes(action.op)) policy.query=action.query
   }
   const { userId } = user;
   if (action.op === "read") {
+    if(policy&&action.activityOnly===true)policy.activityOnly=true
     if (action.checkBooking===undefined) return result(await readView(db,userId,admin,safety));
     const ref=action.checkBooking;
     if (typeof ref!=="string" || !requestKey.test(ref)) return result({error:"Invalid booking reference."},400);

@@ -1,3 +1,4 @@
+import {seatsLeft,allowedSeats,reserved} from "./capacity.js"
 import {datesFor} from "./schedule.js"
 import {nearby} from "./nearby.js"
 // The only ride projection for the HTTP API and the demo. Never spread a
@@ -8,8 +9,14 @@ function requireThat(ok, message='Refresh your search. This match is unavailable
   if (!ok) throw Error(message)
 }
 
+export const roadMatches=Symbol("roadMatches")
 function segment(r,q) {
   if (!q || q.gid!==r.p.gid || q.kind!==r.kind || !q.gid)return
+  if(q.mode==="road"){
+    const fit=q[roadMatches]?.get(r.id)
+    if(!fit||!r.allowRouting||fit.revision!==(r.revision??0)||r.occupied?.length||departure(r)<=Date.now())return
+    return {i:0,j:1,start:r.start,end:r.end,date:r.date,time:r.time,durationMinutes:r.durationMinutes??60,roadExtra:fit.extra}
+  }
   if(q.mode==="nearby")return nearby(r,q,Date.now(),departure(r))
   if(q.via&&r.kind==="request"){
     if(![q.from,q.via,q.to].every(x=>typeof x==="string"&&key(x)&&x.length<=50))return
@@ -22,7 +29,7 @@ function segment(r,q) {
       !/^\d{4}-\d\d-\d\d$/.test(q.date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(q.time)) return
   const path=stops(r), names=path.map(key)
   const i=names.indexOf(key(q.from)), j=names.indexOf(key(q.to))
-  if (i<0 || j<=i || r.occupied?.some(([a,b])=>i<b&&j>a)) return
+  if (i<0 || j<=i || !seatsLeft(r,i,j)) return
   const times=[0,...(r.via?[r.viaMinutes]:[]),...(r.via2?[r.via2Minutes]:[]),r.durationMinutes??60]
   if (!Number.isInteger(times[i]) || !Number.isInteger(times[j])) return
   const pickup=departure(r)+times[i]*60000
@@ -44,14 +51,14 @@ export function privateBoard(board,q) {
     if (r.mine||r.joined) {
       const own={...r}
       if (own.occupied) {
-        own.fullyBooked=own.occupied.reduce((sum,[i,j])=>sum+j-i,0)===stops(r).length-1
+        own.fullyBooked=own.occupied.reduce((sum,[i,j])=>sum+j-i,0)===(stops(r).length-1)*(r.capacity??1)
         own.partlyBooked=!own.fullyBooked&&own.occupied.length>0
         delete own.occupied
       }
       if (r.mine&&r.peer&&r.status!=='Confirmed') own.peer=alias(r.peer)
       if (!r.mine&&r.status!=='Confirmed') {
         const {id,kind,vehicle,cost,revision,status,pendingUntil,past,date,time,durationMinutes}=r
-        rides.push({id,kind,vehicle,cost,revision,status,pendingUntil,past,date,time,durationMinutes,
+        rides.push({id,kind,vehicle,cost,revision,...(r.seats?{seats:r.seats}:{}),status,pendingUntil,past,date,time,durationMinutes,
           p:alias(r.p),joined:true,mine:false,limit:0,start:r.from||'Pickup',end:r.to||'Destination'})
       } else rides.push(own)
       continue
@@ -63,6 +70,9 @@ export function privateBoard(board,q) {
     const {start,end,date,time,durationMinutes}=match
     rides.push({id,kind,vehicle,cost,revision,start,end,date,time,durationMinutes,
       p:alias(r.p),limit:0,mine:false,joined:false,past:false,
+      ...(match.roadExtra!=null?{roadExtra:match.roadExtra}:{}),
+      ...(r.instant?{instant:true}:{}),
+      ...(r.kind==="offer"?{available:seatsLeft(r,match.i,match.j)}:{}),
       ...(q.mode==="nearby"?{nearby:true,fixAt:q.fixAt}:{}),
       ...(r.foldingSpace?{foldingSpace:true}:{}),
       partial:start!==r.start||end!==r.end,detourMinutes:r.detourMinutes})
@@ -82,6 +92,10 @@ export function privateUpdate(s,u,a,admin=false,safety=admin) {
   const r=s.rides.find(x=>x.id===a.id)
   if (a.op==='post') {
     requireThat(a.limit===0,'Choose one community only.')
+    if(a.capacity!==undefined)allowedSeats(a.capacity,a.kind==="offer"&&a.vehicle==="Car"?4:1)
+    if(a.instant)requireThat(a.instant===true&&a.kind==="request"&&a.allowNearby===true&&
+      (a.weeks??1)===1&&departure(a)>Date.now()&&departure(a)<=Date.now()+600000,
+      "Use a public pickup pin and a pickup window of up to ten minutes.")
     const dates=datesFor(a.date,a.weeks)
     if(dates.length>1){
       // Validate every occurrence before committing any. A failed date leaves
@@ -92,6 +106,7 @@ export function privateUpdate(s,u,a,admin=false,safety=admin) {
       return
     }
     if(a.foldingSpace)requireThat(a.foldingSpace===true&&a.kind==="offer"&&a.vehicle==="Car","Only car offers can declare folded wheelchair space.")
+    if(a.allowRouting)requireThat(a.allowRouting===true&&a.kind==="request"&&a.vehicle!=="Bike"&&a.pins?.[0]&&a.pins[1],"Choose two public pins for road matching.")
     if(a.allowNearby)requireThat(a.allowNearby===true&&a.kind==='request'&&a.pins?.[0],'Choose a public pickup pin for nearby requests.')
     requireThat(!s.rides.some(x=>!x.archived&&x.owner===u&&x.date===a.date&&x.time===a.time&&
       key(x.start)===key(a.start)&&key(x.end)===key(a.end)),'You already posted this trip. Check My rides.')
@@ -109,8 +124,10 @@ export function privateUpdate(s,u,a,admin=false,safety=admin) {
     requireThat(!s.rides.some(x=>x.parentRide===r.id&&!x.archived&&x.guest===u&&
       (x.status==='Confirmed'||x.pendingUntil>Date.now())),'You already responded to this trip.')
     const {i,j,...trip}=match
-    const child={id:crypto.randomUUID(),parentRide:r.id,legs:[i,j],owner:r.owner,p:r.p,
-      vehicle:r.vehicle,cost:r.cost,kind:r.kind,limit:0,...trip,
+    const seats=allowedSeats(a.seats===undefined?1:a.seats,seatsLeft(r,i,j))
+    const child={id:crypto.randomUUID(),parentRide:r.id,seats,legs:[i,j],owner:r.owner,p:r.p,
+      vehicle:r.vehicle==="Either"&&["Bike","Car"].includes(a.query.vehicle)?a.query.vehicle:r.vehicle,
+      cost:r.cost,kind:r.kind,limit:0,...trip,
       ...(r.foldingSpace?{foldingSpace:true}:{}),
       point:i===0?r.point:trip.start,...(r.pins?{pins:[r.pins[i],r.pins[j]]}:{})}
     s.rides.unshift(child)
@@ -130,8 +147,9 @@ export function privateUpdate(s,u,a,admin=false,safety=admin) {
         segment(parent,{gid:r.p.gid,kind:r.kind,from:r.start,to:r.end,date:r.date,time:r.time}))
       requireThat(!s.rides.some(x=>!x.archived&&x.status==='Confirmed'&&x.parentRide!==parent.id&&
         [x.owner,x.guest].includes(u)&&overlaps(x,parent)),'A confirmed ride conflicts with this trip.')
+      allowedSeats(r.seats??1,seatsLeft(parent,...r.legs))
       run(a)
-      parent.occupied=[...(parent.occupied||[]),r.legs]
+      parent.occupied=[...(parent.occupied||[]),...reserved(r)]
       parent.revision=(parent.revision||0)+1
       return
     }
@@ -139,12 +157,15 @@ export function privateUpdate(s,u,a,admin=false,safety=admin) {
   if (a.op==='cancel'&&r?.parentRide) requireThat(r.status==='Confirmed','Decline this response instead.')
   const release=r?.parentRide&&r.status==='Confirmed'&&['leave','cancel'].includes(a.op)
   run(a)
+  if(a.op==="post"&&a.allowRouting===true)s.rides[0].allowRouting=true
+  if(a.op==="post"&&a.capacity>1)s.rides[0].capacity=a.capacity
+  if(a.op==="post"&&a.instant===true)s.rides[0].instant=true
   if (a.op==="post"&&a.foldingSpace===true)s.rides[0].foldingSpace=true
   if (a.op==="post"&&a.allowNearby===true)s.rides[0].allowNearby=true
   if (release) {
     const parent=s.rides.find(x=>x.id===r.parentRide)
     if (parent) {
-      parent.occupied=(parent.occupied||[]).filter(([i,j])=>i!==r.legs[0]||j!==r.legs[1])
+      parent.occupied=s.rides.filter(x=>x.parentRide===parent.id&&!x.archived&&x.status==="Confirmed").flatMap(reserved)
       parent.revision++
     }
   }
@@ -153,7 +174,7 @@ export function privateUpdate(s,u,a,admin=false,safety=admin) {
     const booked=new Map()
     for(const x of s.rides)if(x.parentRide&&!x.archived&&x.status==='Confirmed'){
       if(!booked.has(x.parentRide))booked.set(x.parentRide,[])
-      booked.get(x.parentRide).push(x.legs)
+      booked.get(x.parentRide).push(...reserved(x))
     }
     for(const x of s.rides)if(x.occupied&&x.occupied.length!==(booked.get(x.id)?.length||0)){
       x.occupied=booked.get(x.id)||[]

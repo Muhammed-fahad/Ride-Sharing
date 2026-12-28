@@ -16,7 +16,7 @@ try{
   assert.equal(await cleanupReady(db),false)
   const now=Date.now()
   for(const [ride,expires] of [["expired",now-1],["active",now+120000]])
-    await db.prepare("INSERT INTO trip_fix VALUES(?, 'session', 'driver','guest', 10,20,?,?)").bind(ride,now-100,expires).run()
+    await db.prepare("INSERT INTO trip_fix(ride,session,driver,rider,lat,lng,sampled,expires) VALUES(?, 'session', 'driver','guest', 10,20,?,?)").bind(ride,now-100,expires).run()
   for(let i=0;i<2;i++){
     const result=await worker.scheduled({cron:"* * * * *"})
     assert.equal(result.outcome,"ok")

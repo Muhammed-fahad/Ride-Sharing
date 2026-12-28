@@ -1,3 +1,4 @@
+import {seatsLeft,reserved} from "./capacity.js"
 import {progress,progressOps,canReportAbsence,pickupDeadline,maxAttempts} from "./trip-progress.js"
 import { publicPins } from "./geo.js"
 import { incidentAction, incidentsView } from "./incidents.js"
@@ -231,7 +232,8 @@ export function update(s,u,a,admin=false,safety=admin,sweepTime){
  check(!r.boardedAt,'This trip already started.')
  check(departure(r)>now,'This ride has departed.')
  check((a.revision??0)===(r.revision||0),'This booking changed. Refresh My rides before taking action.')
- const conflicts=person=>s.rides.some(x=>x!==r&&!x.archived&&x.status==='Confirmed'&&[x.owner,x.guest].includes(person)&&overlaps(x,r))
+ const sharedOffer=x=>r.kind==="offer"&&r.parentRide&&r.parentRide===x.parentRide&&x.owner===r.owner
+ const conflicts=person=>s.rides.some(x=>x!==r&&!(person===r.owner&&sharedOffer(x))&&!x.archived&&x.status==='Confirmed'&&[x.owner,x.guest].includes(person)&&overlaps(x,r))
  if(a.op==='cancel'){
   check(r.owner===u)
   notify(s,r.guest,r,'The poster cancelled the ride')
@@ -257,6 +259,13 @@ export function update(s,u,a,admin=false,safety=admin,sweepTime){
   notify(s,r.guest,r,'Your ride is confirmed')
   for(const x of s.rides){
    if(x===r||x.id===r.parentRide||x.archived||x.status==='Confirmed'||departure(x)<=now||!overlaps(x,r))continue
+   if(sharedOffer(x)&&r.seats&&x.seats){
+    const parent=s.rides.find(p=>p.id===r.parentRide)
+    if(parent?.capacity>1&&x.guest!==r.guest){
+     const after={...parent,occupied:[...(parent.occupied||[]),...reserved(r)]}
+     if(seatsLeft(after,...x.legs)>=x.seats)continue
+    }
+   }
    if([u,r.guest].includes(x.owner)){
     x.archived=true;notify(s,x.owner,x,'Overlapping post closed');notify(s,x.guest,x,'Post closed due to a conflicting booking')
    }else if([u,r.guest].includes(x.guest)){

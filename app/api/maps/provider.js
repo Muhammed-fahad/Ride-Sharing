@@ -38,7 +38,7 @@ export function normalize(job,body){
     if(metres(points[0],job.points[i])>500||metres(points.at(-1),job.points[i+1])>500)throw Error()
     return points
   })
-  return {legs,km:(distance/1000).toFixed(1),minutes:Math.ceil(time/60)}
+  return {legs,seconds:time,km:(distance/1000).toFixed(1),minutes:Math.ceil(time/60)}
 }
 export async function provider(job,key,request=fetch){
   const operation=job.points?"route":"suggest"

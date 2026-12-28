@@ -64,6 +64,7 @@ try{
   await driver.getByPlaceholder("Destination",{exact:true}).fill(query.to)
   await driver.getByPlaceholder("e.g. Main gate, visitor pickup").fill("Secret gate")
   await click(driver,"Continue")
+  await driver.getByLabel("Passenger seats").selectOption("3")
   await driver.getByLabel("Repeat").selectOption("2")
   await driver.getByLabel(/Contribution per seat/).fill("40")
   await driver.getByLabel("Room for a folded wheelchair").check()
@@ -96,13 +97,34 @@ try{
   console.log("Spelling correction, group isolation and saving a place passed")
   await rider.locator(".trip").click()
   assert.doesNotMatch(await rider.locator('[role="dialog"]').innerText(),/Secret gate|Test driver/)
+  await rider.getByLabel("Seats to reserve").selectOption("2")
+  await rider.getByText(/₹80 total/).waitFor()
   await click(rider,"Request seat")
   await rider.locator(".trip").filter({hasText:"Pending"}).waitFor()
   await driver.evaluate(()=>window.dispatchEvent(new Event("focus")))
   await driver.locator(".trip").filter({hasText:"Pending"}).click()
+  await driver.getByText("2 passenger seats · ₹80 total").waitFor()
+  await rider.evaluate(()=>{
+    window.testAlerts=[]
+    Object.defineProperty(window,"Notification",{value:class {
+      static permission="granted"
+      constructor(title,options){window.testAlerts.push([title,options.body])}
+      close(){}
+    }})
+    Object.defineProperty(document,"hidden",{configurable:true,value:true})
+  })
+  await rider.getByLabel(/Trip alerts while/).check()
   await click(driver,"Accept response")
   await driver.locator(".trip").filter({hasText:"Confirmed"}).waitFor()
-  await rider.evaluate(()=>window.dispatchEvent(new Event("focus")))
+  await rider.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")))
+  await rider.waitForFunction(()=>window.testAlerts.length===1)
+  assert.deepEqual(await rider.evaluate(()=>window.testAlerts),[["Wayfolk","Open My rides to see an update."]])
+  await rider.evaluate(()=>{
+    delete document.hidden
+    document.dispatchEvent(new Event("visibilitychange"))
+  })
+  await rider.getByLabel(/Trip alerts while/).uncheck()
+  console.log("Hidden-tab approval alert delivered without booking details")
   await rider.locator(".trip").filter({hasText:"Confirmed"}).click()
   await rider.getByRole("dialog").getByText(/Secret gate/).first().waitFor()
   await click(rider,"Withdraw from ride")
@@ -110,8 +132,8 @@ try{
   assert.equal((await read("rider",{op:"read",query})).rides.filter(r=>!r.joined).length,1)
   assert.deepEqual(errors,[])
   console.log("Pending, approval, pickup disclosure, withdrawal and seat reopening passed")
-  const pickup=new Date(Date.now()+19800000+12*60000).toISOString()
-  const post={op:"post",kind:"request",start:query.from,end:query.to,point:"Public stop",allowNearby:true,pins:[[12.971,77.594],[12.94,77.62]],
+  const pickup=new Date(Date.now()+19800000+9*60000).toISOString()
+  const post={op:"post",kind:"request",start:query.from,end:query.to,point:"Public stop",instant:true,allowNearby:true,pins:[[12.971,77.594],[12.94,77.62]],
     date:pickup.slice(0,10),time:pickup.slice(11,16),vehicle:"Car",limit:0,cost:0}
   for(const [user,activeId] of [["rider","a"],["outside","b"]]){
     const res=await api(user,JSON.stringify({...post,activeId}))
@@ -130,6 +152,7 @@ try{
   await click(driver,"Go online")
   await driver.locator(".drive-feed article").first().waitFor({timeout:15000})
   assert.equal(await driver.locator(".drive-feed article").count(),1)
+  await driver.getByText(/Ready now · Car/).first().waitFor()
   await click(driver,"Go offline")
   await driver.getByLabel("Matching mode").selectOption("route")
   console.log("Destination-free GPS matching isolated one community")
@@ -177,12 +200,14 @@ try{
   await click(rider,"I’m on board")
   await driver.context().grantPermissions(["geolocation"])
   await driver.context().setGeolocation({latitude:12.971,longitude:77.594,accuracy:20})
+  await driver.getByLabel(/Allow passenger ETA/).check()
   await click(driver,"Share my location")
   await driver.getByText(/Sharing approximate location/).waitFor()
   await click(driver,"Estimate to destination")
   await driver.getByText(/about 13 min by car/).waitFor()
   await click(rider,"Watch driver")
   await rider.getByText(/Approximate driver location/).waitFor()
+  await rider.getByText(/Estimated time to destination · 13 min/).waitFor()
   // Leaving the foreground withdraws consent, even if the passenger keeps watching.
   const stopped=driver.waitForResponse(r=>r.url().endsWith("/api/maps")&&r.request().postDataJSON().op==="stop")
   await driver.evaluate(()=>window.dispatchEvent(new Event("pagehide")))
@@ -191,6 +216,7 @@ try{
   await rider.getByText(/Waiting for the driver/).waitFor()
   await click(driver,"Share my location")
   await driver.getByText(/Sharing approximate location/).waitFor()
+  assert.equal(await rider.getByText(/Estimated time to destination/).count(),0)
   await click(driver,"Complete trip")
   for(const page of [driver,rider]){
     await page.locator(".wf-progress").getByText("Completed",{exact:true}).waitFor()

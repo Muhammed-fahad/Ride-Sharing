@@ -133,3 +133,66 @@ test("a lost pickup response leaves no code-derived intent in tab storage",async
   assert.equal(attempts[0],attempts[1])
   assert.ok(!slots.some(s=>s.startsWith("wayfolk-intent-")))
 })
+
+test("car parties reserve capacity across every leg and release only their own seats",t=>{
+  t.mock.method(Date,"now",()=>start-600000)
+  const s=state()
+  const car={...trip,kind:"offer",capacity:3,via:"Market",viaMinutes:25,detourMinutes:5,pins:undefined}
+  for(const capacity of [0,1.1,5,"3",null])assert.throws(()=>privateUpdate(s,"owner",{...car,capacity}))
+  for(const invalid of [{vehicle:"Bike"},{kind:"request"}])assert.throws(()=>privateUpdate(s,"owner",{...car,...invalid}))
+  privateUpdate(s,"owner",car)
+  const parent=s.rides[0],query={gid:"g",kind:"offer",from:"School",to:"Park",date:trip.date,time:trip.time}
+  const join=(u,seats,to="Park")=>privateUpdate(s,u,{op:"join",id:parent.id,activeId:"g",revision:parent.revision,seats,from:"School",to,query:{...query,to}})
+  const approve=r=>privateUpdate(s,"owner",{op:"approve",id:r.id,revision:r.revision})
+  for(const count of [0,4,-1,"1",null])assert.throws(()=>join("passenger",count))
+  const pair=join("passenger",2,"Market"),single=join("other",1)
+  approve(pair)
+  assert.equal(read(s,query,"owner").find(r=>r.id===parent.id).partlyBooked,true)
+  approve(single)
+  assert.equal(parent.occupied.length,3)
+  privateUpdate(s,"passenger",{op:"leave",id:pair.id,revision:pair.revision})
+  assert.equal(parent.occupied.length,1)
+  assert.equal(read(s,query).find(r=>r.id===parent.id).available,2)
+  assert.throws(()=>join("passenger",3))
+  approve(join("passenger",2))
+  assert.equal(read(s,query,"owner").find(r=>r.id===parent.id).fullyBooked,true)
+})
+
+test("instant dispatch requires active consent and a short public pickup window",t=>{
+  t.mock.method(Date,"now",()=>start-600000)
+  const s=state(),post={...trip,allowNearby:true,instant:true}
+  for(const invalid of [{weeks:2},{allowNearby:false},{pins:undefined},{time:"12:01"},{kind:"offer"}])
+    assert.throws(()=>privateUpdate(s,"owner",{...post,...invalid}))
+  privateUpdate(s,"owner",post)
+  const [match]=read(s,{mode:"nearby",gid:"g",kind:"request",area:[12.97,77.6],fixAt:Date.now(),vehicle:"Car",radius:1})
+  assert.equal(match.instant,true)
+  assert.equal(match.point,undefined)
+})
+
+test("intercity road comparison is opt-in, forward only and uses seconds before rounding",async t=>{
+  const {detours}=await import("../app/api/board/detours.js")
+  const {view}=await import("../app/model.js")
+  t.mock.method(Date,"now",()=>start-600000)
+  const s=state()
+  const q={mode:"road",gid:"g",kind:"request",pins:[[13,77.6],[11.7,78.1]],date:trip.date,time:trip.time,vehicle:"Car",cap:5}
+  const post={...trip,pins:[[12.74,77.7],[11.96,78]],allowRouting:true}
+  privateUpdate(s,"owner",post)
+  privateUpdate(s,"other",{...post,pins:post.pins.toReversed()})
+  const board=view(s,"passenger"), calls=[]
+  const route=async job=>{
+    calls.push(job.points.length)
+    return {seconds:job.points.length===2?10000:10300,legs:[q.pins]}
+  }
+  await detours(board,{...q,gid:"h"},route)
+  assert.equal(calls.length,0)
+  assert.deepEqual(read(s,{...q,roadExtra:0}),[])
+  await detours(board,q,route)
+  assert.deepEqual(calls,[2,4])
+  const rows=read(s,q)
+  assert.equal(rows.length,1)
+  assert.equal(rows[0].roadExtra,5)
+  assert.doesNotMatch(JSON.stringify(rows),/pins|Private gate|owner/)
+  assert.deepEqual(read(s,JSON.parse(JSON.stringify(q))),[])
+  await detours(board,q,async job=>({...await route(job),seconds:job.points.length===2?10000:10301}))
+  assert.deepEqual(read(s,q),[])
+})

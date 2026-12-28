@@ -12,7 +12,7 @@ try{
   source.exec(`INSERT INTO board VALUES(1,'{}',7);
     INSERT INTO community_records VALUES('rides/example','{"status":"Confirmed"}');
     INSERT INTO mobile_verification(account,challenge,verified_until) VALUES('driver','old',999999);
-    INSERT INTO trip_cleanup VALUES(1,1000); INSERT INTO trip_fix VALUES('example','token','driver','rider',10,20,1000,46000);`)
+    INSERT INTO trip_cleanup VALUES(1,1000); INSERT INTO trip_fix(ride,session,driver,rider,lat,lng,sampled,expires) VALUES('example','token','driver','rider',10,20,1000,46000);`)
   const file=join(work,"snapshot.sqlite")
   await backup(source,file)
   source.exec("DELETE FROM community_records;UPDATE board SET version=8")

@@ -9,6 +9,8 @@ export default function TripSharing({ride,request}){
   const driver=ride.kind==="offer"?ride.mine:ride.joined
   const [enabled,allow]=useState(false),[active,set]=useState(false)
   const [message,say]=useState(""),[point,mark]=useState(null)
+  const [routeConsent,consent]=useState(false)
+  const [canRoute,permit]=useState(false)
   const id=ride.id
   const start=departure(ride),end=start+ride.durationMinutes*60000
   useEffect(()=>{
@@ -31,7 +33,7 @@ export default function TripSharing({ride,request}){
       window.removeEventListener("pagehide",stop)
     }
     function stop(){
-      finish();mark(null);set(false)
+      finish();mark(null);set(false);consent(false)
       say(driver?"Sharing stopped. A previously sent fix can remain visible for up to 45 seconds.":"Live view closed.")
     }
     function hidden(){if(document.hidden)stop()}
@@ -47,7 +49,8 @@ export default function TripSharing({ride,request}){
         const remaining=result.ttl-(Date.now()-before)
         clearTimeout(expiry)
         if(result.point&&remaining>0){
-          mark(result.point);say("Approximate driver location · checking every 10 seconds")
+          permit(result.routeConsent===true)
+          mark(previous=>previous?.[0]===result.point[0]&&previous[1]===result.point[1]?previous:result.point);say("Approximate driver location · checking every 10 seconds")
           expiry=setTimeout(()=>{mark(null);say("Waiting for a fresh location.")},remaining)
         }else{mark(null);say("Waiting for the driver to share a fresh location.")}
         timer=setTimeout(watch,10000)
@@ -55,7 +58,7 @@ export default function TripSharing({ride,request}){
     }
     async function begin(){
       try{
-        session=(await mapsCall(request,{op:"begin",id})).session
+        session=(await mapsCall(request,{op:"begin",id,routeConsent})).session
         if(closed)return revoke()
         cancel=trackPickup(navigator.geolocation,async(p,time)=>{
           try{
@@ -78,11 +81,14 @@ export default function TripSharing({ride,request}){
     if(driver)begin()
     else watch()
     return finish
-  },[active,driver,end,id,request,start])
+  },[active,driver,end,id,request,start,routeConsent])
   if(!enabled)return null
   return <div className="wf-share">
     <small>{driver?"Share rounded GPS with this confirmed passenger. Wayfolk stores the latest fix for up to 45 seconds of viewing. Map tiles can reveal the area to OpenStreetMap. Start while parked.":"The driver can share an approximate location for this booking."} Available from 15 minutes before pickup until scheduled arrival. Leaving this view stops updates.</small>
-    <button type="button" onClick={()=>{set(!active);mark(null);say(!active?"Connecting…":driver?"Stopped. The last fix expires within 45 seconds.":"")}}>
+    {driver&&!active&&ride.vehicle==="Car"&&ride.pins?.some(Boolean)&&<label><input type="checkbox" checked={routeConsent} onChange={e=>consent(e.target.checked)}/> Allow passenger ETA for this session. Geoapify will receive rounded locations and the relevant stop pin while the passenger watches.</label>}
+    {!driver&&active&&point&&canRoute&&ride.vehicle==="Car"&&ride.pins?.[ride.boardedAt?1:0]&&
+      <LiveEstimate key={ride.boardedAt?"drop":"pickup"} request={request} point={point} target={ride.pins[ride.boardedAt?1:0]} label={ride.boardedAt?"destination":"pickup"}/>}
+    <button type="button" onClick={()=>{permit(false);if(active)consent(false);set(!active);mark(null);say(!active?"Connecting…":driver?"Stopped. The last fix expires within 45 seconds.":"")}}>
       {driver?(active?"Stop sharing":"Share my location"):(active?"Close live view":"Watch driver")}</button>
     <small role="status">{message}</small>
     {driver&&active&&point&&ride.vehicle==="Car"&&ride.pins?.[ride.boardedAt?1:0]&&
@@ -108,4 +114,29 @@ function Estimate({point,target,request,label}){
     <button type="button" disabled={sample?.point===point&&!result} onClick={()=>{show("");choose({point,target})}}>Estimate to {label}</button>
     {sample?.point===point&&<small role="status">{result||"Checking road time…"}</small>}
   </>
+}
+
+
+function LiveEstimate({point,target,request,label}){
+  const [estimate,show]=useState(null)
+  const [lat,lng]=target
+  useEffect(()=>{
+    const ctrl=new AbortController()
+    let timer
+    async function refresh(){
+      try{
+        const result=await mapsCall(request,{op:"route",points:[point,[lat,lng]]},ctrl.signal)
+        if(ctrl.signal.aborted)return
+        const arrival=new Date(Date.now()+result.minutes*60000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"})
+        show({point,text:result.minutes+" min · around "+arrival+" IST"})
+      }catch{
+        if(ctrl.signal.aborted)return
+        show({point,text:"Road estimate unavailable. Retrying…"})
+      }
+      timer=setTimeout(refresh,30000)
+    }
+    refresh()
+    return ()=>{ctrl.abort();clearTimeout(timer)}
+  },[point,lat,lng,request])
+  return <p role="status">Estimated time to {label} · {estimate?.point===point?estimate.text:"Checking roads…"}</p>
 }

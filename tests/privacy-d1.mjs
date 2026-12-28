@@ -104,6 +104,55 @@ try {
  await call('outsider',{...weekly,date:day(3),weeks:2},400)
  assert.equal((await read('outsider')).length,3)
  console.log('Weekly D1 publish, retry and conflict rollback passed')
+ // Two competing parties each need two of three seats. Only one approval can commit.
+ const groupPost={...post,activeId:"h",capacity:3,date:day(6)}
+ const [pool]=(await call("owner",groupPost)).filter(r=>r.capacity===3)
+ const groupQuery={...q,gid:"h",date:groupPost.date}
+ const party={...join,activeId:"h",id:pool.id,query:groupQuery,seats:2}
+ const pendingParties=[]
+ for(const user of ["second","third"]){
+   const rides=await call(user,party)
+   pendingParties.push(rides.find(r=>r.status==="Pending"&&r.seats===2))
+ }
+ const responses=await Promise.all(pendingParties.map(r=>serveBoard(new Request("https://example.test/api/board",{
+   method:"POST",headers:{"x-wayfolk":"1"},body:JSON.stringify({op:"approve",id:r.id,revision:r.revision})}),db,{userId:"owner"},false)))
+ assert.equal(responses.filter(res=>res.ok).length,1)
+ assert.ok(responses.some(res=>[400,409].includes(res.status)))
+ const findPool=async()=> (await read("outsider",groupQuery)).find(r=>r.id===pool.id)
+ const remaining=await findPool()
+ assert.equal(remaining.available,1)
+ await call("outsider",{...party,revision:remaining.revision},400)
+ const [winner]=(await read("owner")).filter(r=>r.parentRide===pool.id&&r.status==="Confirmed")
+ await call("owner",{op:"cancel",id:winner.id,revision:winner.revision})
+ assert.equal((await findPool()).available,3)
+ const alerts=await serveBoard(new Request("https://example.test/api/board",{method:"POST",
+   headers:{"x-wayfolk":"1"},body:JSON.stringify({op:"read",activityOnly:true})}),db,{userId:"owner"},false)
+ const updates=await alerts.json()
+ assert.deepEqual(Object.keys(updates),["events"])
+ assert.ok(updates.events.length>0)
+ assert.doesNotMatch(JSON.stringify(updates),/Private |School|Market|Secret gate/)
+ console.log("Competing parties, cancellation, seat restoration and restricted alert polling passed")
+ const roadPost={...post,kind:"request",activeId:"i",via:"",viaMinutes:undefined,detourMinutes:undefined,date:day(4),
+   pins:[[12.74,77.7],[11.96,78]],allowRouting:true}
+ const [roadRide]=(await call("third",roadPost)).filter(r=>r.allowRouting)
+ const roadQuery={mode:"road",gid:"i",kind:"request",date:roadPost.date,time:"10:00",
+   vehicle:"Car",cap:5,pins:[[13,77.6],[11.7,78.1]]}
+ let routeCalls=0
+ async function roadCall(action){
+   const res=await serveBoard(new Request("https://example.test/api/board",{method:"POST",
+     headers:{"x-wayfolk":"1"},body:JSON.stringify(action)}),db,{userId:"second"},false,false,
+     async job=>{routeCalls++;return {seconds:job.points.length===2?10000:10251,legs:[roadQuery.pins]}})
+   const result=await res.json()
+   assert.equal(res.status,200,result.error)
+   return result.rides
+ }
+ const roadMatch=(await roadCall({op:"read",query:roadQuery})).find(r=>r.id===roadRide.id)
+ assert.equal(roadMatch.roadExtra,5)
+ assert.doesNotMatch(JSON.stringify(roadMatch),/Private |pins|Secret gate/)
+ const roadResponse=await roadCall({op:"join",activeId:"i",query:roadQuery,id:roadRide.id,revision:roadMatch.revision,from:"School",to:"Park"})
+ assert.ok(roadResponse.some(r=>r.joined&&r.status==="Pending"&&r.date===roadPost.date))
+ assert.equal(routeCalls,4)
+ console.log("D1 road match rechecked before response and protected public pins")
  for(let i=0;i<24;i++)await read('rate-test',q)
  await call('rate-test',{op:'read',query:q},429)
  assert.deepEqual(await read('rate-test'),[])

@@ -5,7 +5,7 @@ export function datesFor(date,weeks=1) {
   if(!Number.isFinite(first)||new Date(first).toISOString().slice(0,10)!==date)throw Error("Choose a valid date.")
   return Array.from({length:weeks},(_,i)=>new Date(first+i*604800000).toISOString().slice(0,10))
 }
-export function soon(now=Date.now()) {
-  const local=new Date(now+19800000+15*60000).toISOString()
+export function soon(now=Date.now(),minutes=15) {
+  const local=new Date(now+19800000+minutes*60000).toISOString()
   return {date:local.slice(0,10),time:local.slice(11,16)}
 }

@@ -1110,6 +1110,7 @@ function Ride({ request, r, act, from, to, data, live, busy, language }) {
         <div><dt>Visible to</dt><dd>{r.p.co} only</dd></div>
       </dl>
       {r.seats&&r.kind==="offer"&&<p>{r.seats} passenger seat{r.seats>1?"s":""} · ₹{r.cost*r.seats} total</p>}
+      {!r.mine&&!r.joined&&<small>Wayfolk charges no fees or cancellation penalty. Agree on any shared cost before travelling.</small>}
       {r.capacity>1&&<p>{r.capacity} passenger seats per leg</p>}
       {r.status==="Pending" && <p role="status">Awaiting approval until {new Date(r.pendingUntil).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})} IST. No seat is reserved until approval.</p>}
       {r.peer && (

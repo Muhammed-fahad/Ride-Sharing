@@ -1,10 +1,30 @@
 "use client";
 import React from "react";
-import {categories} from "./incidents.js";
+import {referenceText,contribution} from "./contribution.js";
+import {categories,costIssue} from "./incidents.js";
 
 export function ReportRide({ride, data, act, live, busy}) {
   if (ride.mine && !ride.peer) return null;
-  const existing=data.incidents.find(c=>c.mine && c.rideId===ride.id && c.status!=="Resolved");
+  const booked=ride.parentRide && ride.status==="Confirmed" && (ride.mine||ride.joined);
+  return <>
+    {booked && <details className="ride-report">
+      <summary>Cost breakdown and support</summary>
+      <p>{referenceText(contribution(ride))}</p>
+      <p>Wayfolk collects ₹0. No platform or cancellation fees. Confirm the amount together, especially for part of a route. This is not proof of payment.</p>
+      <ReportForm {...{ride,data,act,live,busy}} billing/>
+    </details>}
+    <ReportForm {...{ride,data,act,live,busy}}/>
+  </>
+}
+
+function ReportForm({ride,data,act,live,busy,billing=false}) {
+  const existing=data.incidents.find(c=>c.mine && c.rideId===ride.id && c.status!=="Resolved" && (c.category===costIssue)===billing);
+  if(billing) return existing ? <p>Contribution dispute · {existing.status}</p> :
+    <>
+      <small>{live?"Your booking amount will be shared with eligible reviewers. No refund is issued automatically.":"Demo only. No support request will be sent."}</small>
+      <button type="button" className="outline" disabled={busy} onClick={()=>act(
+        {op:"reportRide",id:ride.id,category:costIssue}, "Dispute saved in My rides")}>Dispute contribution</button>
+    </>;
   if(existing) return <p>Your report · {existing.status}</p>;
   return <details className="ride-report">
     <summary>Report this ride</summary>
@@ -17,7 +37,7 @@ export function ReportRide({ride, data, act, live, busy}) {
       <label>Reason for reporting
         <select required name="category" defaultValue="">
           <option value="" disabled>Choose a reason</option>
-          {categories.map(c=><option key={c}>{c}</option>)}
+          {categories.filter(c=>c!==costIssue).map(c=><option key={c}>{c}</option>)}
         </select>
       </label>
       <button disabled={busy} className="outline">Submit report</button>
@@ -32,6 +52,7 @@ export function Reports({data,act,busy}) {
     {data.incidents.map(c=><article key={c.id}>
       <div><b>{c.category}</b> · {c.status}
         <small>{c.mine?"Your report":"Safety review"} · Case {c.id.slice(0,8)} · {new Date(c.createdAt).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"})}</small>
+        {c.quote && <small>{referenceText(c.quote)} · No payment processed by Wayfolk</small>}
         <small>Ride reference {c.rideId.slice(0,8)}</small>
       </div>
       <CaseActions c={c} act={act} busy={busy}/>

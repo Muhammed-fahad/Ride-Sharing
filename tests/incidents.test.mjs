@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { update, view, day } from "../app/model.js";
 import { sync } from "../app/directory.js";
-import { categories } from "../app/incidents.js";
+import { categories,costIssue } from "../app/incidents.js";
 
 function board() {
   const users = {}, links = [];
@@ -109,4 +109,25 @@ test("Participants cannot read or resolve another person's case even after cance
   }
   update(s,"other",review,true)
   assert.equal(view(s,"steward").incidents[0].status,"Reviewing")
+})
+
+test("Disputes preserve the server quote, allow parallel safety reports and exclude the counterparty",()=>{
+  const {s,report}=board()
+  const dispute={...report,category:costIssue,quote:{total:1}}
+  assert.throws(()=>update(s,"member",dispute))
+  update(s,"member",{op:"join",activeId:"g",id:report.id,from:"A",to:"B"})
+  const ride=s.rides[0]
+  Object.assign(ride,{parentRide:"listing",cost:95,seats:2,status:"Confirmed"})
+  update(s,"member",dispute)
+  assert.throws(()=>update(s,"member",dispute))
+  update(s,"member",report)
+  ride.cost=50
+  const ticket=view(s,"other",true).incidents.find(c=>c.category===costIssue)
+  assert.equal(ticket.quote.total,190)
+  assert.equal(view(s,"poster",true).incidents.length,0)
+  const action={op:"reviewIncident",fid:ticket.id,action:"claim",revision:0}
+  assert.throws(()=>update(s,"poster",action,true))
+  update(s,"other",action,true)
+  update(s,"other",{...action,action:"resolve",revision:1},true)
+  assert.equal(view(s,"member").incidents.find(c=>c.id===ticket.id).status,"Resolved")
 })

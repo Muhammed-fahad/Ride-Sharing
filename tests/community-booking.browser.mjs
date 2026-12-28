@@ -253,6 +253,15 @@ try{
     await page.locator(".wf-progress").getByText("Completed",{exact:true}).waitFor()
     assert.equal(await page.locator(".wf-share").count(),0)
     await page.getByLabel("Rate the other member").waitFor()
+    await page.getByText("Cost breakdown and support").click()
+    await page.getByText("Passenger budget · ₹0",{exact:true}).waitFor()
+    if(page===rider){
+      await click(page,"Dispute contribution")
+      await page.getByText("Cost breakdown and support").waitFor({state:"hidden"})
+      await page.locator(".trip").filter({hasText:"Completed"}).first().click()
+      await page.getByText("Cost breakdown and support").click()
+      await page.getByText("Contribution dispute · Open",{exact:true}).waitFor()
+    }
     await click(page,"Close")
     await page.locator(".trip").filter({hasText:"Completed"}).waitFor()
   }

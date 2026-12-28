@@ -79,6 +79,16 @@ GitHub dev only. Local tests use synthetic accounts and simulated providers. The
 | 15-02 | app/Safety.jsx and app/trust.js add driver review, private preset updates, reciprocal blocking, shared-leg checks and completed-trip ratings. tests/sprint15.test.mjs and tests/privacy-d1.mjs exercise role separation, expiry, revocation, blocking and account cleanup. tests/reviewers.mjs covers escalation. | Conduct an in-person review drill. Vehicle type alone cannot prevent substitution. Assess repeat registration abuse and operating procedures for appeals. No telephone relay is provided. |
 | 15-03 | app/TripSharing.jsx and app/deviation.js implement consent-based car route checks. tests/community-booking.browser.mjs checks the dialler link, ratings and contact code. tests/privacy-d1.mjs exercises limited sharing, revocation and deletion. tests/scheduled-drill.mjs and tests/restore-drill.mjs check cleanup and restore. | Test real road thresholds, physical phones, consent withdrawal and end-to-end deletion including backup reconciliation. Run a supervised safety exercise without calling emergency services. No background deviation monitor. |
 
+## Sprint 16 development evidence · 28 December 2026
+
+Partial on dev. Node 24 verification passed 246 unit tests, local D1, load, build, restore and cleanup checks. tests/community-booking.browser.mjs passed in Chromium with two synthetic participants viewing a completed trip budget and a passenger reopening the saved dispute. All Sprint 13–15 acceptance gates remain in force. The application collects no money. A passenger budget and a listed seat price are proposals. Neither establishes an agreed charge or proves payment.
+
+| ID | Implementation and local evidence | Remaining acceptance |
+|---|---|---|
+| 16-01 | app/contribution.js and app/Reports.jsx distinguish seat totals, budgets and missed pickups. tests/sprint16.test.mjs exercises offline INR fixtures in scripts/settlement-simulation.mjs, including duplicate delivery, failure, retry, late capture, cancellation and full reversal. | No provider connected. Agree on segment pricing, mutual amount confirmation, cancellations and who receives funds. Verify a provider sandbox, authenticated callbacks, persistent transaction records, receipts, earnings, refunds and statement reconciliation before paid operation. |
+| 16-02 | app/incidents.js stores a server-derived dispute amount independently of safety reports. tests/incidents.test.mjs covers authorization, concurrent categories, duplicate prevention and independent resolution. | Existing eligible reviewers handle disputes. Validate dedicated support access, cancelled-trip intake, resolution reasons, service levels and transaction monitoring. Closing a case cannot transfer money. |
+| 16-03 | No payment endpoints, credentials or payment links added. | Obtain operating-area review of transport, insurance, tax, eligibility, fee model, terms, consent and record retention. Record decisions and verify enforcement before a pilot. |
+
 ## Follow-up scope and acceptance
 
 These items remain open. Each row identifies the milestone responsible for extending and rechecking the current work.

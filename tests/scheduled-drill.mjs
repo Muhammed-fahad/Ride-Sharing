@@ -4,6 +4,7 @@ import {Miniflare} from "miniflare"
 import {readFileSync,readdirSync} from "node:fs"
 
 const config=JSON.parse(readFileSync("dist/server/wrangler.json","utf8"))
+assert.deepEqual(config.triggers?.crons,["* * * * *"],"Missing one-minute cleanup trigger in built worker config")
 const mf=new Miniflare({
   modules:["index.js",...readdirSync("dist/server",{recursive:true}).filter(f=>f.endsWith(".js")&&f!=="index.js")].map(f=>({type:"ESModule",path:"dist/server/"+f})),
   compatibilityDate:config.compatibility_date,compatibilityFlags:config.compatibility_flags,d1Databases:["DB"]})

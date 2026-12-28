@@ -1164,7 +1164,7 @@ function Ride({ request, r, act, from, to, data, live, busy, language }) {
       )}
       </>}
       {live&&<SafetyRide {...{data,r,act,busy}}/>}
-      <ReportRide ride={r} {...{data,act,live,busy}}/>
+      <ReportRide key={"report-"+r.id} ride={r} {...{data,act,live,busy,request}}/>
     </>
   );
 }

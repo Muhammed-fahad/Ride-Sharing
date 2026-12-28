@@ -97,7 +97,7 @@ function viewQuery(db, userId, admin, safety) {
   return db.prepare(query).bind(userId, admin ? 1 : 0, day(), safety ? 1 : 0);
 }
 
-async function readView(db, userId, admin, safety) {
+export async function readView(db, userId, admin, safety) {
   const {results} = await viewQuery(db,userId,admin,safety).all();
   return view(hydrate(results).state, userId, admin, safety);
 }

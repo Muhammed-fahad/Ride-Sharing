@@ -1,3 +1,4 @@
+import {settle} from "./settlement.js"
 import {pushConfig} from "./push.js"
 import {provider} from "../maps/provider.js"
 import { observe } from "../telemetry.js";
@@ -27,6 +28,15 @@ async function serve(req,span) {
     viewer=Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,"0")).join("")
   }
   if(previous&&previous!==viewer)return new Response(null,{status:401})
+  if(req.headers.get("X-Wayfolk-Test-Settlement")==="1"){
+    if(!previous||!viewer||Number(req.headers.get("Content-Length"))>512)return new Response(null,{status:403})
+    try{
+      const raw=await req.text()
+      if(raw.length>512)return new Response(null,{status:413})
+      const result=await settle(env,user.userId,JSON.parse(raw))
+      return Response.json(result||{},{status:result?200:403,headers:{"X-Wayfolk-Viewer":viewer}})
+    }catch{return new Response(null,{status:503})}
+  }
   const digest = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(user.email.trim().toLowerCase()),

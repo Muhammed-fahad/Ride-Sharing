@@ -1,3 +1,5 @@
+import {fixture} from "./test-gateway.mjs"
+import {settle} from "../app/api/board/settlement.js"
 import {subscription} from "../app/api/board/push.js"
 import {manageDevice} from "../app/api/tracker/session.js"
 // Local-only pilot. Separate browser contexts use synthetic identities and real
@@ -18,6 +20,7 @@ try{
   for(const f of readdirSync("drizzle").sort().filter(f=>f.endsWith(".sql")))
     for(const sql of readFileSync("drizzle/"+f,"utf8").split("--> statement-breakpoint"))
       if(sql.trim())await db.prepare(sql.trim()).run()
+  const gateway=fixture(db)
   const s={users:{},dir:[],links:[],flags:[],rides:[]}
   for(const id of ["a","b","c","d","e"]){
     s.dir.push({id,co:id==="a"?"Gopalan School":"Club "+id,type:"School",area:"Whitefield",aliases:[],status:"Approved"})
@@ -62,6 +65,10 @@ try{
     })
     await page.route("**/api/board",async r=>{
       const req=r.request()
+      if(req.headers()["x-wayfolk-test-settlement"]){
+        const result=await settle(gateway.env,userId,req.postDataJSON(),gateway.send)
+        return r.fulfill({json:result||{},status:result?200:403})
+      }
       const res=await api(userId,req.postData(),req.headers())
       if(!res.ok)errors.push([req.postDataJSON().op,res.status])
       await r.fulfill({status:res.status,json:await res.json()})
@@ -156,7 +163,7 @@ try{
   console.log("Pending, approval, pickup disclosure, withdrawal and seat reopening passed")
   const pickup=new Date(Date.now()+19800000+9*60000).toISOString()
   const post={op:"post",kind:"request",start:query.from,end:query.to,point:"Public stop",instant:true,allowNearby:true,pins:[[12.971,77.594],[12.94,77.62]],
-    date:pickup.slice(0,10),time:pickup.slice(11,16),vehicle:"Car",limit:0,cost:0}
+    date:pickup.slice(0,10),time:pickup.slice(11,16),vehicle:"Car",limit:0,cost:75}
   for(const [user,activeId] of [["rider","a"],["outside","b"]]){
     const res=await api(user,JSON.stringify({...post,activeId}))
     assert.equal(res.status,200)
@@ -254,8 +261,16 @@ try{
     assert.equal(await page.locator(".wf-share").count(),0)
     await page.getByLabel("Rate the other member").waitFor()
     await page.getByText("Cost breakdown and support").click()
-    await page.getByText("Passenger budget · ₹0",{exact:true}).waitFor()
+    await page.getByText("Passenger budget · ₹75",{exact:true}).waitFor()
+    await click(page,"Agree to ₹75 in sandbox")
+    if(page===driver)await page.getByText(/Waiting for the other member/).waitFor()
     if(page===rider){
+      await click(page,"Create test checkout")
+      await page.getByText("Open Razorpay test checkout").waitFor()
+      gateway.paid=true
+      await click(page,"Refresh test status")
+      await page.getByText("Test receipt · ₹75").waitFor()
+      await page.getByText(/Passenger debit ₹75 · Driver earnings ₹75/).waitFor()
       await click(page,"Dispute contribution")
       await page.getByText("Cost breakdown and support").waitFor({state:"hidden"})
       await page.locator(".trip").filter({hasText:"Completed"}).first().click()

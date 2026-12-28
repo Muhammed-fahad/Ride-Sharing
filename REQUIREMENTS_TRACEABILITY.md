@@ -85,9 +85,15 @@ Partial on dev. Node 24 verification passed 246 unit tests, local D1, load, buil
 
 | ID | Implementation and local evidence | Remaining acceptance |
 |---|---|---|
-| 16-01 | app/contribution.js and app/Reports.jsx distinguish seat totals, budgets and missed pickups. tests/sprint16.test.mjs exercises offline INR fixtures in scripts/settlement-simulation.mjs, including duplicate delivery, failure, retry, late capture, cancellation and full reversal. | No provider connected. Agree on segment pricing, mutual amount confirmation, cancellations and who receives funds. Verify a provider sandbox, authenticated callbacks, persistent transaction records, receipts, earnings, refunds and statement reconciliation before paid operation. |
+| 16-01 | app/contribution.js and app/Reports.jsx distinguish seat totals, budgets and missed pickups. tests/sprint16.test.mjs exercises offline INR fixtures in scripts/settlement-simulation.mjs, including duplicate delivery, failure, retry, late capture, cancellation and full reversal. | See the sandbox checkpoint below. External verification, pricing policy and disbursements remain open. |
 | 16-02 | app/incidents.js stores a server-derived dispute amount independently of safety reports. tests/incidents.test.mjs covers authorization, concurrent categories, duplicate prevention and independent resolution. | Existing eligible reviewers handle disputes. Validate dedicated support access, cancelled-trip intake, resolution reasons, service levels and transaction monitoring. Closing a case cannot transfer money. |
 | 16-03 | No payment endpoints, credentials or payment links added. | Obtain operating-area review of transport, insurance, tax, eligibility, fee model, terms, consent and record retention. Record decisions and verify enforcement before a pilot. |
+
+### Sprint 16 payment sandbox checkpoint
+
+- 16-01. app/api/board/settlement.js, app/api/payment-events/route.js, drizzle/0008_test_settlements.sql and app/Settlement.jsx add two-party amount confirmation, a dev-only Razorpay standard link, signed notifications, authenticated status checks, receipts, driver earnings and full refund accounting. tests/settlement-d1.mjs verifies access, competing writes, missing responses, tampering, duplicate events and reversal against a simulated gateway. tests/community-booking.browser.mjs exercises the two-account ₹75 checkout, receipt and dispute with a local D1 database. The browser fixture bypasses hosted authentication and provider networking.
+- 16-02. The private summary and transition log support monitoring and reconciliation. PAYMENT_SANDBOX.md documents investigation and recovery. No direct payout, external statement match, production monitoring or live support drill is claimed.
+- 16-03. Development account restrictions and test-key checks are active in code. Real provider exercise, UPI validation, approved commercial terms, legal review and paid use remain open. No hosted migration or release performed.
 
 ## Follow-up scope and acceptance
 

@@ -1,16 +1,20 @@
 "use client";
+import {Settlement} from "./Settlement.jsx";
 import React from "react";
 import {referenceText,contribution} from "./contribution.js";
 import {categories,costIssue} from "./incidents.js";
 
-export function ReportRide({ride, data, act, live, busy}) {
+export function ReportRide({ride, data, act, live, busy, request}) {
+  const [open,setOpen]=React.useState(false);
   if (ride.mine && !ride.peer) return null;
   const booked=ride.parentRide && ride.status==="Confirmed" && (ride.mine||ride.joined);
   return <>
-    {booked && <details className="ride-report">
+    {booked && <details className="ride-report" onToggle={e=>setOpen(e.currentTarget.open)}>
       <summary>Cost breakdown and support</summary>
       <p>{referenceText(contribution(ride))}</p>
       <p>Wayfolk collects ₹0. No platform or cancellation fees. Confirm the amount together, especially for part of a route. This is not proof of payment.</p>
+      {open&&live&&request&&ride.finishedAt&&ride.boardedAt&&!ride.noShowAt&&ride.cost>0&&
+        <Settlement id={ride.id} request={request}/>}
       <ReportForm {...{ride,data,act,live,busy}} billing/>
     </details>}
     <ReportForm {...{ride,data,act,live,busy}}/>

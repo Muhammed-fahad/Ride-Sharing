@@ -8,17 +8,22 @@ export const exit=["storeReview","feedbackReview","incidentClosure","rollback","
 const counts=["invited","consented","active","attempts","confirmed","cancelled","completed","feedback","blockers"]
 const count=n=>Number.isSafeInteger(n)&&n>=0
 const known=(obj,keys)=>obj&&typeof obj==="object"&&!Array.isArray(obj)&&Object.keys(obj).every(k=>keys.includes(k))
-const evidence=/^EV-[0-9]{4,10}$/
+const evidence=/^EV-(?!0+$)[0-9]{4,10}$/
 export function review(input,revision,phase){
   const gates=phase==="release"?[...entry,...exit]:entry
   if(!["beta","release"].includes(phase)||!known(input,["revision","checks","counts"])||
     !/^[0-9a-f]{40}$/.test(revision||"")||input.revision!==revision||
     !known(input.checks,[...entry,...exit])||!known(input.counts,counts))throw Error("Invalid review")
   const missing=gates.filter(k=>typeof input.checks[k]!=="string"||!evidence.test(input.checks[k]))
+  const ids=gates.map(k=>input.checks[k]).filter(id=>typeof id==="string"&&evidence.test(id))
+  if(new Set(ids).size!==ids.length)missing.push("reused evidence reference")
   const c=input.counts
   if(c.blockers!==0)missing.push("unresolved or unknown blockers")
-  if(phase==="release"){
-    if(!counts.every(k=>count(c[k]))||!c.active||!c.completed||!c.feedback||
+  // Pre-enrollment may omit pilot totals. Partial reports cannot hide contradictions.
+  if(phase==="release"||Object.keys(c).some(k=>k!=="blockers")){
+    if(!counts.every(k=>count(c[k]))||
+      (phase==="release"&&(!c.active||!c.completed||!c.feedback))||
+      (c.attempts>0&&!c.active)||
       c.consented>c.invited||c.active>c.consented||c.feedback>c.active||
       c.confirmed>c.attempts||c.completed+c.cancelled>c.confirmed)missing.push("incomplete or inconsistent pilot totals")
   }

@@ -24,3 +24,16 @@ test("No stale revision, unknown mode or personal fields in pilot summaries",()=
   assert.throws(()=>review(input,revision,"publish"))
   assert.throws(()=>review({...input,phone:"private"},revision,"release"))
 })
+test("Beta rejects inconsistent, invalid or partial reports before review",()=>{
+  for(const patch of [{consented:0,active:4},{active:-1},{attempts:0.5},{confirmed:11},{completed:7},{invited:3},{feedback:4},{active:0,feedback:0}]){
+    assert.equal(review({...input,counts:{...counts,...patch}},revision,"beta").readyForHumanReview,false)
+  }
+  assert.equal(review({...input,counts:{blockers:0,active:1}},revision,"beta").readyForHumanReview,false)
+  const zero=Object.fromEntries(Object.keys(counts).map(k=>[k,0]))
+  assert.equal(review({...input,counts:zero},revision,"beta").readyForHumanReview,true)
+})
+test("Zero placeholders and recycled evidence cannot clear either review",()=>{
+  for(const phase of ["beta","release"])
+    for(const id of ["EV-0000","EV-0000000000",checks.security])
+      assert.equal(review({...input,checks:{...checks,privacy:id}},revision,phase).readyForHumanReview,false)
+})

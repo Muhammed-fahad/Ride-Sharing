@@ -22,3 +22,11 @@ Use the existing dashboard thresholds as investigation prompts. At 100 or more r
 Run node tests/restore-drill.mjs to exercise SQLite backup, isolated restore, removal of transient access and sandbox checkouts, and transaction rollback. Run node tests/scheduled-drill.mjs after the build for expiry checks. Real recovery also requires protected backup storage, an independent deletion record to reconcile restored accounts, credential rotation, validation of provider references and measured recovery time and data loss. Neither local test authorizes restoration into a live environment.
 
 For capacity planning record active accounts, per-route request volume, D1 rows read and written, retained bytes, map requests, messaging attempts and gateway calls per completed trip. Obtain provider rates and budget approval before estimating launch cost. Do not infer cloud capacity from local handler timings.
+
+## Cleanup and recovery verification
+
+Before updating private Dev, verify the pinned build, protected recovery point and migration order. Run node tests/upgrade-d1.mjs against disposable data. It checks journal coverage, legacy records, default-off route consent and rollback of a failed D1 batch. Hosted migrations may commit separately. On failure freeze writes, inspect the applied journal and restore compatible code. Never replay applied SQL or blindly drop new tables.
+
+Feed sanitized wayfolk.cleanup events into the operator stream. A failed sweep is critical. A missing success or 150 seconds of silence requires investigation even if HTTP remains healthy. The dashboard measures reception time only. Inspect the actual trip_cleanup row for id 1 twice across distinct minute boundaries and confirm increasing, nonfuture completed values less than 150 seconds old. Confirm an expired synthetic fix disappears and a current one survives. Keep sharing off until the scheduler and revocation checks pass. A manual invocation cannot establish recurring coverage.
+
+Before beta assign primary and backup responders, route a synthetic failure through the real paging channel and record acknowledgement, escalation, recovery time and data loss against approved targets. Verify retained deletion requests on an isolated restore. Store evidence privately without locations or account identifiers.

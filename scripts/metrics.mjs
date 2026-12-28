@@ -26,6 +26,7 @@ export function decode(line){
   const count=Object.keys(row).length
   if(line.split(":").length!==count+1)return
   const {event,signal,durationMs,traceId}=row
+  if(event==="wayfolk.cleanup")return count===2&&["ok","failed"].includes(signal)&&row
   if(event==="wayfolk.dispatch")return count===2&&outcomes.includes(signal)&&row
   if(event==="wayfolk.client")return count===2&&clientSignals.includes(signal)&&row
   if(typeof traceId!=="string"||!tracePattern.test(traceId)||
@@ -65,11 +66,13 @@ function summarize(rows,endpoint){
 
 export async function report(lines){
   const traces=new Map()
+  const cleanup=counters(["ok","failed"])
   const dispatch=counters(outcomes),client=counters(clientSignals)
   let invalid=0,duplicates=0,overflow=0,orphanSpans=0,correlated=0
   for await(const line of lines){
     const row=decode(line)
     if(!row){invalid++;continue}
+    if(row.event==="wayfolk.cleanup"){cleanup[row.signal]++;continue}
     if(row.event==="wayfolk.dispatch"){dispatch[row.signal]++;continue}
     if(row.event==="wayfolk.client"){client[row.signal]++;continue}
     const key=row.traceId.toLowerCase()
@@ -110,7 +113,7 @@ export async function report(lines){
   if(dispatch.retry>=10)flags.push("inspect_repeated_retries")
   if(client.render_exception||client.unhandled_error||client.unhandled_rejection)flags.push("inspect_client_errors")
   if(client.slow_render>=10)flags.push("inspect_slow_render")
-  return {http,dispatch,client,correlated,orphanSpans,invalid,duplicates,overflow,flags}
+  return {http,dispatch,client,cleanup,correlated,orphanSpans,invalid,duplicates,overflow,flags}
 }
 
 // Bound the input buffer even for an arbitrarily long line without a newline.

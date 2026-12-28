@@ -178,7 +178,7 @@ export default function Driver({live,request,alerts,setAlerts,member,list,rides,
           <legend className="sr-journey">Driving preferences</legend>
           {live&&<label>Matching mode<select value={mode} onChange={e=>{setMode(e.target.value);setRoute(["","",""]);setPins([null,null]);if(e.target.value==="road")setVehicle("Car")}}>
             <option value="route">Planned route</option><option value="road">Car route with detours</option><option value="nearby">Nearby · no destination</option></select></label>}
-          {near?<><p>Going online sends a rounded area (about 1 km precision) while Drive is visible. Only opted-in requests in {context} for the next hour are shown. Riders never receive your search location.</p>
+          {near?<><p>Wayfolk uses GPS to send your rounded area (about 1 km precision) to the server while Drive is visible. Go offline or leave Drive to stop. Only opted-in requests in {context} for the next hour are shown. Riders never receive your search location.</p>
           <label>Approximate radius<select value={radius} onChange={e=>setRadius(+e.target.value)}>{radii.map(n=><option key={n} value={n}>{n} km</option>)}</select></label></>:<>
           <p>Match passengers between your stops in travel order, within your selected community.</p>
           {road?<><PlaceSearch request={request} from={route[0]} to={route[2]} apply={(side,name,pin)=>{
@@ -208,7 +208,7 @@ export default function Driver({live,request,alerts,setAlerts,member,list,rides,
         <label className="request-alerts"><input type="checkbox" checked={alerts}
           onChange={e=>toggleAlerts(e.target.checked)}/>Request alerts for {context}</label>
         <p>{!live?"Demo alerts appear here only.":fallback?"Browser alerts unavailable. Alerts appear here only.":"Optional silent browser alerts hide trip details."} Only while Drive is open. This choice lasts until you reload or switch accounts.</p>
-        <button id="drive-availability" className={online?"outline":"primary"} onClick={()=>online?stop():begin()}>{online?"Go offline":"Go online"}</button>
+        <button id="drive-availability" className={online?"outline":"primary"} onClick={()=>online?stop():begin()}>{online?"Go offline":near?"Share area and go online":"Go online"}</button>
         {message&&<p role="status">{message}</p>}
       </section>
       <section aria-label="Passenger requests" className="drive-feed">

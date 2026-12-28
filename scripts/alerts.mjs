@@ -10,6 +10,8 @@ export function assess(summary) {
     findings.push({level, scope, title, action})
   }
 
+  if(summary?.cleanup?.failed) add("critical", "cleanup", "Scheduled cleanup failed",
+    "Pause sharing, check expiry and the database heartbeat, then rehearse withdrawal before resuming.")
   const http = summary?.http
   const count = endpoint => http?.[endpoint]?.requests ?? 0
   const observed = endpoints.some(endpoint => count(endpoint) > 0)

@@ -35,3 +35,7 @@ The private JSON object contains revision, checks and counts. Put the full 40-ch
 | Additional release counts | invited, consented, active, attempts, confirmed, cancelled, completed, feedback |
 
 The checker exits with 2 for invalid input, 1 for missing evidence or blockers and 0 for a summary ready for human review. It cannot authenticate evidence references, assess testimonial quality or verify individual consent. A reviewer must inspect the source records and confirm the candidate SHA and document scope. The checker cannot change access, send invitations or deploy a build.
+
+## Evidence integrity
+
+Use a distinct nonzero evidence reference for each required check. Before enrollment only blockers is needed. If any pilot measure is submitted, include all counts, even zeros. Reviewers must independently match the references to the same build and cohort. A syntactically valid reference cannot prove approval.

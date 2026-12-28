@@ -162,3 +162,12 @@ These items remain open. Each row identifies the milestone responsible for exten
 | 18-01 | Independent regression, security, device compatibility, poor connectivity and controlled beta | Record consent, pilot feedback, booking success, cancellations, device evidence and blocker resolution. |
 | 18-02 | Store distribution, legal, support and operational readiness | Require release sign-off, promotion approval and rollback rehearsal. |
 | 19-01 | Progressive launch, driver supply, demand, retention, referrals and partnerships | Monitor safety, support load, satisfaction and unit economics before geographic expansion. |
+
+## Readiness remediation checkpoint
+
+| Area | Reproducible evidence | Still required before external use |
+|---|---|---|
+| 17-03 | tests/upgrade-d1.mjs and tests/restore-drill.mjs cover upgrade, abort and recovery | Verify hosted migration ledger, protected restore and deletion reconciliation |
+| 14 and 18-01 | tests/beta-review.test.mjs and tests/community-booking.browser.mjs cover consent, rounded search area disclosure and withdrawal | Two physical phones, accessibility, lock and reconnect, independent safety review |
+| 17-04 | tests/operations.test.mjs and tests/scheduled-drill.mjs cover cleanup failures, silence and expiry | Recurring hosted sweep, real alert acknowledgement and staffed escalation |
+| 18-02 and 19-01 | BETA_REVIEW.md and scripts/launch-review.mjs govern separate reviews | Hold pending verified evidence, consent, operating approvals and explicit cohort authorization. Payments remain sandbox only. |

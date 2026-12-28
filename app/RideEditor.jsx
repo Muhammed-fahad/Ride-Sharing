@@ -14,6 +14,8 @@ import {
   PenLine,
   MapPinned,
 } from "lucide-react";
+import {OnlinePlaces,RouteGuide} from "./RouteGuide.jsx"
+import {driveQuote} from "./contribution.js"
 import StopInput from "./StopInput.jsx"
 import {StreetMap} from "./StreetMap.jsx"
 import {readMapPin} from "./pickup-map.js"
@@ -42,7 +44,7 @@ export default function RideEditor({
   close,
   recovery,
   suggestions,
-  initialGroup, pickupTime, initialPins={},
+  initialGroup, pickupTime, initialPins={}, initialQuote=null,
 }) {
   const offer = kind === "offer";
   const [openPickup,setOpenPickup]=useState(false)
@@ -53,7 +55,9 @@ export default function RideEditor({
     start:initialPins.start?.join(", ")||"",end:initialPins.end?.join(", ")||""
   }));
   const [count, setCount] = useState(0);
-  const [trip, set] = useState({
+  const [online,setOnline]=useState(false)
+  const [estimate,setEstimate]=useState(initialQuote)
+  const [draft, set] = useState({
     start: from,
     end: to,
     via: "",
@@ -62,13 +66,29 @@ export default function RideEditor({
     point: "",
     date: when,
     time: pickupTime || "18:00",
-    durationMinutes: String(DEFAULT_DURATION),
+    durationMinutes: null,
     vehicle: offer ? "Car" : "Either",
-    cost: "0",
+    cost: null,
     activeId: initialGroup || (list.length === 1 ? list[0].gid : ""),
     capacity:1,allowRouting:false,instant:false,weeks:1,allowNearby:false,foldingSpace:false,
     limit: 0,
   });
+  const labels=["start",...["via","via2"].slice(0,count),"end"]
+  const points=labels.map(k=>readMapPin(coords[k]))
+  const routeKey=JSON.stringify(points)
+  const quote=live&&draft.vehicle!=="Bike"&&estimate?.key===routeKey?estimate:null
+  const [accepted,setAccepted]=useState(null)
+  const suggested=quote?.amount&&accepted===quote
+  const trip={...draft,durationMinutes:draft.durationMinutes??String(quote?.minutes??DEFAULT_DURATION),
+    cost:draft.cost??(suggested?String(quote.amount):"0")}
+  function applyPin(field,pin){
+    change({allowRouting:false,...(field==="start"?{allowNearby:false}:{})})
+    if(pin.name){
+      change({[field]:pin.name,...(field==="start"?{point:pin.name}:{})})
+      if(field==="start")setAutoPoint(pin.name)
+    }
+    setCoords(old=>({...old,[field]:pin.point.join(", ")}))
+  }
   const target = list.find((g) => g.gid === trip.activeId);
   const landmarks=pickupLandmarks(target,live)
   const heading = useRef(null);
@@ -97,7 +117,9 @@ export default function RideEditor({
   function change(fields) {
     if(!fields.instant&&["activeId","start","date","time","weeks","allowNearby"].some(k=>k in fields))fields={...fields,instant:false}
     if(["activeId","start","end","vehicle"].some(k=>k in fields))fields={...fields,allowRouting:false}
-    if("activeId" in fields)setCoords({})
+    if("activeId" in fields){setCoords({});setOnline(false)}
+    if(["activeId","start","via","via2","end"].some(k=>k in fields))setEstimate(null)
+    if("vehicle" in fields)setAccepted(null)
     if("activeId" in fields||"start" in fields)fields={...fields,allowNearby:false}
     if("activeId" in fields || "start" in fields){
       const previous=autoPoint
@@ -142,7 +164,7 @@ export default function RideEditor({
   const prepared = {...base, durationMinutes: Number(trip.durationMinutes),
     ...(count ? {viaMinutes:Number(viaMinutes),detourMinutes:Number(detourMinutes)} : {}),
     ...(count === 2 ? {via2Minutes:Number(via2Minutes)} : {})};
-  const labels=["start",...["via","via2"].slice(0,count),"end"];
+
   function readPins() { return labels.map(name=>parsePin(coords[name])) }
   if (step>0 && labels.some(name=>coords[name]?.trim())) prepared.pins=readPins();
   if(!prepared.pins?.[0]||!prepared.pins?.[1])prepared.allowRouting=false
@@ -200,7 +222,7 @@ export default function RideEditor({
             ))}
         </div>
         {step===2 && <StopMap ride={prepared}/>}
-        {step===2 && offer && <RoadEstimate ride={prepared} live={live}/>}
+        {step===2 && offer && !live && <RoadEstimate ride={prepared} live={live}/>}
         {trip.point && (
           <p>
             <MapPinned size={17} />
@@ -311,12 +333,13 @@ export default function RideEditor({
                     <small>Check My groups in Directory for updates.</small>
                   </details>
                 )}
+                {live&&<OnlinePlaces enabled={online} setEnabled={setOnline}/>}
                 <label>
                   From
                   <StopInput required saved={data.me?.savedPlaces} suggestions={[...landmarks.map(p=>p.name),...suggestions]}
                     maxLength={50}
                     placeholder="Pickup location"
-                    {...field("start")}
+                    onlineRequest={online&&request} onPlace={place=>applyPin("start",place)} {...field("start")}
                   />
                 </label>
                 {["via", "via2"].slice(0, count).map((name, i) => (
@@ -325,7 +348,7 @@ export default function RideEditor({
                       Stop {i + 1}
                       <StopInput required saved={data.me?.savedPlaces} suggestions={[...landmarks.map(p=>p.name),...suggestions]}
                         maxLength={50}
-                        {...field(name)}
+                        onlineRequest={online&&request} onPlace={place=>applyPin(name,place)} {...field(name)}
                       />
                     </label>
                     <button
@@ -360,7 +383,7 @@ export default function RideEditor({
                   <StopInput required saved={data.me?.savedPlaces} suggestions={[...landmarks.map(p=>p.name),...suggestions]}
                     maxLength={50}
                     placeholder="Destination"
-                    {...field("end")}
+                    onlineRequest={online&&request} onPlace={place=>applyPin("end",place)} {...field("end")}
                   />
                 </label>
                 <label>
@@ -380,16 +403,9 @@ export default function RideEditor({
                   }}>Remove pin</button>
                 </div>)}
                 <StreetMap initiallyOpen={openPickup} key={trip.activeId+"-"+count} fields={labels} request={request}
-                  points={labels.map(k=>readMapPin(coords[k]))}
+                  points={points}
                   centre={live?landmarks[0]?.point:null}
-                  apply={(field,pin)=>{
-                    change({allowRouting:false,...(field==="start"?{allowNearby:false}:{})})
-                    if(pin.name){
-                      change({[field]:pin.name,...(field==="start"?{point:pin.name}:{})})
-                      if(field==="start")setAutoPoint(pin.name)
-                    }
-                    setCoords(old=>({...old,[field]:pin.point.join(", ")}))
-                  }}/>
+                  apply={applyPin} onPreview={(p,r)=>setEstimate(driveQuote(p,r))}/>
                 <details className="wf-extras" ref={extras}>
                   <summary>More pin options{Object.values(coords).some(Boolean)?" · Pins added":""}</summary>
                 {!offer&&<label>Public pickup pin (optional)
@@ -399,6 +415,7 @@ export default function RideEditor({
                 </label>}
                 {!offer&&<PickupMap key={JSON.stringify([trip.activeId,trip.start])} landmarks={landmarks} live={live} value={coords.start||""}
                   onPick={(point,name)=>{
+                    change({allowNearby:false,allowRouting:false})
                     if(name){
                       change({start:name,point:name})
                       setAutoPoint(name)
@@ -410,7 +427,7 @@ export default function RideEditor({
                   <small>For route matching, use a public landmark only. We round to three decimal places and share the pin after confirmation.</small>
                   <label>Destination latitude, longitude
                     <input placeholder="Public drop-off coordinates" maxLength={50} value={coords.end||""}
-                      onChange={e=>setCoords({...coords,end:e.target.value})}/>
+                      onChange={e=>{change({allowRouting:false});setCoords({...coords,end:e.target.value})}}/>
                   </label>
                 </details>}
                 {offer && <details className="pin-input">
@@ -445,7 +462,10 @@ export default function RideEditor({
                     <input required type="time" {...field("time")} />
                   </label>
                 </div>
-                {offer && <RoadEstimate ride={prepared} live={live} apply={fields=>
+                {live&&trip.vehicle!=="Bike"&&<RouteGuide key={routeKey} points={points} request={request} quote={quote} onQuote={setEstimate}/>}
+                {live&&!quote&&<small>{trip.vehicle==="Bike"?"Enter your bike travel time.":"Use a manual time or pin every stop for a car estimate."} The default is {DEFAULT_DURATION} minutes.</small>}
+                {quote&&draft.durationMinutes!==null&&<button className="outline" type="button" onClick={()=>change({durationMinutes:null})}>Use {quote.minutes} min estimate</button>}
+                {offer && !live && <RoadEstimate ride={prepared} live={live} apply={fields=>
                   change(Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,String(v)])))}/>}
                 <label>
                   Estimated trip length (minutes)
@@ -496,6 +516,13 @@ export default function RideEditor({
                   </div>
                 </fieldset>
                 {offer&&trip.vehicle==="Car"&&<label><input type="checkbox" checked={trip.foldingSpace} onChange={e=>change({foldingSpace:e.target.checked})}/> Room for a folded wheelchair</label>}
+                {quote?.amount&&<div className="wf-guide">
+                  <button type="button" disabled={!!suggested&&draft.cost===null}
+                    onClick={()=>{setAccepted(quote);change({cost:null})}}>
+                    {suggested&&draft.cost===null?"Applied":"Use"} ₹{quote.amount} {offer?"per seat":"budget"}
+                  </button>
+                  <small>Optional car share · ₹3/km rounded to the nearest ₹5, minimum ₹5. Edit below or keep ₹0. No payment is taken.</small>
+                </div>}
                 <label>
                   {offer ? "Contribution per seat (₹)" : "Budget (₹)"}
                   <input

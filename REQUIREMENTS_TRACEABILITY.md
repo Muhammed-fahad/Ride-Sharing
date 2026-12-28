@@ -179,3 +179,11 @@ These items remain open. Each row identifies the milestone responsible for exten
 | Search near departure | Explore starts 15 minutes ahead in IST and offers a quick reset alongside editable scheduling | ride-planner.browser.mjs checks the initial time and narrow layouts. community-booking.browser.mjs explicitly schedules tomorrow's trip. | Time is a search preference, never a guaranteed arrival. |
 | Explore to post | A selected public pin follows its stop into the editor. Review and remove pins before publishing. Changing a stop invalidates its pin. GPS centering never selects a stop. | ride-planner.browser.mjs checks both pins, the immediate request option, editing and loss of eligibility | Community approval and consent still apply. Hosted sharing stays disabled pending reliable expiry. |
 | Mobile hierarchy | Community switcher, stacked stops, optional map tools, one primary search action and secondary posting controls | Synthetic previews and browser scenarios at 320, 375, 768 and 1280 pixels | Physical devices pending. Unified suggestions, estimated trip duration and pricing remain future work. |
+
+## Sprint 21 · From public stops to a ride plan
+
+| Journey | Implementation | Verification | Boundary |
+|---|---|---|---|
+| Choose stops | Opt-in Indian place lookup beside local suggestions in Explore and the editor. Selecting an online result sets a public pin. GPS remains separate. | ride-planner.browser.mjs selects an inline result and checks ordered route pins with a stub provider | Live provider and physical keyboard checks remain separate. |
+| Estimate and post | Explicit car preview or estimate uses the existing maps endpoint. Ordered public pins bind the result to the draft. Manual time takes priority. | roads.test.mjs and ride-planner.browser.mjs cover bounds, edits, bike exclusion, and preview handoff | No live traffic. Bike travel time, stop offsets and detour remain manual. |
+| Cost share | Optional ₹3/km car planning assumption rounded to ₹5, minimum ₹5. Suppress amounts above ₹999. Defaults to zero until chosen. | Browser fixture 12.3 km, 28 minutes, ₹35. Removing the pickup clears automatic values. | Provisional assumption for private evaluation. No payment or market pricing. |

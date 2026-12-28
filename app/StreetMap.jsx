@@ -103,7 +103,7 @@ export function StreetMap(props){
   </div>
 }
 
-function Planner({points,fields=[],apply,request,centre,driver,watch}){
+function Planner({points,fields=[],apply,request,centre,driver,watch,onPreview}){
   const [field,pick]=useState(fields[0]),[focus,move]=useState(null),[route,show]=useState(null)
   const [places,enable]=useState(false),[notice,say]=useState(""),[waiting,wait]=useState(false)
   const generations=useRef({route:0,gps:0})
@@ -141,7 +141,7 @@ function Planner({points,fields=[],apply,request,centre,driver,watch}){
     wait(true);say("")
     try{
       const result=await mapsCall(request,{op:"route",points})
-      if(id===generations.current.route)show(result)
+      if(id===generations.current.route){show(result);onPreview?.(points,result)}
     }catch{if(id===generations.current.route)say("No road estimate available. Keep your manual schedule.")}
     finally{if(id===generations.current.route)wait(false)}
   }
@@ -169,7 +169,7 @@ function Planner({points,fields=[],apply,request,centre,driver,watch}){
   </>
 }
 
-export function PlaceSearch({request,apply,from,to,selectedPins}){
+export function PlaceSearch({request,apply,from,to,selectedPins,onPreview}){
   const [pins,setPins]=useState({})
   const [draft,setDraft]=useState(null)
   function applyStop(side,place){
@@ -202,7 +202,7 @@ export function PlaceSearch({request,apply,from,to,selectedPins}){
           aria-expanded={side===k} onClick={()=>changeTool(k)}>{labels[k]} lookup</button>)}
       </div>
       {showMap?<div className="wf-street">
-        <Planner fields={["start","end"]} request={request} points={points} apply={applyStop}/>
+        <Planner fields={["start","end"]} request={request} points={points} apply={applyStop} onPreview={onPreview}/>
         <small>Search uses stop names. Public pins follow your route into the ride editor. Review before posting.</small>
       </div>:side?<div className="wf-street">
         <Lookup key={side} request={request} choose={place=>applyStop(side,place)}/>

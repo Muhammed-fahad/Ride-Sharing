@@ -5,6 +5,8 @@ import {SafetyCenter,SafetyRide,DeleteAccount} from "./Safety.jsx"
 import {restoreDemoPins} from "./demo-pins.js"
 import {routeSuggestion} from "./stop-input.js"
 import {pickupLandmarks} from "./landmarks.js"
+import {OnlinePlaces,RouteGuide} from "./RouteGuide.jsx"
+import {driveQuote} from "./contribution.js"
 import StopInput from "./StopInput.jsx"
 import JourneySummary from "./JourneySummary.jsx"
 import {pendingBookings,dismissBooking} from "./recovery.js"
@@ -262,9 +264,13 @@ export default function Page() {
   // Only explicit public map selections travel with a stop. Never persist GPS fixes.
   const [toolsOpen,setToolsOpen]=useState(false)
   const [pins,setPins]=useState({})
-  const F=(name,point)=>{setFrom(name);setPins(old=>({...old,start:point}))}
-  const O=(name,point)=>{setTo(name);setPins(old=>({...old,end:point}))}
-  useEffect(()=>{setPins({});setToolsOpen(false)},[groupId,id,live,entry])
+  const [onlinePlaces,setOnlinePlaces]=useState(false)
+  const [estimate,setEstimate]=useState(null)
+  const points=[pins.start,pins.end]
+  const quote=estimate?.key===JSON.stringify(points)?estimate:null
+  const F=(name,point)=>{setEstimate(null);setFrom(name);setPins(old=>({...old,start:point}))}
+  const O=(name,point)=>{setEstimate(null);setTo(name);setPins(old=>({...old,end:point}))}
+  useEffect(()=>{setPins({});setToolsOpen(false);setOnlinePlaces(false);setEstimate(null)},[groupId,id,live,entry])
   function leaveSoon(){
     const next=soon()
     W(next.date);setPickupTime(next.time);setSearch(false)
@@ -612,7 +618,7 @@ export default function Page() {
     </section>
   </main>
   const networkNotice=offline&&live?<p className="wf-offline" role="status">You’re offline. Reconnect to check availability or post a ride.</p>:null
-  if(modal==='post')return <RideEditor initialPins={pins} offline={offline&&live} request={live?channel.current:null} {...{recovery,kind,from,to,when,list,data,live,busy,error,act,suggestions,pickupTime,initialGroup:groupId}} close={()=>open('')}/>
+  if(modal==='post')return <RideEditor initialQuote={quote} initialPins={pins} offline={offline&&live} request={live?channel.current:null} {...{recovery,kind,from,to,when,list,data,live,busy,error,act,suggestions,pickupTime,initialGroup:groupId}} close={()=>open('')}/>
  return (
     <>
       <header inert={!!modal}>
@@ -742,6 +748,7 @@ export default function Page() {
                       <StopInput {...saveActions}
                         ref={pickupRef}
                         maxLength={50}
+                        onlineRequest={onlinePlaces&&channel.current} onPlace={place=>{F(place.name,place.point);setExactFrom(false)}}
                         placeholder="Pickup location" value={from}
                         onFocus={(e) => e.target.select()}
                         onChange={(e) =>{F(e.target.value);setExactFrom(false)}}
@@ -764,6 +771,7 @@ export default function Page() {
                       <span lang={language}>{tr("To")}</span>
                       <StopInput {...saveActions}
                         maxLength={50}
+                        onlineRequest={onlinePlaces&&channel.current} onPlace={place=>{O(place.name,place.point);setExactTo(false)}}
                         placeholder="Destination" value={to}
                         onFocus={(e) => e.target.select()}
                         onChange={(e) =>{O(e.target.value);setExactTo(false)}}
@@ -789,10 +797,12 @@ export default function Page() {
                   <button type="button" onClick={leaveSoon}><CalendarDays size={16}/>{tr("In 15 min")}</button>
                   {live&&<button type="button" aria-controls="wf-location" aria-expanded={toolsOpen} onClick={()=>setToolsOpen(!toolsOpen)}><MapPinned size={16}/>{tr("Map & places")}<ChevronDown size={15}/></button>}
                 </div>
-                {live&&toolsOpen&&<div id="wf-location"><PlaceSearch key={member.gid} from={from} to={to} request={channel.current} selectedPins={pins} apply={(side,name,point)=>{
+                {live&&toolsOpen&&<div id="wf-location"><OnlinePlaces enabled={onlinePlaces} setEnabled={setOnlinePlaces}/><PlaceSearch onPreview={(p,r)=>setEstimate(driveQuote(p,r))} key={member.gid} from={from} to={to} request={channel.current} selectedPins={pins} apply={(side,name,point)=>{
                   const pin=coarsePoint(...point)
                   if(side==="start"){F(name,pin);setExactFrom(false)}else{O(name,pin);setExactTo(false)}
                 }}/></div>}
+                {live&&onlinePlaces&&!toolsOpen&&<OnlinePlaces enabled={onlinePlaces} setEnabled={setOnlinePlaces}/>}
+                {live&&<RouteGuide key={JSON.stringify(points)} points={points} request={channel.current} quote={quote} onQuote={setEstimate}/>}
                 {!!recent.length&&<details className="saved-stops">
                   <summary>Recent trips in this community</summary>
                   {recent.map(r=><button type="button" key={r.id} onClick={()=>{F(r.start);O(r.end);setExactFrom(false);setExactTo(false);resetSearch()}}>{r.start} → {r.end}</button>)}

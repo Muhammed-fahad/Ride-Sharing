@@ -1,0 +1,51 @@
+import { sqliteTable, text, integer, index } from "drizzle-orm/sqlite-core";
+export const board = sqliteTable("board", {
+  id: integer("id").primaryKey(),
+  data: text("data").notNull(),
+  version: integer("version").notNull(),
+});
+
+// Each entity is independent. A revision record protects atomic multi-record updates.
+export const records = sqliteTable("community_records", {
+  id: text("id").primaryKey(),
+  payload: text("payload").notNull(),
+});
+
+// Kept separate from all community data and board responses.
+export const mobileVerification = sqliteTable("mobile_verification", {
+  account: text("account").primaryKey(),
+  challenge: text("challenge"),
+  phoneHash: text("phone_hash"),
+  expires: integer("expires").notNull().default(0),
+  nextSend: integer("next_send").notNull().default(0),
+  attempts: integer("attempts").notNull().default(0),
+  verifiedUntil: integer("verified_until").notNull().default(0),
+}, table => [index("mobile_phone_cooldown").on(table.phoneHash, table.nextSend)]);
+
+// One expiring fix per confirmed segment, never part of the board projection.
+export const tripFix = sqliteTable("trip_fix", {
+  ride: text("ride").primaryKey(),
+  session: text("session").notNull(),
+  driver: text("driver").notNull(),
+  rider: text("rider").notNull(),
+  lat: integer("lat"),
+  lng: integer("lng"),
+  sampled: integer("sampled").notNull(),
+  routeConsent: integer("route_consent").notNull().default(0),
+  expires: integer("expires").notNull(),
+}, table => [index("trip_fix_expiry").on(table.expires), index("trip_session").on(table.session)]);
+
+// Only the last successful scheduled sweep. No trip or account identifiers.
+export const tripCleanup = sqliteTable("trip_cleanup", {
+  id: integer("id").primaryKey(),
+  completed: integer("completed").notNull(),
+});
+
+// One current device per account. The endpoint never enters a board projection.
+export const tripPush = sqliteTable("trip_push", {
+  account: text("account").primaryKey(),
+  endpoint: text("endpoint").notNull().unique(),
+  expires: integer("expires").notNull(),
+  pending: integer("pending").notNull().default(0),
+  retry: integer("retry").notNull().default(0),
+}, table => [index("push_due").on(table.retry,table.pending)]);

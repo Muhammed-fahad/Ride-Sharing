@@ -1,0 +1,25 @@
+.pickup-map{border:1px solid #d6e2f2;border-radius:15px;padding:0 14px;background:#f8faff;min-width:0}
+.pickup-map summary{line-height:44px;font-weight:600;cursor:pointer}
+.pickup-map p{margin:0 0 10px;line-height:1.45;font-size:.9rem;color:#40546e}
+.pm-picker{padding-bottom:14px;overflow-wrap:anywhere}
+.pm-view{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:3 / 2;cursor:crosshair;border-radius:14px;background-color:#e3f2ef;background-image:linear-gradient(#bcdedb 1px,transparent 1px),linear-gradient(90deg,#bcdedb 1px,transparent 1px);background-size:8.3333% 12.5%;box-shadow:inset 0 0 0 1px #b5dad6}
+.pm-view:focus-visible,.pickup-map button:focus-visible{outline:3px solid #1551b8;outline-offset:2px}
+.pm-north,.pm-scale{position:absolute;pointer-events:none;color:#154b4f;background:#ffffffeb;font-size:.76rem;font-weight:600;text-align:center;padding:3px;border-radius:5px;line-height:1.2}
+.pm-north{right:9px;top:9px}
+.pm-scale{left:9px;bottom:10px;width:25%;padding:2px 0;border-bottom:2px solid #205f64;border-radius:4px 4px 0 0}
+.pm-marker,.pm-list button>span{display:grid;place-items:center;color:white;background:#076662;width:28px;height:28px;flex:none;border-radius:50%;font-weight:600;font-size:.83rem}
+.pm-marker{position:absolute;transform:translate(-50%,-50%);cursor:pointer;box-shadow:0 0 0 2px white,0 2px 8px #0a434d42}
+.pm-marker:hover{z-index:1;background:#135bce}
+.pm-pin{position:absolute;pointer-events:none;transform:translate(-50%,-94%);color:white;line-height:0;filter:drop-shadow(0 2px 3px #1426434d)}
+.pm-pin svg{fill:#ce412f}
+.pm-tools{display:flex;justify-content:space-between;flex-wrap:wrap;margin:6px 0;gap:2px}
+.pm-tools button{min-width:32px;min-height:44px;flex:1;border-radius:9px;color:#17498b}
+.pm-tools button:hover{background:#dfebfa}
+.pickup-map button:disabled{cursor:default;opacity:.55}
+.pm-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:6px;max-height:160px;overflow:auto;padding:4px}
+.pm-list button{padding:8px;min-height:48px;border-radius:12px;border:1px solid #d9e4f0;background:white;color:#1d324d;justify-content:flex-start;text-align:left;font-size:.9rem}
+.pm-list button[aria-pressed=true]{background:#e6f0ff;border-color:#2266ca}
+.pm-list button div{min-width:0}
+.pm-list button div small{display:block;font-weight:400;font-size:.77rem;margin:1px 0 0}
+.pm-status{margin:10px 0;color:#1a3c61;font-weight:600}
+.pickup-map .primary{width:100%}

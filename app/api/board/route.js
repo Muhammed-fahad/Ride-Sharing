@@ -1,0 +1,43 @@
+import {pushConfig} from "./push.js"
+import {provider} from "../maps/provider.js"
+import { observe } from "../telemetry.js";
+import {isVerified} from "../mobile/service.js";
+import { canReview } from "./roles.js";
+import { getChatGPTUser } from "../../chatgpt-auth";
+import { env } from "cloudflare:workers";
+import { serveBoard } from "./store.js";
+export async function POST(req) {
+  return observe("board", span => serve(req,span));
+}
+
+async function serve(req,span) {
+  const user = await span("identity",getChatGPTUser);
+  if (!user || req.headers.get("x-wayfolk") !== "1")
+    return new Response(null, { status: 401 });
+  if (!(await span("verification",()=>isVerified(env.DB, user.userId))))
+    return Response.json({code:"VERIFY_MOBILE",error:"Verify your mobile number to open the community board."},{status:403});
+  // Bind requests to a random tab nonce. This is a continuity check only.
+  const nonce=req.headers.get("X-Wayfolk-Session")
+  const previous=req.headers.get("X-Wayfolk-Viewer")
+  let viewer
+  if(nonce){
+    if(!/^[a-f0-9-]{36}$/.test(nonce))return new Response(null,{status:401})
+    const bytes=await crypto.subtle.digest("SHA-256",
+      new TextEncoder().encode(JSON.stringify(["wayfolk.viewer",nonce,user.userId])))
+    viewer=Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,"0")).join("")
+  }
+  if(previous&&previous!==viewer)return new Response(null,{status:401})
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(user.email.trim().toLowerCase()),
+  );
+  const admin =
+    Array.from(new Uint8Array(digest), (x) =>
+      x.toString(16).padStart(2, "0"),
+    ).join("") ===
+    "352b3dbbd2f7c710705cde95003d9c9b21adf40ffb4e98b1c2f7f7bdade70902";
+  const response=await span("board",()=>serveBoard(req, env.DB, user, admin, admin || canReview(user.userId, env.WAYFOLK_REVIEWER_IDS),
+    env.WAYFOLK_GEOAPIFY_KEY?job=>provider(job,env.WAYFOLK_GEOAPIFY_KEY):undefined,pushConfig(env),env.WAYFOLK_WORK_DOMAINS));
+  if(viewer&&response.ok)response.headers.set("X-Wayfolk-Viewer",viewer)
+  return response
+}

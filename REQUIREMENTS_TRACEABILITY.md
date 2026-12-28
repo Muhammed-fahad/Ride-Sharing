@@ -1,0 +1,103 @@
+# Wayfolk acceptance matrix
+
+Master Sprint 13 remains open. This checkpoint combines 13.3 service work and 13.4 product review. Local means a controlled test, partial means unfinished and open means the acceptance evidence is outstanding. A later milestone extends the baseline. It cannot excuse a failing current requirement. Keep IDs stable and record each new defect, test, revision and remaining blocker before closing a row.
+
+## Current work and evidence
+
+| ID | Requirement and acceptance test | Implementation and evidence | Status and remaining gate |
+|---|---|---|---|
+| 13-01 | A fresh visitor sees no fictional rides or sample destination. A verified member returns to the correct board. | app/page.jsx, app/Mobile.jsx, mobile browser scenario below | Hosted OTP followed by authenticated board access confirmed. Recheck account changes on phones. |
+| 13-02 | SMS reaches the correct account. Wrong, stale, mismatched and repeated approvals fail. | app/api/mobile/service.js and twilio.js, tests/mobile.test.mjs, tests/mobile-d1.mjs | The owner confirmed live Twilio delivery and verification on 27 December. Resend and limits still need handset trials. |
+| 13-03 | Search, offer and request support current location, autocomplete, geocoding, draggable public pins, manual fallback and road ETA. | app/StreetMap.jsx, app/RideEditor.jsx, tests/maps.test.mjs | Partial. Private Dev v6 returned live addresses, street tiles and a driving estimate from Gopalan International School to HSR Layout Sector 2. Chromium passed simulated GPS centring, rejected invalid fixes, and closed a route preview without errors. Owner confirmed physical phone centring with selected stops preserved on private Dev v7. Field accuracy during travel still needs measurement. Pin labels still drive ride matching. |
+| 13-04 | A Gopalan School to HSR Layout ride appears in its authorized community and eligible searches, including spelling variants. | app/feed.js, tests/discovery.test.mjs, tests/matching-parity.test.mjs | Local. Two browser contexts and local D1 verified correction, approval and isolation in tests/community-booking.browser.mjs. Confirm on devices. |
+| 13-05 | Five memberships produce only relevant alerts, without duplicates or private ride leaks. | tests/privacy-d1.mjs, tests/dispatch.test.mjs | Partial. Session preferences, mute and foreground deduplication verified locally. Test OS notification delivery and reconnect on devices. |
+| 13-06 | Audit home, offer, request, trips, profile and directory for one-handed use, accessible labels, typography, gestures, focus, translations and uncluttered navigation. | app/page.jsx, app/ride-planner.css, app/RideEditor.jsx, tests/ride-planner.browser.mjs | Partial. Chromium covers planner, profile keyboard focus, directory, history and navigation language changes. Full translation, screen reader and device review remain open. |
+| 13-07 | Every action handles waiting, empty, denied, disconnected and retry states. No fabricated production data, placeholder controls or duplicate writes. | tests/recovery-d1.mjs, tests/retry.test.mjs, tests/ride-planner.browser.mjs | Partial. Tested offline search, reconnect, empty results, simulated map outage, denied GPS and expired session. Check cold offline restart and account changes on phones. |
+| 13-08 | Two users request, match, book, approve, arrive, start, finish or cancel and see consistent status, seat count and history. | tests/d1.mjs, tests/contention.mjs, tests/driver-d1.mjs | Partial. Local two-account coverage includes seat reopening, driver arrival, passenger boarding, completion and both histories. Verify timing and reconnect on phones. |
+| 13-09 | Only authorized participants receive live positions. Withdraw consent, revoke access, expire fixes and verify deletion. | app/TripSharing.jsx, tests/location-d1.mjs | Partial. Foreground only. Two local browser sessions shared and viewed a simulated location. Completing the trip removed the stored fix. D1 regression verifies immediate removal on revocation, stale writer protection and isolation of other rides. Hosted scheduled deletion and physical two-person tracking remain release blockers within Sprint 13. Background GPS needs explicit permission, stop controls and battery testing. |
+| 13-10 | An operator can see real errors, latency and alerts without exposing personal data. | scripts/operations.mjs, tests/dashboard.test.mjs, tests/operations.test.mjs | Parsed 76 sanitized hosted events with 18 correlated requests. Authenticated local outage and recovery drill passed. Hourly owner alerts configured in ChatGPT. Continuous collection, retention, actual incident delivery and response coverage remain unverified. |
+| 13-11 | Verify release, source review, independent QA, readiness and rollback. | npm run verify, AGENTS.md, ENVIRONMENTS.md | Independent QA accepted owner-only Dev with sharing disabled. Real-service checks remain open for wider release. Only private dev publication authorized. |
+
+### 28 December 2026 verification
+
+All unresolved acceptance checks stay in Sprint 13. No promotion or audience change. Hosted Dev v7 has one authorized account and four application tables. Migration 0005 and the changes below belong to GitHub dev only.
+
+- 13-01, 13-02, 13-06 and 13-07. Run node tests/mobile.browser.mjs with the same local setup as the planner test. At 320 pixels English, Tamil and Kannada sign-in recovered from a failed status request, disabled immediate resend, rejected an invalid code, and returned to phone entry without opening the board. This uses simulated responses. Other screens still contain English copy.
+- 13-09. Location refresh now accounts for the age of a stationary sample. D1 verifies transactional cleanup on cancellation, membership loss, community suspension and removal, including stale-write isolation. The built Worker passed two local sweeps. Migration 0005 records the last successful sweep. A missing or stale sweep blocks sharing even when enabled. Run tests/maps.test.mjs to check that stopping remains available. Restore clears the completion timestamp.
+- 13-10. The hourly incident watch is active. The latest run recorded no update. A ten-hour Worker log query returned zero events. This establishes neither service health nor incident delivery.
+- 13-11. Node 24 verification passed 221 unit tests, D1 concurrency, load, production build, restore and scheduled cleanup locally. The larger local load case started with 720 rides and retained read parity. Revalidate a hosted candidate separately.
+
+### Sprint 13 follow-up checks
+
+The current follow-up started from GitHub dev 65791e4. Earlier verification passed with 218 unit tests, the local D1 and load suites and a production build. The separate browser checks use a fresh local dev server on 127.0.0.1 port 5173 with Playwright available to Node. Set CHROMIUM_PATH if the browser is installed separately.
+
+| Check | Evidence and boundaries |
+|---|---|
+| node tests/ride-planner.browser.mjs | Synthetic board. Widths 320, 375, 768 and 1280. Filters, offline validation, empty results both posting reviews, profile focus, directory, history, language switching, GPS denial, map outage and session loss. |
+| node tests/community-booking.browser.mjs | Two isolated Chromium contexts. Synthetic identity and mobile verification, actual serveBoard operations on disposable D1. Checks unauthorized reads, correction, saved places, pending anonymity, approval, withdrawal and reopening. Five memberships, selected-group alert consent, fallback and repeat suppression. Passenger request through driver arrival, boarding, completion and history. |
+| node scripts/dashboard.mjs --drills | Eight synthetic panels. No production alerts delivered. Verify hosted requests, spans, retention, outage notification and recovery on an approved deployment. |
+
+A failed exact search can offer a locally ranked correction. The member explicitly resubmits. No nearby or unapproved route lookup is enabled. Changing saved places preserves the same private projection. Driver alerts start disabled and require the active Drive screen, group, route and time window. Reload, loss of membership or an account switch clears the relevant preference. Transactional booking updates are separate.
+
+### Private Dev verification on 27 December 2026
+
+The owner confirmed an SMS and the protected board returned HTTP 200. The trial is restricted to verified recipients. Dev remains owner-only. A second participant needs a distinct authorized identity and trial-verified phone. No access expansion has been made.
+
+Five earlier map calls included one 502. The old logs cannot distinguish a capability check from a provider lookup. Inspect wayfolk.maps after selecting Pickup lookup and Destination lookup, then preview a driving route. Check both suggest and route for an ok outcome and visually confirm the stops. Access denial requires checking the key and restrictions. Rate limits require checking quota. A network failure or rejected geometry does not establish a bad key. Never record query text, credentials or coordinates in the handover.
+
+A sampled log export included 17 board calls, one mobile call and five other calls. The board p95 was 214 ms. These counts are below the alert threshold and cannot establish a service level. Review the previous private version before rolling back and preserve database migrations and the active secrets. Hosting currently exposes no verified minute timer or restore drill, so trip sharing stays disabled.
+
+Before closure, independently review a deployed candidate and run a consenting two-phone pilot with real login, SMS failures and resend, GPS permission changes, tile delivery, autocomplete, ETA, confirmed-trip tracking, location withdrawal and cleanup. Recheck 13-06 to 13-10. The web client stops sharing when hidden. Do not claim background tracking or real-world validation based on the browser test.
+
+### Reproduce the mobile browser checks
+
+At 375 by 812, use a clean tab and simulated account, board, tiles and map responses. Confirm the phone field appears before any sample board. Choose Explore sample rides. Clear the tab session and return as a verified member. Check that Destination is empty. Choose Gopalan School and HSR through lookup, open the map and preview the route. Move pickup to a new pin and name it Gate 3. Confirm the previous ETA disappears and there is no horizontal overflow. Respond to a board read with VERIFY_MOBILE and confirm sign-in recovery without demo content.
+
+## Sprint 14 development evidence
+
+GitHub dev only. The Sprint 13 release gates still apply. The local scenarios below use synthetic accounts, coordinates and provider responses. Field acceptance remains in Sprint 14.
+
+| ID | Implementation and local evidence | Remaining acceptance |
+|---|---|---|
+| 14-01 | app/nearby.js, app/api/board/detours.js and app/Driver.jsx. tests/sprint14.test.mjs checks consent, radius, stale fixes, stop order, reversed intercity stops and the detour limit to the second. tests/privacy-d1.mjs rechecks the route at response time. tests/community-booking.browser.mjs checks nearby isolation. | Verify pickup accuracy, nearby buildings and intercity travel time with real phones and routing. Road comparisons are limited to cars and three candidates per refresh. |
+| 14-02 | app/schedule.js, app/capacity.js and app/RideEditor.jsx. tests/privacy-d1.mjs covers atomic series, approval races, cancellation and seat restoration. tests/community-booking.browser.mjs covers a two-seat party, ₹80 total, immediate discovery and recent trips. tests/sprint14.test.mjs checks invalid capacities, short dispatch windows and car space declarations. | Review accessibility and real-world pickup timing on devices. The folded wheelchair declaration is self-reported. A party shares one booking. |
+| 14-03 | app/model.js, app/trip-progress.js, app/TripSharing.jsx and app/TripAlerts.jsx. tests/sprint14.test.mjs covers pickup codes, lockout, replay and missed pickup. tests/location-d1.mjs checks opt-in expiry and revocation. tests/community-booking.browser.mjs exercises a generic hidden-tab approval alert, simulated car ETA and removal. tests/scheduled-drill.mjs checks local scheduled deletion. | Requires two consenting phones, reconnect and locked-screen trials, and hosted cleanup evidence. Android and iPhone companions plus closed-app Web Push implemented in source. Physical lock, battery, real delivery, private-host reachability and hosted deletion remain unverified. Hosted sharing stays disabled. |
+
+### Sprint 14 device evidence for 14-03
+
+- native/android and native/ios share a single-purpose API in app/api/tracker. tests/location-d1.mjs checks the single-use pairing race, expiry, access, rounded fixes, replay, completion and disconnect. tests/community-booking.browser.mjs checks driver-only pairing controls, cancellation and a simulated push subscription and removal. [GitHub Actions](https://github.com/Muhammed-fahad/Ride-Sharing/actions/runs/52234162881) built the Android debug and unsigned iPhone simulator targets at a15465a. No physical devices participated.
+- app/api/board/push.js, app/DeviceControls.jsx and public/trip-worker.js implement opt-in closed-app alerts. tests/privacy-d1.mjs checks simulated signed delivery, no payload, retry, invalidation and receipt replay. tests/push.test.mjs checks notification content and endpoint restrictions. tests/restore-drill.mjs purges subscriptions on restore.
+- The [phone checks](START-HERE.md#sprint-14-phone-companions-and-web-push) require deployment approval and two consenting testers. They remain part of Sprint 14.
+
+## Sprint 15 development evidence
+
+GitHub dev only. Local tests use synthetic accounts and simulated providers. The acceptance gates below remain open.
+
+| ID | Implementation and local evidence | Remaining acceptance |
+|---|---|---|
+| 15-01 | app/directory.js, app/private-board.js and app/trust.js enforce independent approval, exact workplace domain matching and adult membership checks. test-communities.mjs and tests/sprint15.test.mjs cover governance, spoofing and revocation. tests/privacy-d1.mjs checks five-group isolation. | Configure a real workplace domain, check host identity provenance and audit pre-existing memberships. Manual verification requires trained reviewers. |
+| 15-02 | app/Safety.jsx and app/trust.js add driver review, private preset updates, reciprocal blocking, shared-leg checks and completed-trip ratings. tests/sprint15.test.mjs and tests/privacy-d1.mjs exercise role separation, expiry, revocation, blocking and account cleanup. tests/reviewers.mjs covers escalation. | Conduct an in-person review drill. Vehicle type alone cannot prevent substitution. Assess repeat registration abuse and operating procedures for appeals. No telephone relay is provided. |
+| 15-03 | app/TripSharing.jsx and app/deviation.js implement consent-based car route checks. tests/community-booking.browser.mjs checks the dialler link, ratings and contact code. tests/privacy-d1.mjs exercises limited sharing, revocation and deletion. tests/scheduled-drill.mjs and tests/restore-drill.mjs check cleanup and restore. | Test real road thresholds, physical phones, consent withdrawal and end-to-end deletion including backup reconciliation. Run a supervised safety exercise without calling emergency services. No background deviation monitor. |
+
+## Follow-up scope and acceptance
+
+These items remain open. Each row identifies the milestone responsible for extending and rechecking the current work.
+
+| ID | Deliverable | Required proof and dependency |
+|---|---|---|
+| 14-01 | Active routes, passive GPS drivers without destinations, accept or ignore, detours, overlap, pickup proximity, expanding radius and nearby buildings | Compare eligible riders, real availability and stale drivers after location consent. |
+| 14-02 | Instant, scheduled and recurring car and bike pools, city and intercity journeys, saved places, recent trips | Test route, time, vehicle, price, seat and accessibility choices with no supply and concurrent bookings. |
+| 14-03 | Arrival, pickup OTP distinct from login, live ETA, expiry, no-shows, recovery, notifications and background updates | Run locked-screen and reconnect trials after the two-device baseline. |
+| 15-01 | Office, apartment, school and college governance, duplicates, verified membership, optional work sign-in, admin review and eligibility | Test impersonation, moderation, revocation, age controls and cross-group isolation. |
+| 15-02 | Profiles, driver licence and vehicle review, ratings, fraud controls, masked contact, report and block | Verify access, document handling, escalation and abuse cases. |
+| 15-03 | Trusted trip sharing, SOS, deviation alerts, consent, location privacy, retention and account deletion | Drill incidents and verify access expires. Resolve safety blockers before any real pilot. |
+| 16-01 | Transparent cost sharing, fare breakdown, UPI, receipts, earnings, cancellations, refunds, disputes and reconciliation | Exercise payment sandbox, failures, duplicate callbacks and ledger totals after model review. |
+| 16-02 | Support tickets, moderation tools, transaction monitoring and commercial model | Resolve a trip-specific case and reconcile driver and passenger records. |
+| 16-03 | Transport, insurance, tax, permitted fees, eligibility, terms, consent and privacy | Obtain jurisdiction-specific review before paid use or a pilot. |
+| 17-01 | Indexes, spatial queries, caching, queues, real-time scaling, low-end devices, battery and network use | Measure cold start, p95 search and API latency, throughput and contention under stated load. |
+| 17-02 | Authorization, encryption, secrets, threat review, dependency scans, abuse controls and rate limits | Review access boundaries and resolve critical findings before release. |
+| 17-03 | Isolated environments, CI/CD, infrastructure configuration, backups, disaster recovery, rollback and costs | Restore a backup and rehearse rollback in isolation. |
+| 17-04 | Logs, metrics, traces, crash reports, SLAs, SLOs, on-call and incident runbooks | Test redaction, alert routing, availability and recovery against agreed targets. |
+| 18-01 | Independent regression, security, device compatibility, poor connectivity and controlled beta | Record consent, pilot feedback, booking success, cancellations, device evidence and blocker resolution. |
+| 18-02 | Store distribution, legal, support and operational readiness | Require release sign-off, promotion approval and rollback rehearsal. |
+| 19-01 | Progressive launch, driver supply, demand, retention, referrals and partnerships | Monitor safety, support load, satisfaction and unit economics before geographic expansion. |

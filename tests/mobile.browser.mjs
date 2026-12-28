@@ -1,0 +1,39 @@
+// Synthetic mobile provider. Never sends SMS or contacts a real account.
+import {createRequire} from "node:module"
+import assert from "node:assert/strict"
+import {translate} from "../app/journey.js"
+const {chromium}=createRequire(import.meta.url)("playwright")
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
+try{
+  for(const language of ["en","ta","kn"]){
+    const page=await browser.newPage({viewport:{width:320,height:740},serviceWorkers:"block"})
+    page.setDefaultTimeout(15000)
+    await page.addInitScript(lang=>localStorage.setItem("wayfolk-language",lang),language)
+    let attempts=0,sends=0,reads=0
+    await page.route("**/api/board",r=>{reads++;return r.abort()})
+    await page.route("**/api/mobile",r=>{
+      const {op}=r.request().postDataJSON()
+      if(op==="status")return ++attempts===1?r.abort():r.fulfill({json:{available:true,verified:false}})
+      if(op==="send"){sends++;return r.fulfill({json:{sent:true}})}
+      return r.fulfill({status:400,json:{error:"Check your code and number. If the code expired, request another."}})
+    })
+    const button=label=>page.getByRole("button",{name:translate(language,label),exact:true})
+    await page.goto("http://127.0.0.1:5173/",{timeout:120000})
+    await page.getByRole("alert").waitFor({timeout:120000})
+    await button("Try again").click()
+    await page.locator('input[type="tel"]').fill("9000000000")
+    await button("Send code").click()
+    await page.locator('input[autocomplete="one-time-code"]').fill("123456")
+    assert.equal(await page.locator(".mobile-check button:disabled").count(),1)
+    await button("Verify code").click()
+    await page.getByRole("alert").waitFor()
+    assert.equal(await page.getByRole("alert").textContent(),translate(language,"Check your code and number. If the code expired, request another."))
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),language+" overflow")
+    await button("Change number").click()
+    assert.equal(await page.locator('input[autocomplete="one-time-code"]').count(),0)
+    assert.equal(reads,0)
+    assert.equal(sends,1)
+    await page.close()
+    console.log(language,"mobile recovery, cooldown and rejected code passed")
+  }
+}finally{await browser.close()}

@@ -1,0 +1,15 @@
+import {env} from "cloudflare:workers"
+import {submitDevice} from "./session.js"
+
+export async function POST(req){
+  const deny=()=>new Response(null,{status:403,headers:{"Cache-Control":"no-store"}})
+  if(req.headers.get("x-wayfolk-device")!=="1"||req.headers.has("origin")||
+    !/^application\/json(;|$)/i.test(req.headers.get("content-type")||"")||
+    Number(req.headers.get("content-length"))>512)return deny()
+  try{
+    const raw=await req.text()
+    if(raw.length>512)return deny()
+    const data=await submitDevice(env,JSON.parse(raw))
+    return data?Response.json(data,{headers:{"Cache-Control":"no-store"}}):deny()
+  }catch{return deny()}
+}

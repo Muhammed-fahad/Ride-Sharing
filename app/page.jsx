@@ -1,0 +1,1169 @@
+"use client";
+import {SafetyCenter,SafetyRide,DeleteAccount} from "./Safety.jsx"
+import {restoreDemoPins} from "./demo-pins.js"
+import {routeSuggestion} from "./stop-input.js"
+import {pickupLandmarks} from "./landmarks.js"
+import StopInput from "./StopInput.jsx"
+import JourneySummary from "./JourneySummary.jsx"
+import {pendingBookings,dismissBooking} from "./recovery.js"
+import {dispatchSignal,retryDelay,searchOutcome} from "./dispatch-health.js"
+import TripAlerts from "./TripAlerts.jsx"
+import Driver from "./Driver.jsx"
+import Mobile from "./Mobile.jsx"
+import {translate} from "./journey.js"
+import RoadEstimate from "./RoadEstimate.jsx"
+import {StreetMap,PlaceSearch} from "./StreetMap.jsx"
+import {navigationUrl} from "./maps-client.js"
+import {progress,progressOps,canReportAbsence,pickupDeadline,maxAttempts} from "./trip-progress.js"
+import TripSharing from "./TripSharing.jsx"
+import StopMap from "./StopMap.jsx"
+import {privateView as view, privateUpdate as update} from "./private-board.js"
+import { ReportRide, Reports } from "./Reports.jsx"
+import { stopTime } from "./timetable.js"
+import {boardSession} from "./board-session.js"
+import { sendBoard } from "./board-client.js"
+
+import {discover} from "./feed.js"
+import Directory from "./Directory.jsx";
+import { init } from "./directory.js";
+
+import RideEditor from "./RideEditor.jsx"
+import React, { useState, useEffect, useRef } from "react";
+import {
+  CirclePlus,Compass,SlidersHorizontal,MessageSquarePlus,
+  CarFront,
+  Users,
+  MapPin,
+  Plus,
+  Search,
+  ArrowLeftRight,
+  CalendarDays,
+  X,
+  ChevronDown,
+  Route,
+  MapPinned,
+  RefreshCw,
+} from "lucide-react";
+import {
+  holdExpired, HOLD_MINUTES, departure,
+
+  level,
+  distance,
+  day,
+  hubs,
+
+  places,
+  groups,
+  current,
+  area,
+  examples,
+
+
+  key,
+} from "./model.js";
+const start = places[0],
+  end = places[5];
+function seed() {
+  let users = {},
+    rides = [];
+  [
+    "Fahad M",
+    "Aarav Rao",
+    "Nisha K",
+    "Vikram S",
+    "Ananya Paul",
+    "Dev Menon",
+    "Riya Shah",
+  ].forEach((name, i) => {
+    let p = (users[i] = {
+      name,
+      co: ["BSH", "BSH", "Orbit", "Nova", "Sora", "BSH", "Nova"][i],
+      hub: [0, 0, 0, 1, 2, 0, 1][i],
+    });
+    if (i)
+      rides.push({
+        id: String(i),
+        pins: i===3?[[.018,.01],[.002,.001],[.024,.015]]:[[.002*i,.001*i],[.012,.016]],
+        owner: String(i),
+        p,
+        kind: i < 5 ? "offer" : "request",
+        vehicle: i === 2 ? "Bike" : "Car",
+        start,
+        end: i === 3 ? "Bellandur" : end,
+        via: i === 3 ? end : "",
+        ...(i===3 ? {viaMinutes:20,detourMinutes:5} : {}),
+        time: ["", "18:05", "18:15", "18:30", "18:45", "18:10", "18:35"][i],
+        date: day(1),
+        cost: [0, 45, 30, 50, 40, 50, 45][i],
+        limit: 0,
+        point: "Main gate, visitor pickup",
+      });
+  });
+  for (let i = 0; i < 7; i++) {
+    let u = users[i];
+    users[i] = { name: u.name, groups: [...groups(u), ...examples.slice(1)] };
+  }
+  examples.slice(1).forEach((g, k) => {
+    for (let j = 1; j <= 3; j++) {
+      let owner = String(k + j),
+        p = current(users[owner], k + 1);
+      rides.push({
+        ...rides[j - 1],
+        id: "example" + k + j,
+        pins: j===1?[[.012,.008],[.004,.003],[.019,.01]]:[[.015,.01],[.02,.016]],
+        owner,
+        p,
+        start: g.co,
+        via: j === 1 ? end : "",
+        viaMinutes: j===1 ? 25 : undefined, detourMinutes: j===1 ? 10 : undefined,
+        end: j === 1 ? "Bellandur" : end,
+        kind: j === 3 ? "request" : "offer",
+        limit: 0,
+        point: "Main gate, public pickup zone",
+      });
+    }
+  });
+  let board = { users, rides };
+  init(board, true);
+  return board;
+}
+const time = (t) =>
+  (+t.slice(0, 2) % 12 || 12) +
+  t.slice(2) +
+  (+t.slice(0, 2) >= 12 ? " PM" : " AM");
+const date = (d) =>
+  d === day()
+    ? "Today"
+    : d === day(1)
+      ? "Tomorrow"
+      : new Date(d + "T12:00").toLocaleDateString("en-IN", {
+          day: "numeric",
+          month: "short",
+        });
+const initials = (p) =>
+  p.name
+    .split(/ +/)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+const opts = (items) =>
+  items.map((x) => (
+    <option key={x} value={x}>
+      {x}
+    </option>
+  ));
+const demoReviewer = id => ["0","5","6"].includes(id)
+function demo() {
+  let s = JSON.parse(localStorage.getItem("wayfolk-v1") || "null") || seed();
+  if (!s.users[0].groups) {
+    for (let u of Object.values(s.users))
+      u.groups = [...groups(u), ...examples.slice(1)];
+    s.rides.push(...seed().rides.filter((r) => r.id.startsWith("example")));
+  }
+  init(s, true);
+  s.rides=s.rides.map(ride=>restoreDemoPins(ride,start,end))
+  for (let r of s.rides)
+    if ((r.id.length === 1 || r.id.startsWith("example")) && !r.status)
+      r.date = day(1);
+  return s;
+}
+export default function Page() {
+  const [pending,setPending]=useState([])
+  const [notice,setNotice]=useState("")
+  const [drive,setDrive]=useState(false)
+  const [online,setAvailable]=useState(false)
+  const [checking,setChecking]=useState(false)
+  const firstRead=useRef(false)
+  const channel=useRef(null)
+  function setOnline(value){
+    firstRead.current=value
+    setChecking(value)
+    setAvailable(value)
+    if(!value)setDriveQuery(null)
+    if(value)E("")
+  }
+  function exitDrive(){setOnline(false);setDrive(false)}
+  const [language,setLanguage]=useState("en")
+  const tr=label=>translate(language,label)
+  const pickupRef=useRef(null)
+  const [offline,setOffline]=useState(false)
+  const [invalidQuery,setInvalidQuery]=useState(null)
+  const [looking,setLooking]=useState(false)
+  useEffect(()=>{
+    const sync=()=>setOffline(!navigator.onLine)
+    sync()
+    window.addEventListener("online",sync)
+    window.addEventListener("offline",sync)
+    return ()=>{
+      window.removeEventListener("online",sync)
+      window.removeEventListener("offline",sync)
+    }
+  },[])
+  const [entry,setEntry]=useState(true)
+  const [live, L] = useState(false),
+    [id, I] = useState("0"),
+    [data, setBoard] = useState({me:null,rides:[]}),
+    [tab, T] = useState("offer"),
+    [mine, M] = useState(false),
+    [modal, B] = useState(""),
+    [selected, R] = useState(null),
+    [error, E] = useState(""),
+    [busy, Y] = useState(false),
+    [msg, N] = useState("");
+  const [from, F] = useState(start),
+    [to, O] = useState(end),
+    [when, W] = useState(day(1)),
+    [pickupTime,setPickupTime]=useState("18:00"),
+    [vehicle, V] = useState("Any vehicle"),
+    [kind, K] = useState("offer");
+  const [fullRoute,setFullRoute]=useState(false)
+  const [price,setPrice]=useState("")
+  const [space,setSpace]=useState(false)
+  const [extra,setExtra]=useState("")
+  const directOnly=tab==="offer" && fullRoute
+  const maxDetourMinutes=tab==="offer" && extra!=="" ? Number(extra) : undefined
+  const [filterOpen,setFilterOpen]=useState(false)
+  const resultsRef=useRef(null)
+  const dialogRef=useRef(null)
+  const opener=useRef(null)
+  const [recheck,setRecheck]=useState(false)
+  useEffect(()=>{
+    if(!modal||modal==='post')return
+    const prior=opener.current, box=dialogRef.current
+    box?.focus()
+    const scroll=document.body.style.overflow
+    document.body.style.overflow='hidden'
+    return ()=>{document.body.style.overflow=scroll;(prior?.isConnected?prior:document.getElementById("drive-availability"))?.focus?.({preventScroll:true})}
+  },[modal])
+  const lock=useRef(false);
+  const [alertGroups,setAlertGroups]=useState(()=>new Set())
+  function setGroupAlerts(enabled){
+    setAlertGroups(previous=>{
+      const next=new Set(previous)
+      if(enabled)next.add(groupId)
+      else next.delete(groupId)
+      return next
+    })
+  }
+  const [driveQuery,setDriveQuery]=useState(null)
+  const [exactFrom,setExactFrom]=useState(false),[exactTo,setExactTo]=useState(false)
+  const dateRef=useRef(null)
+  const [submitted,setSearch]=useState(false)
+  const [idx, G] = useState(0),
+    [directory, showDir] = useState(false);
+  const { me, rides } = data,
+    member = React.useMemo(()=>current(me,idx),[me,idx]),
+    list = React.useMemo(()=>groups(me),[me]);
+  const groupId=member?.gid, limit=0
+  function D(board){
+    setBoard(board)
+    const memberships=groups(board.me)
+    // A removed membership must not silently regain alert consent on rejoining.
+    setAlertGroups(previous=>{
+      const retained=new Set([...previous].filter(gid=>memberships.some(g=>g.gid===gid)))
+      return retained.size===previous.size?previous:retained
+    })
+  }
+  const query=React.useMemo(()=>({gid:groupId,from,to,kind:tab,date:when,time:pickupTime}),
+    [groupId,from,to,tab,when,pickupTime])
+  const routeError=invalidQuery===query?"Choose two different stops and a pickup time.":""
+  const search=submitted===query
+  useEffect(()=>{
+    if(!search||looking||!window.matchMedia("(max-width:760px)").matches)return
+    const frame=requestAnimationFrame(()=>resultsRef.current?.scrollIntoView({block:"start"}))
+    return ()=>cancelAnimationFrame(frame)
+  },[search,looking])
+  const activeQuery=drive?(online?driveQuery:undefined):search&&!mine&&!directory?query:undefined
+  const suggestions = [
+    ...new Set(
+      [...list.map((x) => x.co), ...places, ...(live?pickupLandmarks(member,true).map(p=>p.name):[])].filter(
+        Boolean,
+      ),
+    ),
+  ];
+  function choose(i, g = list[i], hosted = live) {
+    showDir(false);
+    setSearch(false);
+    G(i);setExactFrom(false);setExactTo(false)
+    F(g.type === "Workplace" ? g.area : g.co);
+    O(hosted ? "" : end);
+
+    setPrice("");setSpace(false);V("Any vehicle");setExtra("");setFullRoute(false);
+    M(false);
+    T("offer");
+  }
+  function profile() {
+    open("profile");
+  }
+  function requireMobile(){
+    setAlertGroups(new Set())
+    exitDrive();setPending([]);setNotice("")
+    R(null);N("");L(false);I("0");D({me:null,rides:[]})
+    G(0);M(false);showDir(false);setSearch(false)
+    F(start);O(end);setExactFrom(false);setExactTo(false)
+    setEntry(true);setRecheck(true);open("")
+  }
+  function open(m) {
+    if(m!=="ride")R(null)
+    if(m)setOnline(false)
+    if(m&&!modal)opener.current=document.activeElement
+    E("");
+    B(m);
+  }
+  async function act(a, n = "", real = live, user = id, switching = false) {
+    if (busy||lock.current) return;
+    if(real&&!navigator.onLine&&!switching)return E("You’re offline. Reconnect before trying again.")
+    lock.current=true;
+    Y(true);
+    E("");
+    if (!switching && a.op !== "post") a.activeId = a.op==="join" ? selected?.viaGroup?.gid : member?.gid;
+    const explicitSearch = a.op==="read" && a.query===query
+    if (!switching && ["read","savePlace","removePlace"].includes(a.op)) a.query??=activeQuery
+    if (["join","reportRide","blockMember"].includes(a.op)) a.query??=selected?.query??activeQuery
+    try {
+      let d;
+      if (real) {
+        if(switching||!channel.current)channel.current=boardSession()
+        d = await sendBoard(a,channel.current)
+        if(a.op==="deleteAccount"){
+          for(const key of pendingBookings())dismissBooking(key)
+          try{sessionStorage.removeItem("wayfolk-board")}catch{}
+          requireMobile()
+          return true
+        }
+      } else {
+        let s = demo();
+        if (a.op !== "read") update(s, user, a, user === "0",demoReviewer(user));
+        if(a.op!=="read")localStorage.setItem("wayfolk-v1", JSON.stringify(s));
+        d = view(s, user, user === "0",demoReviewer(user),a.query);
+      }
+      if(switching)try{sessionStorage.setItem('wayfolk-board',real?'live':'demo')}catch{}
+      if(switching){setAlertGroups(new Set());setEntry(false);setRecheck(false)}
+      L(real);
+      I(user);
+      if(explicitSearch)searchOutcome(d.rides)
+      D(d);
+      const updated=progressOps.includes(a.op)&&d.rides.find(r=>r.id===a.id)
+      if(updated)R(updated)
+      else {R(null);B("")}
+      const gs = groups(d.me);
+      if (!gs.length) {
+        setSearch(false)
+        G(0);
+
+        showDir(true);
+        if (!d.me) profile();
+      } else if (switching) {
+        choose(
+          Math.min(real ? 0 : idx, gs.length - 1),
+          gs[Math.min(real ? 0 : idx, gs.length - 1)],real,
+        );
+      } else if (gs[idx]?.gid !== member?.gid) {
+        const next=gs.findIndex(g=>g.gid===member?.gid)
+        if(next>=0)G(next)
+        else{
+        setSearch(false);setExactFrom(false);setExactTo(false)
+        G(0);
+        F(gs[0].type === "Workplace" ? gs[0].area : gs[0].co);
+
+      }
+      }
+      if (a.op === "join") {exitDrive();M(true)}
+      if (a.op === "post") {
+        const index=gs.findIndex(g=>g.gid===a.activeId);
+        if(index>=0){
+          choose(index,gs[index]);
+          T(a.kind); F(a.start); O(a.end); W(a.date);setPickupTime(a.time);M(true);
+          window.scrollTo(0,0);
+        } else M(true);
+      }
+      if(switching)setNotice("")
+      if(a.checkBooking){
+        exitDrive()
+        if(gs.length){showDir(false);M(true)}
+        if(d.recorded===true)dismissBooking(a.checkBooking)
+        setNotice(d.recorded===true?"Update recorded. Check the current ride status below.":"No receipt found for this account yet. Check My rides before trying again.")
+      }
+      if (n) N(a.op==="board"&&updated&&!updated.boardedAt?"Pickup code did not match":n);
+      return true;
+    } catch (e) {
+      if(real && (e.code==="VERIFY_MOBILE" || e.code==="SIGNED_OUT"))requireMobile()
+      else E(e.message);
+    } finally {
+      setPending(real?pendingBookings():[])
+      lock.current=false; Y(false);
+    }
+  }
+  function switchBoard(real, user = "0") {
+    exitDrive();
+    M(false);
+    T("offer");
+    if(real){setRecheck(false);return open("mobile")}
+    act({ op: "read" }, "", false, user, true);
+  }
+  const restoreBoard=React.useEffectEvent(()=>{
+    try {
+      const saved=localStorage.getItem("wayfolk-language")
+      if(["ta","kn"].includes(saved))setLanguage(saved)
+      if(process.env.NODE_ENV==='development'&&sessionStorage.getItem('wayfolk-board')==='demo')switchBoard(false)
+    }catch{ /* Hosted access does not depend on browser storage. */ }
+
+  })
+  useEffect(()=>{
+    let active=true
+    queueMicrotask(()=>{if(active)restoreBoard()})
+    return ()=>{active=false}
+  },[]);
+  useEffect(() => {
+    if (msg) {
+      let t = setTimeout(() => N(""), 3500);
+      return () => clearTimeout(t);
+    }
+  }, [msg]);
+  const watching=modal==="ride"&&selected?.parentRide&&selected.status==="Confirmed"&&!selected.finishedAt?selected.id:null
+  const authLost=React.useEffectEvent(requireMobile)
+  const leaveDrive=React.useEffectEvent(exitDrive)
+  const endSession=React.useEffectEvent(()=>setOnline(false))
+  useEffect(()=>{
+    if(entry||(modal&&!watching)||busy||!me)return
+    let disposed=false,reading=false,retryTimer,attempt=0,offlineTimer
+    let networkPaused=false,generation=0,resumeBy=0
+    function endOutage(){
+      if(disposed||!networkPaused)return
+      dispatchSignal("stopped")
+      endSession()
+      E("Connection lost. Go online again when connected.")
+    }
+    function disconnect(){
+      if(!online||networkPaused)return
+      generation++
+      reading=false
+      networkPaused=true
+      clearTimeout(retryTimer)
+      retryTimer=undefined
+      setChecking("offline")
+      dispatchSignal("offline")
+      resumeBy=Date.now()+30000
+      offlineTimer=setTimeout(endOutage,30000)
+    }
+    function reconnect(){
+      if(!networkPaused||document.hidden||!navigator.onLine)return
+      clearTimeout(offlineTimer)
+      if(Date.now()>=resumeBy)return endOutage()
+      networkPaused=false
+      setChecking("retry")
+      refresh()
+    }
+    const ctrl=new AbortController()
+    async function refresh(){
+      if(document.hidden||lock.current||disposed||reading||retryTimer||networkPaused)return
+      const session=generation
+      let failure=0
+      reading=true
+      try{
+        let d
+        if(live){
+          const res=await channel.current('/api/board',{method:'POST',headers:{'Content-Type':'application/json','x-wayfolk':'1'},body:JSON.stringify({op:"read",query:activeQuery}),signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(12000)])})
+          if(disposed||session!==generation)return
+          if(res.status===401||res.status===403){
+            if(online)dispatchSignal("access_lost")
+            return authLost()
+          }
+          failure=res.ok?400:res.status
+          if(!res.ok)throw Error()
+          d=await res.json()
+        }else d=view(demo(),id,id==='0',demoReviewer(id),activeQuery)
+        if(disposed||lock.current||session!==generation)return
+        if(watching){
+          const trip=d.rides.find(r=>r.id===watching&&r.status==="Confirmed")
+          if(trip)R(trip)
+          else {R(null);B("");N("This booking is no longer available.")}
+        }
+        const next=groups(d.me).findIndex(g=>g.gid===member?.gid)
+        if(next<0){leaveDrive();G(0);N("Membership changed. Check your community.");setSearch(false);if(!groups(d.me).length)showDir(true)}else G(next)
+        D(d)
+        if(online){
+          if(attempt||generation)dispatchSignal("recovered")
+          setChecking(false)
+        }
+      }catch{
+        if(!disposed&&session===generation){
+          if(online){
+            const delay=retryDelay(++attempt,failure)
+            if(delay!==null){
+              dispatchSignal("retry")
+              setChecking("retry")
+              retryTimer=setTimeout(()=>{retryTimer=undefined;refresh()},delay)
+              return
+            }
+            dispatchSignal("stopped")
+            endSession()
+          }
+          E('Could not refresh. Check your connection and refresh again.')
+        }
+      }finally{if(session===generation)reading=false}
+    }
+    const deadline=Math.min(...rides.filter(r=>!r.past && r.status==="Pending").map(r=>r.pendingUntil))
+    const expiry=Number.isFinite(deadline) && deadline>Date.now() && setTimeout(refresh,Math.min(2147483647,Math.max(100,deadline-Date.now()+100)))
+    window.addEventListener("offline",disconnect)
+    window.addEventListener("online",reconnect)
+    if(online&&firstRead.current){firstRead.current=false;refresh()}
+    const immediate=rides.some(r=>r.mine&&r.instant&&!r.past&&!r.fullyBooked)
+    const interval=setInterval(refresh,watching?6000:activeQuery?.mode==="road"?30000:online||immediate?5000:30000)
+    function resume(){if(!document.hidden)refresh()}
+    document.addEventListener("visibilitychange",resume)
+    window.addEventListener('focus',refresh)
+    window.addEventListener('storage',refresh)
+    return ()=>{
+      disposed=true
+      clearTimeout(offlineTimer)
+      clearTimeout(retryTimer)
+      clearTimeout(expiry)
+      ctrl.abort()
+      clearInterval(interval)
+      window.removeEventListener("offline",disconnect)
+      window.removeEventListener("online",reconnect)
+      window.removeEventListener("focus",refresh)
+      window.removeEventListener("storage",refresh)
+    }
+  },[entry,live,id,modal,watching,busy,member?.gid,me,rides,online,activeQuery])
+  function post(k){exitDrive();K(k);open('post')}
+ function submit(e){
+   e.preventDefault()
+   act({name:new FormData(e.target).get('name'),op:'profile',adult:true},'Profile saved')
+ }
+ const outcome=mine?{rides:rides.filter(r=>r.mine||r.joined),choices:[]}:search?
+    discover(rides.filter(r=>!r.mine&&!r.joined&&(tab!=="offer"||((!space||r.foldingSpace)&&(price===""||r.cost<=Number(price))))&&(!directOnly||!r.partial)&&(maxDetourMinutes==null||(r.detourMinutes??0)<=maxDetourMinutes)),member,{tab,limit,vehicle,directOnly,maxDetourMinutes,search,from,to,when,exactFrom,exactTo,memberships:list,groupId}):{rides:[],choices:[]}
+ const {choices,side}=outcome
+ const active=choices.length?[]:outcome.rides
+ const calendarDay=when?new Date(when+'T12:00:00Z').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}):'Choose date'
+    const rel = (p,member) =>
+    level(p, member) === 0
+      ? "Same " + (p.type || "workplace").toLowerCase()
+      : level(p, member) === 1
+        ? "Same location"
+        : Number.isFinite(distance(p, member))
+          ? distance(p, member) + " km away"
+          : "Shared parent";
+  function details(r) {
+    R({...r,query:activeQuery});
+    open("ride");
+  }
+  const correction=search&&!mine&&!active.length&&!choices.length&&!error&&
+    routeSuggestion(from,to,suggestions,me?.savedPlaces)
+  const retryRoute=useRef(null)
+  useEffect(()=>{
+    const target=retryRoute.current
+    retryRoute.current=null
+    if(target&&target.gid===groupId&&target.from===from&&target.to===to)
+      document.getElementById("private-search")?.requestSubmit()
+  },[query,groupId,from,to])
+  const context=member?.co
+  const recent=rides.filter(r=>r.p.gid===groupId&&r.finishedAt&&r.boardedAt&&(r.mine||r.joined)).sort((a,b)=>b.finishedAt-a.finishedAt).slice(0,3)
+  const dirty=(tab==="offer"&&(price!==""||space))||directOnly||maxDetourMinutes!=null||vehicle!=='Any vehicle'
+  function resetSearch(){setSearch(false);setFilterOpen(false)}
+  function selectScope(v){
+    if(v==='directory'){showDir(true);return}
+    const index=list.findIndex(g=>g.gid===v)
+    if(index>=0)choose(index)
+  }
+  const saveActions={
+    suggestions,saved:me?.savedPlaces,
+    onSave:label=>act({op:"savePlace",label},live?"Place saved to your profile":"Place saved in this demo profile"),
+    onRemove:label=>act({op:"removePlace",label},"Saved place removed")
+  }
+  const recovery=live&&pending.length>0?<section className="booking-check" aria-label="Interrupted booking">
+    <b>Booking update interrupted</b>
+    <p>Check the latest update before retrying. This reads your current account without resending anything.</p>
+    <button type="button" className="outline" disabled={busy} onClick={()=>act({op:"read",checkBooking:pending.at(-1)})}>Check booking status</button>
+    <button type="button" disabled={busy} onClick={()=>{dismissBooking(pending.at(-1));setPending(pendingBookings());setNotice("")}}>Dismiss reminder</button>
+  </section>:null
+  if(entry)return <main className="wf-entry" lang={language}>
+    <section aria-label="Community sign in">
+      <strong><Route aria-hidden="true"/> Wayfolk</strong>
+      <h1>{tr("Share your commute")}</h1>
+      <p>{tr("Find a seat or offer one to people in your community.")}</p>
+      {recheck&&<>
+              <h2>{tr("Sign-in needs attention")}</h2>
+              <p role="alert">{tr("Your session changed. Check your account and verify your mobile before continuing. Check My rides before repeating an update.")}</p>
+              <button className="primary" onClick={()=>setRecheck(false)}>{tr("Check account")}</button>
+            </>}
+      {!recheck&&<Mobile language={language} busy={busy} enter={()=>act({op:"read"},"",true,"0",true)}/>}
+      {error&&<p role="alert">{error}</p>}
+      {offline&&<p role="status">{tr("You’re offline. Reconnect to verify your number.")}</p>}
+    </section>
+  </main>
+  const networkNotice=offline&&live?<p className="wf-offline" role="status">You’re offline. Reconnect to check availability or post a ride.</p>:null
+  if(modal==='post')return <RideEditor offline={offline&&live} request={live?channel.current:null} {...{recovery,kind,from,to,when,list,data,live,busy,error,act,suggestions,pickupTime,initialGroup:groupId}} close={()=>open('')}/>
+ return (
+    <>
+      <header inert={!!modal}>
+        <div className="wrap bar">
+          <strong>
+            <span className="logo">
+              <Route />
+            </span>
+            Wayfolk
+          </strong>
+          <nav lang={language}>
+            {["Explore", "My rides"].map((x, i) => (
+              <button
+                key={x} aria-current={!drive && !directory && mine===!!i?"page":undefined}
+                className={!drive && !directory && mine === !!i ? "on" : ""}
+                onClick={() => {
+                  exitDrive();window.scrollTo(0,0);if (member) {
+                    showDir(false);
+                    M(!!i);
+                    if(!i){setSearch(false);}
+                  } else showDir(true);
+                }}
+              >
+                {i?<CarFront size={19}/>:<Compass size={19}/>}{tr(x)}{i===1&&me?.activity?.length>0?" ("+me.activity.length+")":""}
+              </button>
+            ))}
+            {member&&<button aria-current={drive?"page":undefined} className={drive?"on":""} onClick={()=>{
+              M(false);showDir(false);setDrive(true);window.scrollTo(0,0)
+            }}><Route size={19}/>{tr("Drive")}</button>}
+            <button
+              aria-current={directory?"page":undefined} className={directory ? "on" : ""}
+              onClick={() => {exitDrive();window.scrollTo(0,0);showDir(true)}}
+            >
+              <Users size={19}/>{tr("Directory")}
+            </button>
+            {member&&<button className="post-mobile" onClick={()=>open('compose')}><CirclePlus size={20}/>{tr("Post ride")}</button>}
+          </nav>
+          <button className="demo" onClick={() => open("board")}>
+            {live ? "Community board" : "Demo board"} <ChevronDown size={15} />
+          </button>
+          <button
+            className="avatar"
+            aria-label={tr("Your profile")}
+            onClick={() => profile(me)}
+          >
+            {me ? initials(me) : "+"}
+          </button>
+        </div>
+      </header>
+      <main className="wrap" inert={!!modal}>
+        {networkNotice}
+        <datalist id="stops">{opts(suggestions)}</datalist>
+        <datalist id="areas">
+          {opts([...hubs, "Brookefield, Bengaluru", "Whitefield, Bengaluru"])}
+        </datalist>
+        {live&&(mine||directory||!member)&&me&&<SafetyCenter {...{data,act,busy}}/>}
+        {(mine||directory||!member)&&me&&<Reports {...{data,act,busy}}/>}
+        {!modal&&notice&&<div role="status" className="booking-check">{notice}<button onClick={()=>setNotice("")}>Dismiss</button></div>}
+        {!modal&&recovery}
+        {!modal&&busy&&<div className="sync-state" role="status">Updating rides…</div>}
+        {!modal && error && <div role="alert" className="retry-box">{error} <button disabled={busy} onClick={()=>act({op:"read"})}>{search||mine?"Refresh board":"Retry connection"}</button></div>}
+        {drive&&member&&!directory?<Driver request={channel.current} key={String(live)+id+member.gid}
+          alerts={alertGroups.has(groupId)} setAlerts={setGroupAlerts}
+          {...{live,member,list,groupId,limit,context,details,online,setOnline,from,to,setDriveQuery,when,pickupTime}} rides={rides}
+          refreshing={checking} problem={error} leave={exitDrive}/> : directory || !member ? (
+          <>
+            {me && (
+              <Directory
+                language={language}
+                key={live ? "live" : id}
+                data={data}
+                act={act}
+                choose={choose}
+                busy={busy}
+                live={live}
+              />
+            )}
+          </>
+        ) : (
+          <>
+            {!mine ? (
+              <>
+                <section className="wf-journey">
+                  <div className="wf-heading">
+                    <h1 lang={language}>{tr("Where to?")}</h1>
+                  <div className="group-picker">
+                    <Users size={19}/><b>{context}</b><ChevronDown size={16}/>
+                    <select aria-label={search?'Search communities':'Browse community'} value={groupId} onChange={e=>selectScope(e.target.value)}>
+                      {list.map(g=><option key={g.gid} value={g.gid}>{g.co} · {g.area}</option>)}
+                      <option value="directory">Find a community…</option>
+                    </select>
+                  </div>
+                  </div>
+                <div className="ride-tools">
+                  <div lang={language} className="switcher" role="group" aria-label="Ride type">
+                    <button aria-pressed={tab==="offer"} onClick={()=>T("offer")}>{tr("Available rides")}</button>
+                    <button aria-pressed={tab==="request"} onClick={()=>T("request")}>{tr("Ride requests")}</button>
+                  </div>
+                  <div lang={language} className="actions">
+                    <button className="outline" onClick={()=>post("request")}><MessageSquarePlus size={18}/>{tr("Request a ride")}</button>
+                    <button className="primary" onClick={()=>post("offer")}><Plus size={19}/>{tr("Offer a ride")}</button>
+                  </div>
+                </div>
+                  <div className="wf-plan">
+                <form id="private-search" className="search wf-route" role="search" aria-busy={looking} onSubmit={e=>{
+                  e.preventDefault()
+
+                  if(!key(from)||!key(to)||key(from)===key(to)||!pickupTime){
+                    setInvalidQuery(query)
+                    const missing=!key(from)?pickupRef.current:e.currentTarget.querySelector('[placeholder="Destination"]')
+                    missing?.focus()
+                    return
+                  }
+                  if(busy||lock.current||looking)return
+                  setSearch(false)
+                  setLooking(true)
+                  act({op:"read",query}).then(ok=>{if(ok)setSearch(query)}).finally(()=>setLooking(false))
+                  if(window.matchMedia('(max-width:760px)').matches){
+                    document.activeElement?.blur()
+                  }
+                }}>
+                  <div className="loc">
+                    <i />
+                    <label>
+                      <span lang={language}>{tr("From")}</span>
+                      <StopInput {...saveActions}
+                        ref={pickupRef}
+                        maxLength={50}
+                        placeholder="Pickup location" value={from}
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) =>{F(e.target.value);setExactFrom(false)}}
+                      />
+                    </label>
+                  </div>
+                  <button type="button"
+                    aria-label="Swap stops"
+                    className="swap"
+                    onClick={() => {
+                      F(to);setExactFrom(exactTo);setExactTo(exactFrom);
+                      O(from);
+                    }}
+                  >
+                    <ArrowLeftRight size={17} />
+                  </button>
+                  <div className="loc">
+                    <MapPin color="#f2644c" />
+                    <label>
+                      <span lang={language}>{tr("To")}</span>
+                      <StopInput {...saveActions}
+                        maxLength={50}
+                        placeholder="Destination" value={to}
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) =>{O(e.target.value);setExactTo(false)}}
+                      />
+                    </label>
+                  </div>
+                  <div className="wf-schedule">
+                  <label className="when">
+                    <CalendarDays size={21}/>
+                    <span>Departure{(when===day()||when===day(1))?(" · "+calendarDay.slice(0,-5)):""}<b>{date(when)} <ChevronDown size={15}/></b></span>
+                    <input required ref={dateRef} aria-label="Departure date" type="date" min={day()} value={when}
+                      onClick={e=>{try{e.currentTarget.showPicker?.()}catch{}}}
+                      onChange={e=>W(e.target.value||day())}/>
+                  </label>
+
+                  <label className="wf-time">Pickup (IST)
+                    <input aria-label="Pickup time (IST)" required type="time" value={pickupTime} onChange={e=>setPickupTime(e.target.value)}/>
+                  </label>
+                  </div>
+                </form>
+                  <div className="wf-map-tools">
+                {live&&<PlaceSearch key={member.gid} from={from} to={to} request={channel.current} apply={(side,name)=>{
+                  if(side==="start"){F(name);setExactFrom(false)}else{O(name);setExactTo(false)}
+                }}/>}
+                {!!recent.length&&<details className="saved-stops">
+                  <summary>Recent trips in this community</summary>
+                  {recent.map(r=><button type="button" key={r.id} onClick={()=>{F(r.start);O(r.end);setExactFrom(false);setExactTo(false);resetSearch()}}>{r.start} → {r.end}</button>)}
+                </details>}
+                {!!me.savedPlaces?.length&&<details className="saved-stops">
+                  <summary>Saved places ({me.savedPlaces.length})</summary>
+                  <p>{live?"Only your profile sees this list.":"Demo places stay in this browser."} Choosing a place fills a search field. Only post public stops.</p>
+                  {me.savedPlaces.map(label=><div key={label}><b>{label}</b>
+                    <button onClick={()=>{F(label);setExactFrom(false)}}>From</button>
+                    <button onClick={()=>{O(label);setExactTo(false)}}>To</button>
+                    <button disabled={busy} aria-label={"Remove "+label} onClick={()=>saveActions.onRemove(label)}>Remove</button>
+                  </div>)}
+                </details>}
+                  </div>
+                  {routeError&&<p className="wf-validation" role="alert">{routeError}</p>}
+                  <div className="wf-submit">
+                    <button form="private-search" className="primary" lang={language} disabled={busy||looking||!!networkNotice}>
+                      <Search size={19} aria-hidden="true"/>{looking?"Searching…":tr(tab==="offer"?"Find rides":"Search")}
+                    </button>
+                    <button aria-expanded={filterOpen} aria-controls="options" className="filter-toggle" onClick={()=>setFilterOpen(!filterOpen)}>
+                      <SlidersHorizontal size={17}/>Filters{dirty?" •":""}
+                    </button>
+                  </div>
+                  <div className="wf-filters">
+                {!filterOpen&&dirty&&<div className="applied">
+                  {tab==="offer"&&space&&<button onClick={()=>setSpace(false)}>Folding wheelchair space<X size={14}/></button>}
+                  {tab==="offer"&&price!==""&&<button onClick={()=>setPrice("")}>Up to ₹{price}<X size={14}/></button>}
+                  {directOnly&&<button onClick={()=>setFullRoute(false)}>Full route<X size={14}/></button>}
+                  {maxDetourMinutes!=null&&<button onClick={()=>setExtra("")}>≤ {extra} extra min<X size={14}/></button>}
+                  {vehicle!=='Any vehicle'&&<button aria-label={"Remove "+vehicle+" filter"} onClick={()=>V("Any vehicle")}>{vehicle}<X size={14}/></button>}
+                </div>}
+                {filterOpen&&<div className="options" id="options">
+                  <label>Vehicle<select value={vehicle} onChange={e=>V(e.target.value)}>{opts(["Any vehicle","Car","Bike"])}</select></label>
+                  {tab==="offer"&&<>
+                    <label>Maximum per seat (₹)<input inputMode="numeric" placeholder="Any price" value={price} onChange={e=>setPrice(e.target.value.replace(/[^0-9]/g,"").slice(0,3))}/></label>
+                    <label><input type="checkbox" checked={space} onChange={e=>setSpace(e.target.checked)}/> Room for a folded wheelchair</label>
+                    <label>Pickup and drop<select value={fullRoute?"full":"any"} onChange={e=>setFullRoute(e.target.value==="full")}>
+                      <option value="any">Include intermediate stops</option><option value="full">Full route only</option>
+                    </select></label>
+                    <label>Max extra minutes<select value={extra} onChange={e=>setExtra(e.target.value)}>
+                      <option value="">Any or unknown</option>
+                      {[0,5,10,15,30].map(x=><option value={x} key={x}>{x===0?"No detour":x+" minutes"}</option>)}
+                    </select></label>
+                  </>}
+                  <button onClick={()=>{setFullRoute(false);setExtra("");setSpace(false);setPrice("");V("Any vehicle");}}>Reset</button>
+                  <button className="primary" onClick={()=>setFilterOpen(false)}>Done</button>
+                </div>}
+                  </div>
+                  <p className="wf-rule">Exact stops within 30 minutes of pickup. Names and meeting points stay private until approval.</p>
+                  </div>
+                </section>
+                <div ref={resultsRef} className="wf-results" role="status">
+                  {looking?"Checking availability…":search&&<>
+                    <b>{choices.length?"Choose a stop":active.length+" "+(active.length===1?"match":"matches")}</b>
+                    <button onClick={resetSearch}>Clear search</button>
+                  </>}
+                </div>
+              </>
+            ) : (
+              <div className="row title">
+                <h1 lang={language}>{tr("My rides")}</h1>
+                <button
+                  className="outline"
+                  onClick={() => act({ op: "read" }, "Up to date")}
+                >
+                  <RefreshCw size={16} />
+                  {tr("Refresh")}
+                </button>
+              </div>
+            )}
+            {mine&&live&&<TripAlerts request={channel.current} activity={me.activity}/>}
+            {mine&&me.activity?.length>0&&<section className="activity" aria-label="Ride updates">
+              <div className="row"><b>Ride updates</b><button onClick={()=>act({op:"clearActivity",ids:me.activity.map(x=>x.id)})}>Dismiss updates</button></div>
+              {me.activity.slice(0,3).map(x=><div key={x.id}><p>{x.message}</p><small>{x.route} · {date(x.date)} · {time(x.time)} IST</small></div>)}
+              {me.activity.length>3&&<details><summary>Older updates</summary>{me.activity.slice(3).map(x=><p key={x.id}>{x.message} · {x.route} · {date(x.date)} · {time(x.time)}</p>)}</details>}
+            </section>}
+            {!mine&&search&&<p className="route-summary">{from} → {to||'Any drop-off'} · {calendarDay} · {vehicle}</p>}
+            {choices.length>0&&<section className="stop-choice" aria-live="polite">
+              <h2>Which {side==='pickup'?'pickup':'drop-off'} did you mean?</h2>
+              {choices.map(label=>{
+                const ride=outcome.rides.find(r=>r[side]===label)
+                return <button key={label} onClick={()=>{if(side==='pickup'){F(label);setExactFrom(true)}else{O(label);setExactTo(true)}}}>
+                  <b>{label}</b>{ride&&<small>{[ride.p.co,ride.p.area,side==='pickup'&&ride.start===label&&ride.point].filter(Boolean).join(' · ')}</small>}
+                </button>
+              })}
+            </section>}
+            <span className="sr-journey" role="status">{busy||(!mine&&!search)?"":choices.length?choices.length+" stops to choose from":active.length+" rides shown"}</span>
+            <section className="grid rides"  aria-label={mine?"My rides":tab==="offer"?"Available rides":"Ride requests"}>
+              {active.map((r,i)=>{
+                const phase=progress(r,r.kind==="offer"?r.mine:r.joined,Date.now(),departure(r))
+                const status=mine?phase?.label??(r.past?(r.status==="Expired"?"Expired":"Departed"):r.status||(r.fullyBooked?"Booked":r.partlyBooked?"Partly booked":"Open")):r.mine?(r.kind==="offer"?"Your offer":"Your request"):rel(r.p,r.viaGroup)
+                return <button className="trip" key={r.id} onClick={()=>details(r)}>
+                  <div className="trip-time"><b>{time(r.time)}</b><span>{date(r.date)} · {r.durationMinutes} min</span><b>{r.cost?"₹"+r.cost:"Free"}</b></div>
+                  {r.pickupMetres!=null&&<small className="stop-note">About {Math.round(r.pickupMetres/100)*100 || "<100"} m to pickup</small>}
+                  <StopNote ride={r}/>
+                  <div className="path">
+                    <div>{r.from||r.pickup||r.start}</div>
+                    <div>{r.to||r.drop||r.end}</div>
+                  </div>
+                  {!mine&&key(r.drop)!==key(r.end)&&<small className="onway">Continues to {r.end}</small>}
+                  <div className="person">
+                    <span className={"avatar a"+(i%4)}>{initials(r.p)}</span>
+                    <div><b>{r.p.name}</b><small>{r.p.co} · {r.vehicle}{r.available>1?" · "+r.available+" seats":""}{r.instant?" · Ready now":""}{r.foldingSpace?" · Driver reports room for a folded wheelchair":""}</small></div>
+                    <span className="relation">{mine?(r.mine?(r.kind==="offer"?"Offer":"Request"):"Response")+" · ":""}{status}</span>
+                  </div>
+                </button>
+              })}
+            </section>
+            {(mine||search) && !looking && !active.length && !choices.length && (
+              <section className="empty">
+                <MapPinned />
+                <h2>
+                  {mine
+                    ? tr("No rides yet")
+                    : search && from === to
+                      ? "Choose two different stops"
+                      : !search ? "Search for a trip" : <span lang={language}>{tr("No matches yet")}</span>}
+                </h2>
+                <p>
+                  {mine
+                    ? "Your posts and responses will appear here."
+                    : search ? "Try another date, adjust your filters or post this trip." : "Enter your route, date and pickup time to see matches."}
+                </p>
+                {correction&&<div className="wf-correction">
+                  <p>Check the stop names in {context}</p>
+                  <button className="outline" disabled={busy||!!networkNotice} onClick={()=>{
+                    retryRoute.current={...correction,gid:groupId}
+                    F(correction.from);O(correction.to);setExactFrom(false);setExactTo(false)
+                  }}>Search {correction.from} → {correction.to}</button>
+                </div>}
+                <div className="row">
+                  {!mine&&search&&<button className="outline" onClick={()=>{dateRef.current?.focus();try{dateRef.current?.showPicker?.()}catch{}}}>Change date</button>}
+                  <button
+                    className="primary"
+                    onClick={() =>
+                      mine
+                        ? M(false)
+                        : post(tab === "offer" ? "request" : "offer")
+                    }
+                  >
+                    {mine
+                      ? "Explore rides"
+                      : tab === "offer"
+                        ? "Post request"
+                        : "Offer ride"}
+                  </button>
+                </div>
+              </section>
+            )}
+          </>
+        )}
+        <footer>
+          Adults only · Times in IST · Memberships reviewed.{" "}
+          {!live && "Demo trips and distances are illustrative."}
+        </footer>
+      </main>
+      {modal && (
+        <div
+          className="overlay"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && me && !busy) open("");
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && me && !busy) open("");
+          }}
+        >
+          <section ref={dialogRef} tabIndex={-1} className="dialog" role="dialog" aria-modal="true" aria-label={({ride:'Ride details',profile:'Your profile',board:'Choose a board',mobile:'Mobile verification',compose:'Post a ride'})[modal]}
+          onKeyDown={e=>{
+            if(e.key!=='Tab')return
+            const els=Array.from(e.currentTarget.querySelectorAll('input,select,button,summary,a[href],textarea,[tabindex]'))
+              .filter(el=>el.tabIndex>=0&&!el.disabled&&el.getClientRects().length)
+            const first=els[0],last=els[els.length-1]
+            if(e.shiftKey&&(document.activeElement===first||document.activeElement===e.currentTarget)){e.preventDefault();last?.focus()}
+            else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}
+          }}>
+            <button
+              className="close"
+              aria-label="Close" disabled={busy}
+              onClick={() => (me ? open("") : setEntry(true))}
+            >
+              <X />
+            </button>
+            {modal==='compose'&&<>
+              <h2>Post a ride</h2>
+              <button className="choice" onClick={()=>post("offer")}><CarFront/><span>{tr("Offer a ride")}<small>Share a spare seat on your route.</small></span></button>
+              <button className="choice" onClick={()=>post("request")}><MessageSquarePlus/><span>{tr("Request a ride")}<small>Let your community know where you’re going.</small></span></button>
+            </>}
+            {modal==="mobile"&&<Mobile language={language} busy={busy} enter={()=>act({op:"read"},"",true,"0",true)}/>}
+            {modal === "board" && (
+              <>
+                <h2>Choose a board</h2>
+                <label>Language<select value={language} onChange={e=>{
+                  setLanguage(e.target.value)
+                  try{localStorage.setItem("wayfolk-language",e.target.value)}catch{}
+                }}>
+                  <option value="en">English</option><option value="ta">தமிழ்</option><option value="kn">ಕನ್ನಡ</option>
+                </select></label>
+                <small>Search and key actions are translated. Some steps remain in English.</small>
+                {!live&&<>                <p>
+                  Sign in and verify your mobile number. Then create your profile and join a group to offer a seat or request a ride.
+                </p>
+                <button className="primary" onClick={() => switchBoard(true)}>
+                  Open community board
+                </button>
+                </>}
+                {process.env.NODE_ENV==="development"&&<details className="wf-samples">
+                  <summary>Sample rides · local only</summary>
+                  <p>Sample rides stay in this browser. Switching to a sample profile leaves the live board.</p>
+                  <button className="outline" onClick={()=>switchBoard(false)}>Explore sample rides</button>
+                  {!live&&<label>Demo member<select value={id} onChange={e=>switchBoard(false,e.target.value)}>
+                    {Object.entries(data.me?demo().users:{}).map(([uid,p])=><option key={uid} value={uid}>{p.name} · Demo {Number(uid)+1}</option>)}
+                  </select></label>}
+                </details>}
+              </>
+            )}
+            {modal === "profile" && (
+              <form className="wf-profile" onSubmit={submit}>
+                <h2 lang={language}>{tr("Your profile")}</h2>
+                <p>
+                  Use a name other members will recognize. Community membership does not verify identity.
+                </p>
+                <label>
+                  <span lang={language}>{tr("Display name")}</span>
+                  <input
+                    required
+                    maxLength={40}
+                    name="name"
+                    defaultValue={me?.name}
+                  />
+                </label>
+                <label>
+                  <input type="checkbox" required /> I’m 18 or older.
+                </label>
+                <button className="primary" disabled={busy||!!networkNotice} lang={language}>{tr("Save profile")}</button>
+                {networkNotice}
+                {me&&<button type="button" className="outline" disabled={busy} onClick={()=>{open("");exitDrive();showDir(true)}}>{tr("Directory")} · {list.length}</button>}
+              </form>
+            )}
+            {live&&me&&modal==="profile"&&<DeleteAccount {...{act,busy}}/>}
+            {modal==="ride"&&networkNotice}
+            {modal === "ride" && selected && (
+              <Ride request={live?channel.current:null} {...{data,live,language}} busy={busy||!!networkNotice} r={selected} act={act} from={selected.pickup||selected.start} to={selected.drop||selected.end} />
+            )}
+            {modal==="ride"&&recovery}
+            {error && <p role="alert">{error}</p>}
+            {busy && <small role="status">Updating…</small>}
+          </section>
+        </div>
+      )}
+      {msg && (
+        <div className="toast" role="status">
+          {msg}
+        </div>
+      )}
+    </>
+  );
+}
+function StopNote({ride:r}) {
+  if(!r.via) return null
+  const pickup=r.from||r.pickup||r.start
+  const estimate=stopTime(r,pickup)
+  return <small className="stop-note">
+    {pickup!==r.start && (estimate ? "Est. pickup at "+pickup+" · "+estimate+" · " : "Confirm pickup time with the driver · ")}
+    {r.detourMinutes==null?"Detour unknown":r.detourMinutes===0?"No detour":r.detourMinutes+" extra min included"}
+  </small>
+}
+function Ride({ request, r, act, from, to, data, live, busy, language }) {
+  const [cancel, C] = useState(false);
+  const [now,setNow]=useState(Date.now)
+  const [responseVehicle,setResponseVehicle]=useState("Car")
+  const [seats,setSeats]=useState(1)
+  const [pickupCode,setPickupCode]=useState("")
+  const driver=r.kind==="offer"?r.mine:r.joined
+  const phase=progress(r,driver,now,departure(r))
+  const needsTimer=!!phase&&!r.finishedAt
+  useEffect(()=>{
+    if(!needsTimer)return
+    const tick=setInterval(()=>setNow(Date.now()),5000)
+    return ()=>clearInterval(tick)
+  },[r.id,needsTimer])
+  const [elapsed, setElapsed] = useState(false)
+  useEffect(() => {
+    if (r.past) return
+    const deadline = r.pendingUntil ?? departure(r)
+    function checkTime() {
+      if (Date.now() >= deadline) setElapsed(true)
+    }
+    const timer = setInterval(checkTime, 1000)
+    checkTime()
+    return () => clearInterval(timer)
+  }, [r])
+  if (!r.past && r.status!=="Confirmed" && (elapsed || holdExpired(r))) return <>
+    <h2>{r.status==="Pending" ? "Approval window ended" : "Departure time reached"}</h2>
+    <p>Refresh to see the latest booking status.</p>
+    <button className="primary" onClick={()=>act({op:"read"})}>Refresh board</button>
+  </>
+  function run(op) {
+    if(op==="board")setPickupCode("")
+    act(
+      { op, id: r.id, from, to, revision:r.revision, ...(op==="join"?{seats,vehicle:responseVehicle}:{}), ...(op==="board"?{pickupCode}:{}) },
+      op === "join" ? "Response sent for approval" : "Ride updated",
+    );
+  }
+  return (
+    <>
+      <h2>{r.kind === "offer" ? "Ride offer" : "Ride request"}</h2>
+      <div className="person"><span className="avatar">{initials(r.p)}</span><div><b>{r.p.name}</b><small>{r.p.co} · {r.vehicle}{r.available>1?" · "+r.available+" seats":""}{r.instant?" · Ready now":""}{r.foldingSpace?" · Driver reports room for a folded wheelchair":""}</small></div><span className="relation">{r.reviewed?"Driver documents reviewed":"Membership only · Identity unverified"}</span></div>
+      <StopNote ride={r}/>
+                  <div className="path">
+        <div>{r.start}</div>
+        {r.via && <div>{r.via} <small>{stopTime(r,r.via)}</small></div>}
+        {r.via2 && <div>{r.via2} <small>{stopTime(r,r.via2)}</small></div>}
+        <div>{r.end}</div>
+      </div>
+      <StopMap ride={r}/>
+      {live&&r.pins?.some(Boolean)&&(r.mine||r.status==="Confirmed")&&<StreetMap key={r.id} points={r.pins} request={request}/>}
+      {phase&&<section className="wf-progress" aria-label="Trip progress">
+        <strong lang={language} role="status">{translate(language,phase.label)}</strong>
+        {phase.hint&&<p>{phase.hint}</p>}
+        {driver&&phase.label==="At pickup"&&r.pickupCode&&<p>Pickup code <strong data-testid="pickup-code">{r.pickupCode}</strong> · valid until {new Date(pickupDeadline(r,departure(r))).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})} IST</p>}
+        {phase.op==="board"&&<label>Pickup code<input inputMode="numeric" autoComplete="off" maxLength={6} value={pickupCode} onChange={e=>setPickupCode(e.target.value.replace(/\D/g,""))}/></label>}
+        {phase.op==="board"&&r.codeAttempts>0&&<p role="alert">Code did not match. {maxAttempts-r.codeAttempts} attempts left.</p>}
+        {canReportAbsence(r,driver,now,departure(r))&&<button type="button" className="outline" disabled={busy} onClick={()=>{if(window.confirm("End this booking because the other member did not arrive?"))run("noShow")}}>Report missed pickup</button>}
+        {phase.op&&<button type="button" className="primary" disabled={busy||(phase.op==="board"&&pickupCode.length!==6)} onClick={()=>run(phase.op)}>{phase.button}</button>}
+        {r.finishedAt&&!r.noShowAt&&<p>Completed at {new Date(r.finishedAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</p>}
+      </section>}
+      {live&&!r.finishedAt&&r.status==="Confirmed"&&r.parentRide&&(r.mine||r.joined)&&<TripSharing key={"sharing-"+r.id} ride={r} request={request}/>}
+      {live&&!r.finishedAt&&r.status==="Confirmed"&&(r.mine||r.joined)&&r.pins?.some(Boolean)&&
+        <div className="wf-share"><small>Open directions while parked. Google Maps receives the selected public pin.</small>
+          {r.pins.map((pin,i)=>navigationUrl(pin,r.vehicle)&&<button type="button" key={i}
+            onClick={()=>window.open(navigationUrl(pin,r.vehicle),"_blank","noopener,noreferrer")}>
+            Directions to {i===0?"pickup":i===r.pins.length-1?"destination":"stop "+i}</button>)}
+        </div>}
+      <JourneySummary ride={r} from={r.from||from} to={r.to||to}/>
+      {r.kind==="offer" && <RoadEstimate ride={r} live={live}/>}
+      <dl className="facts">
+        <div><dt>Meet at origin</dt><dd>{r.point||"Shared after approval"}</dd></div>
+        <div><dt>Visible to</dt><dd>{r.p.co} only</dd></div>
+      </dl>
+      {r.seats&&r.kind==="offer"&&<p>{r.seats} passenger seat{r.seats>1?"s":""} · ₹{r.cost*r.seats} total</p>}
+      {r.capacity>1&&<p>{r.capacity} passenger seats per leg</p>}
+      {r.status==="Pending" && <p role="status">Awaiting approval until {new Date(r.pendingUntil).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})} IST. No seat is reserved until approval.</p>}
+      {r.peer && (
+        <p>
+          <b>
+            {phase?.label||(r.past && r.status==="Pending"?"Expired":r.status)} · {r.peer.name}
+          </b>
+          <br />
+          {r.peer.co} · {area(r.peer)}
+          <br />
+          {r.from} to {r.to}
+        </p>
+      )}
+      {r.boardedAt?null:r.past||elapsed?(phase?null:<p>Departure time has passed. This record is read-only.</p>):<>
+      {!r.mine && !r.joined && (
+        <>
+          <div className="journey-check">
+            <b>{r.kind==="offer"?"Your pickup":"Passenger pickup"}</b>
+            <div>{from} → {to}</div>
+            <small>{from===r.start?r.point||"Shared after approval":"Intermediate stop · Confirm the meeting point before travel."} · {stopTime(r,from)||"Time to be confirmed"}</small>
+          </div>
+          {r.available>1&&<label>Seats to reserve<select value={seats} onChange={e=>setSeats(+e.target.value)}>
+            {Array.from({length:r.available},(_,i)=><option key={i}>{i+1}</option>)}</select>
+            <small>₹{r.cost} per seat · ₹{r.cost*seats} total. One pickup code covers your party.</small></label>}
+          <small>Your response stays anonymous for up to {HOLD_MINUTES} minutes. Other members can respond too. Approval shares names and agreed pickup details and closes conflicting journeys.</small>
+          {r.vehicle==="Either"&&<label>Reviewed vehicle<select value={responseVehicle} onChange={e=>setResponseVehicle(e.target.value)}><option>Car</option><option>Bike</option></select></label>}
+          <button className="primary" onClick={() => run("join")}>
+            {r.kind === "offer" ? "Request seat" : "Offer a lift"}
+          </button>
+        </>
+      )}
+      {r.mine && r.status === "Pending" && <small>Confirming closes overlapping posts and responses for both people.</small>}
+      {r.mine && r.status === "Pending" && (
+        <button title="Confirm this trip for both people" className="primary" onClick={() => run("approve")}>
+          Accept response
+        </button>
+      )}
+      {(r.joined || (r.mine && r.status === "Pending")) && (
+        <button className="outline" onClick={() => run("leave")}>
+          {r.joined ? "Withdraw from ride" : "Decline response"}
+        </button>
+      )}
+      {r.mine && !r.parentRide && (r.partlyBooked||r.fullyBooked) && <p>Closing this listing stops new requests. Manage confirmed bookings separately in My rides.</p>}
+      {r.mine && !(r.parentRide&&r.status==="Pending") && (
+        <button
+          className="outline danger"
+          onClick={() => (cancel ? run("cancel") : C(true))}
+        >
+          {cancel ? "Confirm cancellation" : r.parentRide?"Cancel booking":"Close listing"}
+        </button>
+      )}
+      </>}
+      {live&&<SafetyRide {...{data,r,act,busy}}/>}
+      <ReportRide ride={r} {...{data,act,live,busy}}/>
+    </>
+  );
+}

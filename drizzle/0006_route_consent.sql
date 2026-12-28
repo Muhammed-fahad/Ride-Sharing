@@ -1,0 +1,1 @@
+ALTER TABLE `trip_fix` ADD `route_consent` integer DEFAULT 0 NOT NULL;

@@ -1,0 +1,17 @@
+plugins { id 'com.android.application' version '8.8.2' }
+
+def site = providers.gradleProperty('wayfolkOrigin').getOrElse('https://example.invalid')
+if (!(site ==~ /https:\/\/[A-Za-z0-9.-]+/)) throw new GradleException("Expected an HTTPS origin without path")
+android {
+    namespace 'dev.wayfolk.trips'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'dev.wayfolk.trips'
+        minSdk 29
+        targetSdk 35
+        versionCode 1
+        versionName '0.1'
+        buildConfigField 'String', 'ORIGIN', '"' + site + '"'
+    }
+    buildFeatures { buildConfig true }
+}

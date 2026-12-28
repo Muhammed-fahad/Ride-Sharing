@@ -574,9 +574,9 @@ export default function Page() {
     onRemove:label=>act({op:"removePlace",label},"Saved place removed")
   }
   const recovery=live&&pending.length>0?<section className="booking-check" aria-label="Interrupted booking">
-    <b>Booking update interrupted</b>
-    <p>Check the latest update before retrying. This reads your current account without resending anything.</p>
-    <button type="button" className="outline" disabled={busy} onClick={()=>act({op:"read",checkBooking:pending.at(-1)})}>Check booking status</button>
+    <b role="alert">Booking update interrupted</b>
+    <p>{offline?"Reconnect to check your booking. Your request won’t be resent.":"Check the latest update before retrying. This reads your current account without resending anything."}</p>
+    <button type="button" className="outline" disabled={busy||offline} onClick={()=>act({op:"read",checkBooking:pending.at(-1)})}>Check booking status</button>
     <button type="button" disabled={busy} onClick={()=>{dismissBooking(pending.at(-1));setPending(pendingBookings());setNotice("")}}>Dismiss reminder</button>
   </section>:null
   if(entry)return <main className="wf-entry" lang={language}>

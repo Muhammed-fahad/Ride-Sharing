@@ -38,7 +38,8 @@ try{
   const query={gid:"a",kind:"offer",date:day(1),time:"18:00",from:"Gopalan School",to:"HSR Layout"}
   const read=async(user,action)=> (await api(user,JSON.stringify(action))).json()
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
-  const errors=[]
+  const errors=[],lostKeys=[]
+  let interrupt=false
   async function open(userId){
     const page=await browser.newPage({viewport:{width:375,height:812},serviceWorkers:"block"})
     if(userId==="driver")await page.addInitScript(()=>{
@@ -70,6 +71,10 @@ try{
         return r.fulfill({json:result||{},status:result?200:403})
       }
       const res=await api(userId,req.postData(),req.headers())
+      if(interrupt&&userId==="rider"&&req.postDataJSON().op==="join"&&res.ok){
+        lostKeys.push(req.headers()["idempotency-key"])
+        return r.abort("connectionreset")
+      }
       if(!res.ok)errors.push([req.postDataJSON().op,res.status])
       await r.fulfill({status:res.status,json:await res.json()})
     })
@@ -128,7 +133,23 @@ try{
   assert.doesNotMatch(await rider.locator('[role="dialog"]').innerText(),/Secret gate|Test driver/)
   await rider.getByLabel("Seats to reserve").selectOption("2")
   await rider.getByText(/₹80 total/).waitFor()
+  interrupt=true
   await click(rider,"Request seat")
+  const check=rider.getByRole("button",{name:"Check booking status"})
+  await check.waitFor()
+  assert.ok(lostKeys[0])
+  assert.deepEqual(lostKeys,[lostKeys[0],lostKeys[0]])
+  await rider.context().setOffline(true)
+  await rider.getByText(/Reconnect to check your booking/).waitFor()
+  assert.ok(await check.isDisabled())
+  await rider.context().setOffline(false)
+  await rider.reload()
+  await check.click()
+  await rider.getByText(/Update recorded/).waitFor()
+  assert.equal(lostKeys.length,2)
+  interrupt=false
+  assert.equal((await read("rider",{op:"read"})).rides.filter(r=>r.status==="Pending").length,1)
+  console.log("Lost both booking replies, recovered after offline reload with one booking")
   await rider.locator(".trip").filter({hasText:"Pending"}).waitFor()
   await driver.evaluate(()=>window.dispatchEvent(new Event("focus")))
   await driver.locator(".trip").filter({hasText:"Pending"}).click()

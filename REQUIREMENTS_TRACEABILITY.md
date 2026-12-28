@@ -121,6 +121,15 @@ tests/scale.mjs ran 36 synthetic accounts across three groups with 720 initial r
 
 Local timing varies with other workloads. These samples support faster alert polling. Search throughput and first-request timing did not improve. Repeat under controlled hosted conditions before setting capacity targets.
 
+## Sprint 18 development checkpoint
+
+Hold enrollment and distribution. Existing acceptance gates remain open. Development changes start from GitHub dev 42263b0. The previous production dependency audit reported zero vulnerabilities after the lockfile update. Repeat it for every release candidate.
+
+| ID | Evidence | Open acceptance |
+|---|---|---|
+| 18-01 | tests/community-booking.browser.mjs drops both replies after a committed seat request, checks the repeated key, disables status checks offline, reloads after reconnect and verifies exactly one booking. tests/mobile.browser.mjs exercises 320 px portrait and 740 px landscape, rejected codes, a simulated suspended timer and recovery in three languages. The dev workflow runs mobile sign-in in Chromium and WebKit. | Independent QA, physical device and accessibility trials, real carrier behavior, witnessed safety drills, consent, approved cohort and measured pilot outcomes. |
+| 18-02 | BETA_REVIEW.md separates pilot entry from release review. scripts/beta-review.mjs checks private evidence references and aggregate totals offline. tests/beta-review.test.mjs rejects stale candidates, missing evidence, open blockers and inconsistent totals. | Verify actual evidence, store and legal approval, support staffing, test sign-off and separate production authorization. No enrollment or promotion occurred. |
+
 ## Follow-up scope and acceptance
 
 These items remain open. Each row identifies the milestone responsible for extending and rechecking the current work.

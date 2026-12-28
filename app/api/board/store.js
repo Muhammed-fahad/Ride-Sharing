@@ -14,12 +14,14 @@ const readSQL = "SELECT id,payload FROM community_records WHERE id NOT GLOB 'rec
 // Conservative candidates only. view() is always the final authority, including
 // duplicate memberships, nearby/parent visibility and expiring pending holds.
 // ?1 = authenticated user, ?2 = trusted admin bit, ?3 = today's date in IST.
+// ?5 limits discovery only. Always include owned, joined and trusted-contact trips.
 // Keep the table's original order (including first-match duplicate links).
 const scopedSQL = `WITH
   mine AS (SELECT payload FROM community_records WHERE id='users/'||?1),
   memberships AS (
     SELECT json_extract(value,'$.gid') AS gid FROM mine,
       json_each(mine.payload,'$.groups') WHERE type='object'
+      AND (?5 IS NULL OR json_extract(value,'$.gid')=?5)
   ),
   managed AS (
     SELECT json_extract(payload,'$.gid') AS gid FROM community_records
@@ -92,13 +94,13 @@ WHERE rowid IN (
 END ORDER BY rowid`;
 
 // Scoped data cannot be committed. Return only the final authorized projection.
-function viewQuery(db, userId, admin, safety) {
+function viewQuery(db, userId, admin, safety, discovery=null) {
   const query = "SELECT id,payload FROM (" + scopedSQL + ")" + legacySQL;
-  return db.prepare(query).bind(userId, admin ? 1 : 0, day(), safety ? 1 : 0);
+  return db.prepare(query).bind(userId, admin ? 1 : 0, day(), safety ? 1 : 0,discovery);
 }
 
-export async function readView(db, userId, admin, safety) {
-  const {results} = await viewQuery(db,userId,admin,safety).all();
+export async function readView(db, userId, admin, safety, discovery=null) {
+  const {results} = await viewQuery(db,userId,admin,safety,discovery).all();
   return view(hydrate(results).state, userId, admin, safety);
 }
 
@@ -308,12 +310,27 @@ export async function allowSearch(db,userId,scope="search") {
   return !!hit
 }
 
+// An expired hold can generate an activity entry during view(). Only skip that
+// projection when the same snapshot proves the viewer has no pending trips.
+export async function alertIds(db,userId){
+  const row=await db.prepare(`SELECT json_extract(payload,'$.activity') AS notices
+    FROM community_records WHERE id='users/'||?1
+    AND EXISTS(SELECT 1 FROM community_records WHERE id='head')
+    AND NOT EXISTS(SELECT 1 FROM community_records WHERE id GLOB 'rides/*'
+      AND json_extract(payload,'$.status')='Pending' AND json_extract(payload,'$.owner')=?1)
+    AND NOT EXISTS(SELECT 1 FROM community_records WHERE id GLOB 'rides/*'
+      AND json_extract(payload,'$.status')='Pending' AND json_extract(payload,'$.guest')=?1)`)
+    .bind(userId).first()
+  if(!row)return null
+  return JSON.parse(row.notices||"[]").map(x=>x.id)
+}
+
 // HTTP boundary. Never expose the internal transaction snapshot directly.
 export async function serveBoard(req, db, user, admin, safety = admin, route, push, workDomains) {
-  const policy = {route,push,identity:{email:user?.email}}
+  const policy = {projectRead:true,route,push,identity:{email:user?.email}}
   try{policy.identity.domains=JSON.parse(workDomains)}catch{ /* manual membership review */ }
   const response = await handleBoard(req,db,user,admin,safety,policy)
-  if (!response.ok) return response
+  if (!response.ok || policy.projected) return response
   const board=await response.json()
   if(policy.activityOnly)return result({events:(board.me?.activity||[]).map(x=>x.id)})
   return result(privateBoard(board,policy.query,true))
@@ -351,7 +368,20 @@ export async function handleBoard(req, db, user, admin, safety = admin, policy) 
   const { userId } = user;
   if (action.op === "read") {
     if(policy&&action.activityOnly===true)policy.activityOnly=true
-    if (action.checkBooking===undefined) return result(await readView(db,userId,admin,safety));
+    if (action.checkBooking===undefined) {
+      if(policy?.projectRead){
+        policy.projected=true
+        if(policy.activityOnly){
+          const events=await alertIds(db,userId)
+          if(events)return result({events})
+          const board=await readView(db,userId,admin,safety,"")
+          return result({events:(board.me?.activity||[]).map(x=>x.id)})
+        }
+        const discovery=typeof policy.query?.gid==="string"?policy.query.gid:""
+        return result(privateBoard(await readView(db,userId,admin,safety,discovery),policy.query,true))
+      }
+      return result(await readView(db,userId,admin,safety))
+    }
     const ref=action.checkBooking;
     if (typeof ref!=="string" || !requestKey.test(ref)) return result({error:"Invalid booking reference."},400);
     const id="receipt/"+await digest([userId,ref]);

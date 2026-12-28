@@ -64,7 +64,7 @@ export async function observe(endpoint, handler) {
   response.headers.set("Cache-Control", "no-store");
   emit({
     event: "wayfolk.http",
-    endpoint: ["board","mobile","maps"].includes(endpoint) ? endpoint : "other",
+    endpoint: ["board","mobile","maps","tracker","payment"].includes(endpoint) ? endpoint : "other",
     traceId,status:response.status,durationMs,signal,
   });
   return response;

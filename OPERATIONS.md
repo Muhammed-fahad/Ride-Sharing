@@ -1,0 +1,24 @@
+# Wayfolk development incident guide
+
+This guide describes local drills. No paging service, staffing commitment or customer SLA is implied. Before a pilot, assign a primary and backup responder, agree on service objectives and run a witnessed handover and recovery exercise.
+
+## Observe
+
+Run npm run monitor:dev with the authorized sanitized event stream on standard input in a private interactive terminal. Keep the generated local password private. The dashboard is local. It cannot notify anyone on its own. Check collector health and trace completeness before drawing conclusions. Avoid account identifiers, phone numbers, routes, payment references, locations, raw bodies and secrets in tickets or exports.
+
+Use the existing dashboard thresholds as investigation prompts. At 100 or more requests per endpoint the dashboard flags server errors at 1%, conflicts at 10%, board p95 above 1.5 seconds and other measured endpoint p95 above 5 seconds. Tracker and payment notification server errors require review even at low traffic. A clean window with missing events cannot prove availability. Client errors require device reproduction.
+
+## Respond
+
+1. Record the time window, affected capability, revision and aggregate counts. Check a synthetic account in the same environment. If membership boundaries fail, stop expansion and isolate access immediately. Never widen access to improve matching.
+2. For missing alerts, check pending bookings and compare activity IDs with the authorized account view. Check device authorization and expiry. Do not send personal trip text in notifications.
+3. For a tracker failure, treat stale fixes as unavailable. Verify withdrawal, revocation and scheduled cleanup with synthetic data. Escalate any position visible after revocation as a privacy incident.
+4. For failed payment callbacks, compare provider status with the test ledger using PAYMENT_SANDBOX.md. Keep uncertain refunds on hold. An HTTP failure does not prove a write failed. Reuse the original booking request key when checking an ambiguous booking.
+5. Freeze promotions during investigation. Reproduce the last good revision and candidate against isolated copies. If the candidate fails, restore the previous application revision in the isolated environment and verify schema compatibility. Production changes require separate authorization. No force pushes or destructive schema downgrade.
+6. Confirm recovery with two isolated accounts, the original failing action, cross-account denials and a fresh telemetry window. Document impact, detection delay, restoration time, data loss, unresolved risks and follow-up owner.
+
+## Recovery and operating costs
+
+Run node tests/restore-drill.mjs to exercise SQLite backup, isolated restore, removal of transient access and sandbox checkouts, and transaction rollback. Run node tests/scheduled-drill.mjs after the build for expiry checks. Real recovery also requires protected backup storage, an independent deletion record to reconcile restored accounts, credential rotation, validation of provider references and measured recovery time and data loss. Neither local test authorizes restoration into a live environment.
+
+For capacity planning record active accounts, per-route request volume, D1 rows read and written, retained bytes, map requests, messaging attempts and gateway calls per completed trip. Obtain provider rates and budget approval before estimating launch cost. Do not infer cloud capacity from local handler timings.

@@ -7,7 +7,7 @@ import {registerHooks} from "node:module"
 const imports = {
   "../../chatgpt-auth":"export const getChatGPTUser=()=>globalThis.syntheticUser",
   "cloudflare:workers":"export const env={DB:{prepare:()=>({bind:account=>({first:()=>({verified_until:['verified','other'].includes(account)?Date.now()+50000:0})})})}, WAYFOLK_REVIEWER_IDS:'pending'}",
-  "./store.js":"export const serveBoard=()=>Response.json({reached:true})"
+  "./store.js":"export const allowSearch=()=>false; export const serveBoard=()=>Response.json({reached:true})"
 }
 const hook=registerHooks({resolve(id,ctx,next){
   if(ctx.parentURL?.endsWith("/api/board/route.js")&&Object.hasOwn(imports,id))
@@ -46,4 +46,20 @@ test("A second verified account cannot inherit the first driver's active tab or 
   assert.notEqual((await run("read",second)).headers.get("X-Wayfolk-Viewer"),first)
   globalThis.syntheticUser={userId:"other",email:"b@example.invalid"}
   for(const op of ["read","join","approve"])assert.equal((await run(op)).status,401)
+})
+
+test("Test settlement requires bound session and respects account limits before gateway use",async t=>{
+  const {boardSession}=await import("../app/board-session.js")
+  globalThis.syntheticUser={userId:"verified",email:"a@example.invalid"}
+  t.after(()=>{delete globalThis.syntheticUser})
+  const send=boardSession((url,options)=>POST(new Request(url,options)))
+  const run=(payment=true)=>send("https://example.invalid/api/board",{method:"POST",
+    headers:{"x-wayfolk":"1","x-wayfolk-test-settlement":payment?"1":"0"},body:'{"op":"status"}'})
+  assert.equal((await run()).status,403)
+  assert.equal((await run(false)).status,200)
+  const res=await run()
+  assert.equal(res.status,429)
+  assert.equal(res.headers.get("retry-after"),"60")
+  globalThis.syntheticUser.userId="other"
+  assert.equal((await run()).status,401)
 })

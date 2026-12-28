@@ -4,7 +4,7 @@ import {outcomes} from "../app/dispatch-health.js"
 
 const clientSignals=["render_exception","unhandled_error","unhandled_rejection","slow_render"]
 const stages=["identity","verification","board","mobile"]
-const endpoints=["board","mobile","maps","other"]
+const endpoints=["board","mobile","maps","tracker","payment","other"]
 const tracePattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const traceLimit=8192, lineLimit=512
 const counters=keys=>Object.fromEntries(keys.map(key=>[key,0]))

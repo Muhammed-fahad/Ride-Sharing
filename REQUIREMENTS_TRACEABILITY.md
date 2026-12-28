@@ -95,6 +95,32 @@ Partial on dev. Node 24 verification passed 246 unit tests, local D1, load, buil
 - 16-02. The private summary and transition log support monitoring and reconciliation. PAYMENT_SANDBOX.md documents investigation and recovery. No direct payout, external statement match, production monitoring or live support drill is claimed.
 - 16-03. Development account restrictions and test-key checks are active in code. Real provider exercise, UPI validation, approved commercial terms, legal review and paid use remain open. No hosted migration or release performed.
 
+## Sprint 17 development checkpoint
+
+Dev only. Earlier acceptance gates remain open. Node 24 verification passed 248 unit tests, D1, load, build, recovery and cleanup. Chromium passed community booking, ride planner and mobile sign-in checks using synthetic accounts and simulated providers.
+
+| ID | Change and measured evidence | Open checks |
+|---|---|---|
+| 17-01 | Migration 0009 indexes pending owners and guests. app/api/board/store.js reads alert IDs directly when no pending trip can generate an expiry event. Private discovery selects the requested community while preserving participant and trusted trips. tests/privacy-d1.mjs checks isolation and pending fallback. | Hosted cold starts, spatial workload, cache and queue sizing, sustained concurrent traffic, device battery and network profiling. No shared cache of personal results. |
+| 17-02 | Separate settlement limit of 24 requests per account per minute. tests/hosted-gate.test.mjs and tests/privacy-d1.mjs check session binding, rejection and separation from search limits. Development workflow includes a production dependency audit. | Confirm online audit outcome, native dependency review, key management, infrastructure permissions and independent security review. |
+| 17-03 | tests/restore-drill.mjs restores a disposable SQLite backup, clears transient sessions and test checkout data, then rolls back a deliberately failed schema change and checks retained rows. | Hosted recovery, deletion reconciliation, application rollback, recovery objectives, provider costs and environment sign-off. |
+| 17-04 | Tracker and payment callbacks emit bounded HTTP telemetry. tests/telemetry.test.mjs verifies redaction and single-error escalation in the local dashboard. OPERATIONS.md documents response and rollback. | External alert delivery, staffing, agreed objectives, production crash collection and witnessed incident response. |
+
+### Local performance sample
+
+tests/scale.mjs ran 36 synthetic accounts across three groups with 720 initial rides. Each run used 100 sequential activity polls without pending trips and 100 sequential matching searches. A separate burst combined 12 reads and 12 writes. The final run retained all 12 writes without conflicts and verified replay and visibility parity. The first search measures a local handler after seeding, not an infrastructure cold start.
+
+| Measurement | Before | Verification run |
+|---|---:|---:|
+| Alert p95, ms | 17.02 | 6.42 |
+| Alert requests per second | 82.1 | 195.3 |
+| Matching search p95, ms | 28.77 | 26.41 |
+| Matching searches per second | 52.5 | 51.4 |
+| First search, ms | 37.39 | 45.07 |
+| Burst write p95, ms | 452.80 | 411.88 |
+
+Local timing varies with other workloads. These samples support faster alert polling. Search throughput and first-request timing did not improve. Repeat under controlled hosted conditions before setting capacity targets.
+
 ## Follow-up scope and acceptance
 
 These items remain open. Each row identifies the milestone responsible for extending and rechecking the current work.

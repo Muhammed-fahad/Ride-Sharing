@@ -162,3 +162,20 @@ test("Unavailable trace generator and timing leave the operation and cache polic
   assert.equal(res.headers.get("cache-control"),"no-store")
   assert.deepEqual(logs(),[])
 })
+
+test("A single tracker or payment server error warrants review without exposing payloads",async t=>{
+  const logs=capture(t)
+  const {report}=await import("../scripts/metrics.mjs")
+  const {assess}=await import("../scripts/alerts.mjs")
+  for(const endpoint of ["tracker","payment"]){
+    const result=await observe(endpoint,()=>Response.json({marker},{status:503}))
+    assert.equal(result.headers.get("cache-control"),"no-store")
+  }
+  const summary=await report(logs().map(row=>JSON.stringify(row)))
+  assert.equal(summary.invalid,0)
+  for(const scope of ["tracker","payment"]){
+    assert.equal(summary.http[scope].errors,1)
+    assert.ok(assess(summary).some(item=>item.scope===scope&&item.level==="critical"))
+  }
+  assert.ok(!JSON.stringify(summary).includes(marker))
+})

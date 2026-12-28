@@ -1,7 +1,10 @@
+import {observe} from "../telemetry.js"
 import {env} from "cloudflare:workers"
 import {submitDevice} from "./session.js"
 
-export async function POST(req){
+export function POST(req){return observe("tracker",()=>serve(req))}
+
+async function serve(req){
   const deny=()=>new Response(null,{status:403,headers:{"Cache-Control":"no-store"}})
   if(req.headers.get("x-wayfolk-device")!=="1"||req.headers.has("origin")||
     !/^application\/json(;|$)/i.test(req.headers.get("content-type")||"")||
@@ -11,5 +14,5 @@ export async function POST(req){
     if(raw.length>512)return deny()
     const data=await submitDevice(env,JSON.parse(raw))
     return data?Response.json(data,{headers:{"Cache-Control":"no-store"}}):deny()
-  }catch{return deny()}
+  }catch(error){return error instanceof SyntaxError?deny():new Response(null,{status:503})}
 }

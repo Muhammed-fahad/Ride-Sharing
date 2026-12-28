@@ -1,7 +1,10 @@
+import {observe} from "../telemetry.js"
 import {env} from "cloudflare:workers"
 import {event} from "../board/settlement.js"
 
-export async function POST(req){
+export function POST(req){return observe("payment",()=>serve(req))}
+
+async function serve(req){
   const size=Number(req.headers.get("content-length"))
   if(!size||size>65536)return new Response(null,{status:413})
   try{

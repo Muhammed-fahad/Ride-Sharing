@@ -2,7 +2,7 @@ import {pushConfig,subscription,flushPush} from "../app/api/board/push.js"
 import assert from 'node:assert/strict'
 import {Miniflare} from 'miniflare'
 import {readFileSync,readdirSync} from 'node:fs'
-import {serveBoard} from '../app/api/board/store.js'
+import {serveBoard,alertIds,readView,allowSearch} from '../app/api/board/store.js'
 import {sync} from '../app/directory.js'
 import {day} from '../app/model.js'
 
@@ -64,6 +64,14 @@ try {
  await call('first',{...join,activeId:'h'},400)
  const token=crypto.randomUUID()
  const [response]=await call('first',join,200,token)
+ assert.equal(await alertIds(db,"owner"),null)
+ assert.equal(await alertIds(db,"first"),null)
+ const poll=async userId=>(await serveBoard(new Request("https://example.test/api/board",{
+   method:"POST",headers:{"x-wayfolk":"1"},body:JSON.stringify({op:"read",activityOnly:true})}),db,{userId},false)).json()
+ for(const account of ["owner","first","outsider"]){
+   const expected=(await readView(db,account,false,false)).me.activity||[]
+   assert.deepEqual(await poll(account),{events:expected.map(x=>x.id)})
+ }
  hidden(response)
  hidden(await call('first',join,200,token))
  assert.equal(sent.length,1)
@@ -164,6 +172,9 @@ try {
  assert.ok(updates.events.length>0)
  assert.doesNotMatch(JSON.stringify(updates),/Private |School|Market|Secret gate/)
  console.log("Competing parties, cancellation, seat restoration and restricted alert polling passed")
+ for(let i=0;i<24;i++)assert.equal(await allowSearch(db,"isolated","settlement"),true)
+ assert.equal(await allowSearch(db,"isolated","settlement"),false)
+ assert.equal(await allowSearch(db,"isolated","search"),true)
  const roadPost={...post,kind:"request",activeId:"i",via:"",viaMinutes:undefined,detourMinutes:undefined,date:day(4),
    pins:[[12.74,77.7],[11.96,78]],allowRouting:true}
  const [roadRide]=(await call("third",roadPost)).filter(r=>r.allowRouting)

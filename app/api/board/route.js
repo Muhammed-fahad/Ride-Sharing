@@ -6,7 +6,7 @@ import {isVerified} from "../mobile/service.js";
 import { canReview } from "./roles.js";
 import { getChatGPTUser } from "../../chatgpt-auth";
 import { env } from "cloudflare:workers";
-import { serveBoard } from "./store.js";
+import { serveBoard,allowSearch } from "./store.js";
 export async function POST(req) {
   return observe("board", span => serve(req,span));
 }
@@ -33,7 +33,10 @@ async function serve(req,span) {
     try{
       const raw=await req.text()
       if(raw.length>512)return new Response(null,{status:413})
-      const result=await settle(env,user.userId,JSON.parse(raw))
+      const input=JSON.parse(raw)
+      if(!await allowSearch(env.DB,user.userId,"settlement"))
+        return new Response(null,{status:429,headers:{"Retry-After":"60"}})
+      const result=await span("board",()=>settle(env,user.userId,input))
       return Response.json(result||{},{status:result?200:403,headers:{"X-Wayfolk-Viewer":viewer}})
     }catch{return new Response(null,{status:503})}
   }

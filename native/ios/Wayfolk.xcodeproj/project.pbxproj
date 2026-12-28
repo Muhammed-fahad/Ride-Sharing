@@ -5,8 +5,8 @@
 000000000000000000000003 = {isa = PBXGroup; children = (000000000000000000000008,000000000000000000000009,000000000000000000000004,); sourceTree = "<group>"; };
 000000000000000000000004 = {isa = PBXGroup; children = (00000000000000000000000A,); name = Products; sourceTree = "<group>"; };
 000000000000000000000005 = {isa = PBXNativeTarget; buildConfigurationList = 00000000000000000000000B; buildPhases = (00000000000000000000000C,); buildRules = (); dependencies = (); name = Wayfolk; productName = Wayfolk; productReference = 00000000000000000000000A; productType = "com.apple.product-type.application"; };
-000000000000000000000006 = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SWIFT_VERSION = 5.0; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; name = Debug; };
-000000000000000000000007 = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SWIFT_VERSION = 5.0; }; name = Release; };
+000000000000000000000006 = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = iphoneos; ALWAYS_SEARCH_USER_PATHS = NO; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SWIFT_VERSION = 5.0; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; name = Debug; };
+000000000000000000000007 = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = iphoneos; ALWAYS_SEARCH_USER_PATHS = NO; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SWIFT_VERSION = 5.0; }; name = Release; };
 000000000000000000000008 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wayfolk.swift; sourceTree = "<group>"; };
 000000000000000000000009 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 00000000000000000000000A = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Wayfolk.app; sourceTree = BUILT_PRODUCTS_DIR; };

@@ -21,7 +21,7 @@ public final class TripService extends Service implements LocationListener {
     private volatile boolean closed;
     private String token;
     private boolean sending;
-    private long last;
+    private long last,started;
     @Override public IBinder onBind(Intent i){return null;}
 
     @Override public int onStartCommand(Intent intent,int flags,int id){
@@ -50,6 +50,7 @@ public final class TripService extends Service implements LocationListener {
                         if(closed)return;
                         try{
                             message="Waiting for GPS…";
+                            started=SystemClock.elapsedRealtimeNanos();
                             gps.requestLocationUpdates(LocationManager.GPS_PROVIDER,12000L,0f,this,Looper.getMainLooper());
                         }catch(RuntimeException e){end("Location unavailable.");}
                     });
@@ -68,7 +69,7 @@ public final class TripService extends Service implements LocationListener {
     }
     @Override public void onLocationChanged(Location location){
         long now=System.currentTimeMillis(),age=now-location.getTime();
-        if(closed||sending||now-last<10000||age<0||age>12000||!location.hasAccuracy()||location.getAccuracy()>250)return;
+        if(closed||sending||location.getElapsedRealtimeNanos()<started||now-last<10000||age<0||age>12000||!location.hasAccuracy()||location.getAccuracy()>250)return;
         last=now;
         sending=true;
         double lat=Math.round(location.getLatitude()*1000)/1000.0;
@@ -90,7 +91,7 @@ public final class TripService extends Service implements LocationListener {
     @Override public void onDestroy(){
         closed=true;
         main.removeCallbacksAndMessages(null);
-        if(gps!=null)gps.removeUpdates(this);
+        try{if(gps!=null)gps.removeUpdates(this);}catch(SecurityException ignored){}
         network.execute(()->{try{if(token!=null)post(new JSONObject().put("op","stop").put("token",token));}catch(Exception ignored){}});
         network.shutdown();
         if(running&&!message.startsWith("Sharing stopped")&&!message.startsWith("Could not"))message="Sharing off";

@@ -1,3 +1,4 @@
+import {subscription} from "../app/api/board/push.js"
 import {manageDevice} from "../app/api/tracker/session.js"
 // Local-only pilot. Separate browser contexts use synthetic identities and real
 // board operations on a single disposable D1 database. Simulated GPS and routing, no real SMS.
@@ -36,6 +37,16 @@ try{
   const errors=[]
   async function open(userId){
     const page=await browser.newPage({viewport:{width:375,height:812},serviceWorkers:"block"})
+    if(userId==="driver")await page.addInitScript(()=>{
+      let current=null
+      const registration={pushManager:{
+        getSubscription:async()=>current,
+        subscribe:async()=>current={endpoint:"https://web.push.apple.com/"+"a".repeat(32),unsubscribe:async()=>{current=null;return true}}
+      }}
+      Object.defineProperty(window,"Notification",{configurable:true,value:{requestPermission:async()=>"granted"}})
+      Object.defineProperty(navigator,"serviceWorker",{value:{register:async()=>registration,ready:Promise.resolve(registration)}})
+      Object.defineProperty(window,"PushManager",{value:class {}})
+    })
     page.on("pageerror",e=>errors.push(e.message))
     page.setDefaultTimeout(14000)
     await page.route("**/api/mobile",r=>r.fulfill({json:{available:true,verified:true}}))
@@ -43,7 +54,8 @@ try{
     await page.route("**/api/maps",async r=>{
       const input=r.request().postDataJSON()
       if(input.op==="route")return r.fulfill({json:{km:5,minutes:13}})
-      const result=input.op==="capabilities"?{places:false,tracking:true,phone:true}:
+      const result=input.op==="capabilities"?{places:false,tracking:true,phone:true,...(userId==="driver"?{pushKey:"simulated"}:{})}:
+        input.op.startsWith("push")?await subscription(db,userId,input):
         ["deviceStatus","pair","disconnect"].includes(input.op)?await manageDevice(db,userId,input):await position(db,userId,input)
       await r.fulfill({json:result||{},status:result?200:403})
     })
@@ -75,6 +87,13 @@ try{
   await click(driver,"Publish offer")
   await driver.locator(".trip").first().waitFor()
   console.log("Posted through offer editor")
+  await click(driver,"Enable closed-app alerts")
+  await driver.getByText("Closed-app alerts on for this device.").waitFor()
+  assert.equal(await db.prepare("SELECT COUNT(*) n FROM trip_push").first("n"),1)
+  await click(driver,"Turn off closed-app alerts")
+  await driver.getByText("Closed-app alerts off.").waitFor()
+  assert.equal(await db.prepare("SELECT COUNT(*) n FROM trip_push").first("n"),0)
+  console.log("Simulated push subscription and removal passed")
   assert.deepEqual((await read("outside",{op:"read",query})).rides,[])
   assert.deepEqual((await read("rider",{op:"read",query:{...query,gid:"b"}})).rides,[])
   const rider=await open("rider")

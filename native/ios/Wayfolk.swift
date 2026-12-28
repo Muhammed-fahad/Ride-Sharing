@@ -53,6 +53,7 @@ final class Trip: NSObject, ObservableObject, CLLocationManagerDelegate {
     private var timeout: Task<Void, Never>?
     private var sending = false
     private var last = Date.distantPast
+    private var started = Date.distantFuture
     private var endpoint: URL? {
         guard let host = Bundle.main.object(forInfoDictionaryKey: "WayfolkHost") as? String,
               !host.hasSuffix(".invalid"),
@@ -109,6 +110,7 @@ final class Trip: NSObject, ObservableObject, CLLocationManagerDelegate {
                 token = key
                 guard UIApplication.shared.applicationState == .active, authorized else { stop(); return }
                 manager.allowsBackgroundLocationUpdates = true
+                started = Date()
                 manager.startUpdatingLocation()
                 message = "Waiting for GPS…"
             } catch {
@@ -145,22 +147,35 @@ final class Trip: NSObject, ObservableObject, CLLocationManagerDelegate {
         last = .distantPast
         message = reason
     }
-    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        if active && !authorized { stop("Location access changed.") }
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        Task { @MainActor [weak self] in
+            guard let self, self.active, !self.authorized else { return }
+            self.stop("Location access changed.")
+        }
     }
-    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        if active && (error as? CLError)?.code != .locationUnknown { stop("GPS unavailable.") }
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        if (error as? CLError)?.code == .locationUnknown { return }
+        Task { @MainActor [weak self] in
+            guard let self, self.active else { return }
+            self.stop("GPS unavailable.")
+        }
     }
-    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard active, !sending, let key = token, let fix = locations.last,
-              Date().timeIntervalSince(last) >= 12, (0...250).contains(fix.horizontalAccuracy),
-              (0...12).contains(-fix.timestamp.timeIntervalSinceNow) else { return }
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let fix = locations.last, (0...250).contains(fix.horizontalAccuracy) else { return }
+        let point = [fix.coordinate.latitude,fix.coordinate.longitude].map { ($0 * 1000).rounded() / 1000 }
+        let date = fix.timestamp
+        let accuracy = fix.horizontalAccuracy
+        Task { @MainActor [weak self] in
+            self?.receive(point, date: date, accuracy: accuracy)
+        }
+    }
+    private func receive(_ point: [Double], date: Date, accuracy: Double) {
+        guard active, !sending, let key = token, date >= started,
+              Date().timeIntervalSince(last) >= 12, (0...12).contains(-date.timeIntervalSinceNow) else { return }
         sending = true
         last = Date()
         let attempt = generation
-        let point = [fix.coordinate.latitude,fix.coordinate.longitude].map { ($0 * 1000).rounded() / 1000 }
-        let sampled = Int64(fix.timestamp.timeIntervalSince1970 * 1000)
-        let accuracy = fix.horizontalAccuracy
+        let sampled = Int64(date.timeIntervalSince1970 * 1000)
         Task {
             guard generation == attempt else { return }
             do {

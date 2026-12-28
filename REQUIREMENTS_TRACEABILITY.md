@@ -65,7 +65,7 @@ GitHub dev only. The Sprint 13 release gates still apply. The local scenarios be
 
 ### Sprint 14 device evidence for 14-03
 
-- native/android and native/ios share a single-purpose API in app/api/tracker. tests/location-d1.mjs checks the single-use pairing race, expiry, access, rounded fixes, replay, completion and disconnect. tests/community-booking.browser.mjs checks driver-only pairing controls and cancellation.
+- native/android and native/ios share a single-purpose API in app/api/tracker. tests/location-d1.mjs checks the single-use pairing race, expiry, access, rounded fixes, replay, completion and disconnect. tests/community-booking.browser.mjs checks driver-only pairing controls, cancellation and a simulated push subscription and removal. [GitHub Actions](https://github.com/Muhammed-fahad/Ride-Sharing/actions/runs/52234162881) built the Android debug and unsigned iPhone simulator targets at a15465a. No physical devices participated.
 - app/api/board/push.js, app/DeviceControls.jsx and public/trip-worker.js implement opt-in closed-app alerts. tests/privacy-d1.mjs checks simulated signed delivery, no payload, retry, invalidation and receipt replay. tests/push.test.mjs checks notification content and endpoint restrictions. tests/restore-drill.mjs purges subscriptions on restore.
 - The [phone checks](START-HERE.md#sprint-14-phone-companions-and-web-push) require deployment approval and two consenting testers. They remain part of Sprint 14.
 

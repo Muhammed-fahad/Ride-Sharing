@@ -130,6 +130,16 @@ Hold enrollment and distribution. Existing acceptance gates remain open. Develop
 | 18-01 | tests/community-booking.browser.mjs drops both replies after a committed seat request, checks the repeated key, disables status checks offline, reloads after reconnect and verifies exactly one booking. tests/mobile.browser.mjs exercises 320 px portrait and 740 px landscape, rejected codes, a simulated suspended timer and recovery in three languages. The dev workflow runs mobile sign-in in Chromium and WebKit. | Independent QA, physical device and accessibility trials, real carrier behavior, witnessed safety drills, consent, approved cohort and measured pilot outcomes. |
 | 18-02 | BETA_REVIEW.md separates pilot entry from release review. scripts/beta-review.mjs checks private evidence references and aggregate totals offline. tests/beta-review.test.mjs rejects stale candidates, missing evidence, open blockers and inconsistent totals. | Verify actual evidence, store and legal approval, support staffing, test sign-off and separate production authorization. No enrollment or promotion occurred. |
 
+## Sprint 19 development checkpoint
+
+Launch remains on hold. Preserve every earlier release requirement. This checkpoint starts from dev abd74a1 and makes no change to deployment or enrollment.
+
+| ID | Local evidence | Remaining acceptance |
+|---|---|---|
+| 19-01a | app/Directory.jsx and app/directory.js add exact IST expiry, replacement checks and manager revocation for single-use applications. test-communities.mjs, tests/pilot.mjs and tests/ride-planner.browser.mjs exercise authorization, stale changes, replay, invalidated codes and narrow-screen controls. | Verify manager training, independent approval and support handling in the approved cohort. |
+| 19-01b | scripts/launch-review.mjs consumes a private release summary and cohort totals. tests/launch-review.test.mjs checks seat demand, supply, bookings, retention, referral and partner activation, feedback, support load and economics. The report blocks missing approvals, safety cases, overdue support and missed operator targets. | Reconcile real records and obtain approved targets. Synthetic fixtures provide no business performance evidence. |
+| 19-01c | LAUNCH_REVIEW.md defines review stages, stop conditions and partner onboarding. | Earlier acceptance, witnessed pilot, approved budget, regional review and explicit authorization for each expansion. |
+
 ## Follow-up scope and acceptance
 
 These items remain open. Each row identifies the milestone responsible for extending and rechecking the current work.

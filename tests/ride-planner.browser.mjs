@@ -8,7 +8,7 @@ const group={co:"Example",area:"Whitefield",type:"Workplace",gid:"sample"}
 const board={
   me:{name:"Local Member",groups:[group]},rides:[],flags:[],invites:[],incidents:[],
   directory:[{...group,id:group.gid,aliases:[],status:"Approved",own:true}],
-  memberships:[{gid:group.gid,aliases:[],status:"Confirmed",mine:true,id:"member"}]
+  memberships:[{gid:group.gid,aliases:[],status:"Confirmed",mine:true,manager:true,id:"member"}]
 }
 try{
   const page=await browser.newPage({viewport:{width:375,height:812},serviceWorkers:"block"})
@@ -30,7 +30,15 @@ try{
     return route.fulfill({json:{places:[{label:"Gopalan School, Bengaluru",name:"Gopalan School",point:[12.98,77.7]}]}})
   })
   await page.route("**/api/board",route=>{
-    assert.equal(route.request().postDataJSON().op,"read")
+    const a=route.request().postDataJSON()
+    if(a.op==="invite"){
+      assert.equal(a.ref,null)
+      board.invites=[{gid:group.gid,code:"single-use-example",ref:"synthetic",expires:Date.now()+86400000}]
+    }else if(a.op==="revokeInvite"){
+      assert.equal(a.ref,"synthetic")
+      assert.equal(a.code,undefined)
+      board.invites=[]
+    }else assert.equal(a.op,"read")
     return route.fulfill({json:board})
   })
   await page.goto("http://127.0.0.1:5173/",{timeout:120000})
@@ -97,6 +105,13 @@ try{
   await page.getByText("No listings found").waitFor()
   await click("Clear filters")
   await click("My groups")
+  await click("Create invite")
+  await click("Confirm")
+  await page.getByText("single-use-example",{exact:true}).waitFor()
+  await click("Revoke invite")
+  await click("Confirm")
+  await page.getByText("single-use-example",{exact:true}).waitFor({state:"hidden"})
+  await page.getByRole("button",{name:"Create invite",exact:true}).waitFor()
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Directory overflow")
   await click("My rides")
   await page.getByText("No rides yet").waitFor()

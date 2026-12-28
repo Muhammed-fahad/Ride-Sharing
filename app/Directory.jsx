@@ -110,18 +110,27 @@ export default function Directory({ data, act, choose, busy, live, language="en"
     };
   }
   function invite(gid) {
-    const code = data.invites.find((i) => i.gid === gid)?.code;
+    const current = data.invites.find(i => i.gid === gid && i.expires > Date.now());
+    const code = current?.code;
+    const ref = current?.ref ?? current?.expires ?? null;
     return (
       <>
         {code && (
-          <small>Single-use invite · {code} · Valid up to 24 hours</small>
+          <small>Single-use invite · <b>{code}</b><br/>
+            Expires {new Date(current.expires).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"})} IST
+          </small>
         )}
         {action(
           "invite" + gid,
           code ? "Replace invite" : "Create invite",
-          { op: "invite", gid },
+          { op: "invite", gid, ref },
           "",
-          "A code supports an application. A reviewer still approves it.",
+          code ? "Replacing this code invalidates the previous one. Membership still needs review." :
+            "Share privately with one eligible adult. Membership still needs review.",
+        )}
+        {code && action(
+          "revokeInvite" + gid, "Revoke invite", {op:"revokeInvite",gid,ref}, "",
+          "This stops new applications with this code. Existing applications stay under review.",
         )}
       </>
     );

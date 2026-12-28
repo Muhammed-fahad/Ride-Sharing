@@ -88,6 +88,17 @@ console.log(
 );
 owner("pause", { gid });
 owner("invite", { gid });
+const firstInvite=view(s,"root",true).invites[0];
+assert.throws(()=>run("b","revokeInvite",{gid,ref:firstInvite.ref}));
+assert.throws(()=>owner("invite",{gid}));
+owner("invite",{gid,ref:firstInvite.ref});
+const replacement=view(s,"root",true).invites[0];
+assert.throws(()=>owner("revokeInvite",{gid,ref:firstInvite.ref}));
+assert.throws(()=>run("root","apply",{gid,invite:firstInvite.code,note:"Resident"}));
+owner("revokeInvite",{gid,ref:replacement.ref});
+assert.equal(view(s,"root",true).invites.length,0);
+assert.throws(()=>run("root","apply",{gid,invite:replacement.code,note:"Resident"}));
+owner("invite",{gid});
 const invite = view(s, "root", true).invites[0].code;
 assert.equal(view(s, "b").invites.length, 0);
 run("root", "apply", { gid, invite, note: "Resident" });

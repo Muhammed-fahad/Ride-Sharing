@@ -144,6 +144,22 @@ try {
   assert.equal(after.guest.incidents.length, 1);
   assert.deepEqual(await snapshot(db), copy);
   assert.equal((await call(db, "guest")).incidents[0].status, "Reviewing");
+  const issue={op:"invite",gid:"g"}
+  const [original]=(await call(recovery,"steward",issue)).invites
+  assert.ok(original.ref)
+  assert.deepEqual((await call(recovery,"guest")).invites,[])
+  await call(recovery,"guest",{op:"revokeInvite",gid:"g",ref:original.ref,admin:true},400)
+  const [fresh]=(await call(recovery,"steward",{...issue,ref:original.ref})).invites
+  assert.notEqual(original.ref,fresh.ref)
+  await call(recovery,"steward",{op:"revokeInvite",gid:"g",ref:original.ref},400)
+  const withdrawal={op:"revokeInvite",gid:"g",ref:fresh.ref}
+  const attempt=crypto.randomUUID()
+  await call(recovery,"steward",withdrawal,200,attempt)
+  const [latest]=(await call(recovery,"steward",issue)).invites
+  assert.deepEqual((await call(recovery,"steward",withdrawal,200,attempt)).invites,[latest])
+  await call(recovery,"outsider",{op:"apply",gid:"g",invite:fresh.code,note:"Test"},400)
+  assert.deepEqual((await call(recovery,"steward")).invites,[latest])
+  console.log("Manager revocation, stale invites and replay isolation passed")
   console.log("Local D1 pilot passed pickup, role checks, report, review, restore, resolution and replay.");
   console.log("Recovery migration, restore and five account checks:", elapsed, "ms for",
     copy.records.length, "records plus legacy source.");

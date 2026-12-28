@@ -35,6 +35,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Preview targeted dependency updates without running install scripts
+        run: |
+          npm pkg set dependencies.next=16.5.3 dependencies.zod=4.6.7 overrides.miniflare.sharp=0.35.5
+          npm install --package-lock-only --ignore-scripts
+          npm update --package-lock-only --ignore-scripts baseline-browser-mapping es-toolkit fast-uri source-map-js semver sharp
+          git diff --unified=1 -- package.json package-lock.json
+          git hash-object package-lock.json
+          npm audit --audit=true --omit=dev --audit-level=high
+          git restore package.json package-lock.json
       - run: npm audit --audit=true --omit=dev --audit-level=high
   android:
     runs-on: ubuntu-latest

@@ -231,3 +231,11 @@ These items remain open. Each row identifies the milestone responsible for exten
 | Dispute an amount | Preset issue, case number, escalation and reviewer outcome alongside the booking. | incidents.test.mjs covers validation and conflicts. Browser scenario checks the selected issue. | Review does not alter settlement. Older clients can close a case without a reason. |
 
 Live GPS remains disabled pending hosted cleanup. Physical two-person verification remains open.
+
+## Sprint 27 · Mobile navigation and accessibility
+
+| Journey | Implementation | Verification | Boundary |
+|---|---|---|---|
+| Navigate on a phone | Centre post action, active destination, separate update count, safe-area padding and consistent touch targets. | ride-planner.browser.mjs checks navigation geometry, current destination, narrow Drive, Directory and My rides, and three languages. | Primary navigation and key actions translated. Full localization and physical-device visual QA remain open. |
+| Review a booking | My rides puts updates and bookings ahead of settings. Update links resolve only against pending or confirmed bookings on the current member's board. Persistent close control and Drive offline action. | community-booking.browser.mjs opens a completed trip from updates and checks the close control after scrolling. | Older updates without a booking reference stay informational. |
+| Change sign-in language | Language picker preserves the current verification step. | mobile.browser.mjs checks a synthetic code survives language changes with one SMS request in Chromium and WebKit. | No real SMS sent. Hosted cleanup and physical two-person verification still pending. |

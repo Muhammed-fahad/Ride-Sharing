@@ -1,0 +1,89 @@
+/* App navigation and shared mobile surfaces */
+.wf-welcome,.wf-inbox summary,.wf-inbox article,.wf-compose-group,.wf-sheet-bar{display:flex;align-items:center;gap:10px}
+.wf-welcome,.wf-inbox article{justify-content:space-between;flex-wrap:wrap}
+.wf-welcome select{width:auto;max-width:100%;margin:0;padding:7px 8px;border:1px solid #dce5ee;background:#f7faff;border-radius:12px;color:#254666}
+.wf-entry h1:not(:lang(en)){line-height:1.45;letter-spacing:normal}
+.bar .wf-nav button{justify-content:center;min-height:44px}
+.wf-nav-symbol{position:relative;display:inline-grid;place-items:center;flex:none}
+.wf-updates-count{position:absolute;top:-9px;left:55%;min-width:19px;padding:0 4px;line-height:17px;font-size:11px;background:#b42e40;color:white;border-radius:12px;border:1px solid white;font-weight:700}
+.wf-inbox{background:#edf5ff;border-radius:18px;padding:4px 16px;margin-block:12px;color:#173d70;overflow-wrap:anywhere}
+.wf-inbox summary{font-weight:600;cursor:pointer;min-height:48px;list-style:none}
+.wf-inbox summary::-webkit-details-marker{display:none}
+.wf-inbox summary b{color:white;background:#175ab6;border-radius:14px;padding:2px 9px;font-size:13px}
+.wf-inbox summary svg:last-child{margin-left:auto}
+.wf-inbox[open] summary svg:last-child{transform:rotate(180deg)}
+.wf-inbox article{padding-block:12px;border-block-start:1px solid #d3e3f6}
+.wf-inbox article div{flex:1 1 180px;min-width:0}
+.wf-inbox small{display:block;margin-top:4px;color:#445d7c}
+.wf-inbox button{min-height:44px;font-weight:600;color:#164d99}
+.wf-sheet-bar{position:sticky;top:-28px;background:white;z-index:4;justify-content:flex-end;padding:6px 14px;margin:-28px -28px 0}
+.dialog .wf-sheet-bar .close{position:static;min-width:44px;min-height:44px;border-radius:50%;background:#edf3fa;color:#1c385a;justify-content:center}
+.dialog:has(.wf-sheet-bar){overscroll-behavior:contain;scroll-padding-block:64px 20px}
+.dialog .wf-sheet-bar~h2{padding-right:0;margin-top:0}
+.wf-compose-group{color:#365873;font-size:14px;overflow-wrap:anywhere}
+.wf-compose-group svg{flex:none}
+.wf-rides-title,.drive-title{flex-wrap:wrap;gap:10px}
+.wf-rides-title h1,.directory .title h1{min-width:0;overflow-wrap:anywhere}
+@media(min-width:851px){
+ .bar .wf-nav{position:static;transform:none;flex:1;justify-content:center;min-width:0}
+ .bar .wf-nav button{height:auto;padding:10px clamp(6px,1.2vw,17px)}
+ .bar .wf-nav .wf-nav-label{white-space:normal;line-height:1.35}
+}
+@media(min-width:851px) and (max-width:1120px){
+ .bar .wf-nav button{flex-direction:column;gap:4px;font-size:13px;padding:3px 7px}
+ .bar .wf-nav button.on{border-radius:14px}
+}
+@media(max-width:850px){
+ html{scroll-padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+ main.wrap{padding-bottom:calc(102px + env(safe-area-inset-bottom))}
+ .bar .wf-nav{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:stretch;gap:0;padding:6px max(3px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(3px,env(safe-area-inset-left));background:#fffffff7;box-shadow:0 -5px 20px #1328440a}
+ .bar nav.wf-nav button,.bar nav.wf-nav:not(:lang(en)) button{min-width:0;min-height:58px;height:auto;line-height:1.3;font-size:clamp(11px,3vw,13px);font-weight:550;gap:4px;white-space:normal;overflow-wrap:anywhere;border-radius:14px;padding:3px 1px}
+ .bar nav.wf-nav button.on{color:#0c54b6;background:none;font-weight:700}
+ .wf-nav-symbol{width:46px;height:31px;border-radius:18px}
+ .wf-nav-symbol svg{width:21px;height:21px}
+ .wf-nav .on .wf-nav-symbol{background:#dfedff}
+ .wf-nav .on svg{stroke-width:2.4}
+ .wf-nav .post-mobile .wf-nav-symbol{background:#135dcc;color:white;box-shadow:0 3px 7px #135dcc29}
+ .wf-nav .wf-updates-count{top:-4px;left:61%}
+ .bar .avatar{min-width:44px;min-height:44px}
+ .wf-journey .wf-heading .group-picker{min-height:44px}
+ .wf-plan .switcher button,.wf-tabs button,.drive-link,.dialog .outline,.dialog .primary,.dialog summary,.directory summary,.ride-editor summary,.drive-panel summary{min-height:44px}
+ .dialog summary,.directory summary,.ride-editor summary,.drive-panel summary{align-content:center;cursor:pointer}
+ .dialog input:not([type=checkbox],[type=radio]),.dialog select,.drive-panel input:not([type=checkbox]),.drive-panel select,.ride-editor input:not([type=checkbox]),.ride-editor select{font-size:16px;min-width:0;max-width:100%}
+ .ride-editor main{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+ .drive-card .drive-row button,.drive-panel .primary{min-height:46px}
+ .drive-card .drive-row button.primary{flex:1;justify-content:center;white-space:normal}
+ .drive-card .drive-row button.drive-link{padding-inline:12px}
+ .wf-tabs{gap:6px}
+ .wf-tabs button{padding:7px 11px}
+ .wf-rides-title h1,.directory .title h1,.drive-title h1{font-size:clamp(24px,6vw,32px);letter-spacing:-.035em}
+ .wf-rides-title h1:not(:lang(en)),.directory .title h1:not(:lang(en)){letter-spacing:normal;line-height:1.4}
+}
+@media(max-width:760px){
+ .dialog:has(.wf-sheet-bar){padding:0 18px calc(24px + env(safe-area-inset-bottom));max-height:94dvh}
+ .dialog .wf-sheet-bar{top:0;margin:0 -18px 6px;box-shadow:0 1px 0 #e9eff6}
+ .wf-sheet-bar span{position:absolute;left:50%;transform:translateX(-50%);top:12px;background:#cbd6e3;width:40px;height:4px;border-radius:4px}
+ .dialog .choice{padding:15px 12px;gap:10px}
+ .dialog .choice span{min-width:0;white-space:normal;text-align:left}
+ .directory .dirnav{gap:6px}
+ .directory .dirnav button{flex:1 1 auto;justify-content:center}
+}
+@media(max-width:375px){
+ .bar .demo{min-width:0;font-size:12px}
+ .wf-welcome{gap:6px}
+ .wf-welcome select{font-size:16px;padding-inline:4px}
+}
+@media(max-width:850px) and (max-height:450px){
+ .bar nav.wf-nav button,.bar nav.wf-nav:not(:lang(en)) button{flex-direction:row;gap:3px;min-height:44px}
+ .wf-nav-symbol{width:32px}
+ .bar .wf-nav{padding-block:3px calc(3px + env(safe-area-inset-bottom))}
+}
+
+.drive .drive-title[data-active=true]{position:sticky;top:0;z-index:3;background:#f6f7f9;gap:6px;padding-block:8px}
+.drive-title[data-active=true] span{margin-right:auto}
+.drive-title[data-active=true] button{background:white}
+@media(max-width:375px){
+ .drive .drive-title[data-active=true] h1{font-size:21px}
+ .drive .drive-title[data-active=true] span{gap:4px;padding:6px 8px;font-size:13px}
+ .drive .drive-title[data-active=true] button{padding:0 10px;font-size:14px}
+}

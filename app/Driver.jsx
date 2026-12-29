@@ -165,8 +165,10 @@ export default function Driver({live,request,alerts,setAlerts,member,list,rides,
     details(selection)
   }
   return <section className="drive">
-    <div className="drive-title"><div><h1>Drive</h1><p>Find passengers in your community.</p></div>
-      <span className={online&&!suspended?"available":""}><Radio size={16}/>{suspended?"Paused":online?"Online":"Offline"}</span></div>
+    <div className="drive-title" data-active={online}><div><h1>Drive</h1>{!online&&<p>Find passengers in your community.</p>}</div>
+      <span className={online&&!suspended?"available":""}><Radio size={16}/>{suspended?"Paused":online?"Online":"Offline"}</span>
+      {online&&<button id="drive-availability" className="outline" onClick={()=>{stop();window.scrollTo(0,0)}}>Go offline</button>}
+    </div>
     <div className="drive-layout">
       <section className="drive-panel" aria-label="Availability">
         {online?<div className="drive-summary">
@@ -216,7 +218,7 @@ export default function Driver({live,request,alerts,setAlerts,member,list,rides,
         <label className="request-alerts"><input type="checkbox" checked={alerts}
           onChange={e=>toggleAlerts(e.target.checked)}/>Request alerts for {context}</label>
         <p>{!live?"Demo alerts appear here only.":fallback?"Browser alerts unavailable. Alerts appear here only.":"Optional silent browser alerts hide trip details."} Only while Drive is open. This choice lasts until you reload or switch accounts.</p>
-        <button id="drive-availability" className={online?"outline":"primary"} onClick={()=>online?stop():begin()}>{online?"Go offline":near?"Share area and go online":"Go online"}</button>
+        {!online&&<button id="drive-availability" className="primary" onClick={begin}>{near?"Share area and go online":"Go online"}</button>}
         {message&&<p role="status">{message}</p>}
       </section>
       <section aria-label="Passenger requests" className="drive-feed">

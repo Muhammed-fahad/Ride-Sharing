@@ -44,9 +44,23 @@ try{
   await page.goto("http://127.0.0.1:5173/",{timeout:120000})
   const destination=page.getByPlaceholder("Destination",{exact:true})
   await destination.waitFor({timeout:120000})
-  for(const width of [320,768,1280,375]){
+  async function checkNavigation(){
+    const nav=page.getByRole("navigation",{name:"Wayfolk"})
+    assert.equal(await nav.locator('[aria-current="page"]').count(),1)
+    const boxes=await nav.getByRole("button").evaluateAll(buttons=>buttons.map(button=>{
+      const rect=button.getBoundingClientRect()
+      return {left:rect.left,right:rect.right,width:rect.width,height:rect.height,
+        fits:button.scrollWidth<=button.clientWidth+1&&rect.right<=innerWidth+1}
+    }))
+    for(const [i,box] of boxes.entries()){
+      assert(box.width>=44&&box.height>=44&&box.left>=0&&box.fits,JSON.stringify(boxes))
+      if(i)assert(box.left>=boxes[i-1].right-1)
+    }
+  }
+  for(const width of [320,768,851,1280,375]){
     await page.setViewportSize({width,height:812})
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Overflow at "+width)
+    await checkNavigation()
   }
   assert.equal(await page.locator(".empty").count(),0)
   const timeValue=await page.getByLabel("Pickup time (IST)").inputValue()
@@ -143,6 +157,10 @@ try{
     await click("Cancel")
   }
   await page.setViewportSize({width:320,height:740})
+  await click("Drive")
+  await page.getByLabel("Matching mode").waitFor()
+  await checkNavigation()
+  await click("Explore")
   await click("Your profile")
   await page.keyboard.press("Shift+Tab")
   assert(await page.evaluate(()=>document.activeElement.closest('[role="dialog"]')!==null))
@@ -170,6 +188,7 @@ try{
     await page.keyboard.press("Escape")
     await page.locator("nav button").first().click()
     assert.equal(await page.locator("nav").getAttribute("lang"),lang)
+    await checkNavigation()
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Language overflow "+lang)
   }
   await page.route("**/api/maps",route=>route.fulfill({status:503,json:{}}))

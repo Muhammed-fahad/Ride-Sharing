@@ -38,7 +38,7 @@ import { init } from "./directory.js";
 import RideEditor from "./RideEditor.jsx"
 import React, { useState, useEffect, useRef } from "react";
 import {
-  CirclePlus,Compass,SlidersHorizontal,MessageSquarePlus,
+  Bell,Compass,SlidersHorizontal,MessageSquarePlus,
   CarFront,
   Users,
   MapPin,
@@ -66,6 +66,29 @@ import {
 
   key,
 } from "./model.js";
+function LanguagePicker({language,onChange}){
+  return <select aria-label="Language" value={language} onChange={e=>onChange(e.target.value)}>
+    <option value="en">English</option><option value="ta">தமிழ்</option><option value="kn">ಕನ್ನಡ</option>
+  </select>
+}
+
+function MainNav({language,current,member,count,navigate,compose}){
+  const items=member?[["Explore",Compass],["My rides",CarFront],["Post ride",Plus],["Drive",Route],["Directory",Users]]:[["Directory",Users]]
+  return <nav className="wf-nav" lang={language} aria-label="Wayfolk">
+    {items.map(([name,Icon])=>{
+      const post=name==="Post ride",active=current===name
+      return <button type="button" key={name} aria-current={active?"page":undefined}
+        aria-haspopup={post?"dialog":undefined}
+        aria-description={name==="My rides"&&count>0?count+" ride updates":undefined} className={post?"post-mobile":active?"on":""}
+        onClick={post?compose:()=>navigate(name)}>
+        <span className="wf-nav-symbol"><Icon size={20} aria-hidden="true"/>
+          {name==="My rides"&&count>0&&<span className="wf-updates-count" aria-hidden="true">{count}</span>}
+        </span>
+        <span className="wf-nav-label">{translate(language,name)}</span>
+      </button>
+    })}
+  </nav>
+}
 const start = places[0],
   end = places[5];
 function seed() {
@@ -192,6 +215,10 @@ export default function Page() {
   function exitDrive(){setOnline(false);setDrive(false)}
   const [language,setLanguage]=useState("en")
   const tr=label=>translate(language,label)
+  function changeLanguage(value){
+    setLanguage(value)
+    try{localStorage.setItem("wayfolk-language",value)}catch{}
+  }
   const pickupRef=useRef(null)
   const [offline,setOffline]=useState(false)
   const [invalidQuery,setInvalidQuery]=useState(null)
@@ -240,7 +267,8 @@ export default function Page() {
   useEffect(()=>{
     if(!modal||modal==='post')return
     const prior=opener.current, box=dialogRef.current
-    box?.focus()
+    if(box)box.scrollTop=0
+    box?.focus({preventScroll:true})
     const scroll=document.body.style.overflow
     document.body.style.overflow='hidden'
     return ()=>{document.body.style.overflow=scroll;(prior?.isConnected?prior:document.getElementById("drive-availability"))?.focus?.({preventScroll:true})}
@@ -620,9 +648,21 @@ export default function Page() {
     <button type="button" className="outline" disabled={busy||offline} onClick={()=>act({op:"read",checkBooking:pending.at(-1)})}>Check booking status</button>
     <button type="button" disabled={busy} onClick={()=>{dismissBooking(pending.at(-1));setPending(pendingBookings());setNotice("")}}>Dismiss reminder</button>
   </section>:null
+  const currentScreen=directory||!member?"Directory":drive?"Drive":mine?"My rides":"Explore"
+  function navigate(screen){
+    window.scrollTo(0,0)
+    if(screen===currentScreen)return
+    if(screen==="Drive")setDrive(true)
+    else exitDrive()
+    showDir(screen==="Directory")
+    M(screen==="My rides")
+    if(screen==="Explore")setSearch(false)
+  }
   if(entry)return <main className="wf-entry" lang={language}>
     <section aria-label="Community sign in">
-      <strong><Route aria-hidden="true"/> Wayfolk</strong>
+      <div className="wf-welcome"><strong><Route aria-hidden="true"/> Wayfolk</strong>
+        <LanguagePicker language={language} onChange={changeLanguage}/>
+      </div>
       <h1>{tr("Share your commute")}</h1>
       <p>{tr("Find a seat or offer one to people in your community.")}</p>
       {recheck&&<>
@@ -647,33 +687,8 @@ export default function Page() {
             </span>
             Wayfolk
           </strong>
-          <nav lang={language}>
-            {["Explore", "My rides"].map((x, i) => (
-              <button
-                key={x} aria-current={!drive && !directory && mine===!!i?"page":undefined}
-                className={!drive && !directory && mine === !!i ? "on" : ""}
-                onClick={() => {
-                  exitDrive();window.scrollTo(0,0);if (member) {
-                    showDir(false);
-                    M(!!i);
-                    if(!i){setSearch(false);}
-                  } else showDir(true);
-                }}
-              >
-                {i?<CarFront size={19}/>:<Compass size={19}/>}{tr(x)}{i===1&&me?.activity?.length>0?" ("+me.activity.length+")":""}
-              </button>
-            ))}
-            {member&&<button aria-current={drive?"page":undefined} className={drive?"on":""} onClick={()=>{
-              M(false);showDir(false);setDrive(true);window.scrollTo(0,0)
-            }}><Route size={19}/>{tr("Drive")}</button>}
-            <button
-              aria-current={directory?"page":undefined} className={directory ? "on" : ""}
-              onClick={() => {exitDrive();window.scrollTo(0,0);showDir(true)}}
-            >
-              <Users size={19}/>{tr("Directory")}
-            </button>
-            {member&&<button className="post-mobile" onClick={()=>open('compose')}><CirclePlus size={20}/>{tr("Post ride")}</button>}
-          </nav>
+          <MainNav {...{language,member,navigate}} current={currentScreen}
+            count={me?.activity?.length||0} compose={()=>open("compose")}/>
           <button className="demo" onClick={() => open("board")}>
             {live ? "Community board" : "Demo board"} <ChevronDown size={15} />
           </button>
@@ -692,8 +707,6 @@ export default function Page() {
         <datalist id="areas">
           {opts([...hubs, "Brookefield, Bengaluru", "Whitefield, Bengaluru"])}
         </datalist>
-        {live&&(mine||directory||!member)&&me&&<SafetyCenter {...{data,act,busy}}/>}
-        {(mine||directory||!member)&&me&&<Reports {...{data,act,busy}}/>}
         {!modal&&notice&&<div role="status" className="booking-check">{notice}<button onClick={()=>setNotice("")}>Dismiss</button></div>}
         {!modal&&recovery}
         {!modal&&busy&&<div className="sync-state" role="status">Updating rides…</div>}
@@ -881,7 +894,7 @@ export default function Page() {
                 </div>
               </>
             ) : (
-              <div className="row title">
+              <div className="row title wf-rides-title">
                 <h1 lang={language}>{tr("My rides")}</h1>
                 <button
                   className="outline"
@@ -902,13 +915,18 @@ export default function Page() {
               }}>Review another search</button>
               <button onClick={()=>setReplacement(null)}>Dismiss</button>
             </section>}
+            {mine&&me.activity?.length>0&&<details className="wf-inbox">
+              <summary><Bell size={18}/>Ride updates <b>{me.activity.length}</b><ChevronDown size={18}/></summary>
+              {me.activity.map(x=>{
+                const trip=x.bookingId&&active.find(r=>r.id===x.bookingId&&r.parentRide&&["Confirmed","Pending"].includes(r.status)&&!r.archived)
+                return <article key={x.id}>
+                  <div><b>{x.message}</b><small>{x.route} · {date(x.date)} · {time(x.time)} IST</small></div>
+                  {trip&&<button className="outline" onClick={()=>details(trip)}>View trip</button>}
+                </article>
+              })}
+              <button disabled={busy} onClick={()=>act({op:"clearActivity",ids:me.activity.map(x=>x.id)})}>Dismiss updates</button>
+            </details>}
             {mine&&<MyTrips rides={active} details={details} date={date} time={time}/>}
-            {mine&&live&&<TripAlerts request={channel.current} activity={me.activity}/>}
-            {mine&&me.activity?.length>0&&<section className="activity" aria-label="Ride updates">
-              <div className="row"><b>Ride updates</b><button onClick={()=>act({op:"clearActivity",ids:me.activity.map(x=>x.id)})}>Dismiss updates</button></div>
-              {me.activity.slice(0,3).map(x=><div key={x.id}><p>{x.message}</p><small>{x.route} · {date(x.date)} · {time(x.time)} IST</small></div>)}
-              {me.activity.length>3&&<details><summary>Older updates</summary>{me.activity.slice(3).map(x=><p key={x.id}>{x.message} · {x.route} · {date(x.date)} · {time(x.time)}</p>)}</details>}
-            </section>}
             {!mine&&search&&<p className="route-summary">{from} → {to||'Any drop-off'} · {calendarDay} · {vehicle}</p>}
             {choices.length>0&&<section className="stop-choice" aria-live="polite">
               <h2>Which {side==='pickup'?'pickup':'drop-off'} did you mean?</h2>
@@ -966,7 +984,7 @@ export default function Page() {
                     className="primary"
                     onClick={() =>
                       mine
-                        ? M(false)
+                        ? navigate("Explore")
                         : post(tab === "offer" ? "request" : "offer")
                     }
                   >
@@ -981,6 +999,11 @@ export default function Page() {
             )}
           </>
         )}
+        {mine&&!directory&&member&&live&&<TripAlerts request={channel.current} activity={me.activity}/>}
+        {(mine||directory||!member)&&me&&<>
+          {live&&<SafetyCenter {...{data,act,busy}}/>}
+          <Reports {...{data,act,busy}}/>
+        </>}
         <footer>
           Adults only · Times in IST · Memberships reviewed.{" "}
           {!live && "Demo trips and distances are illustrative."}
@@ -1005,6 +1028,8 @@ export default function Page() {
             if(e.shiftKey&&(document.activeElement===first||document.activeElement===e.currentTarget)){e.preventDefault();last?.focus()}
             else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}
           }}>
+            <div className="wf-sheet-bar">
+              <span aria-hidden="true"/>
             <button
               className="close"
               aria-label="Close" disabled={busy}
@@ -1012,8 +1037,10 @@ export default function Page() {
             >
               <X />
             </button>
+            </div>
             {modal==='compose'&&<>
               <h2>Post a ride</h2>
+              <p className="wf-compose-group"><Users size={17}/>{context}</p>
               <button className="choice" onClick={()=>post("offer")}><CarFront/><span>{tr("Offer a ride")}<small>Share a spare seat on your route.</small></span></button>
               <button className="choice" onClick={()=>post("request")}><MessageSquarePlus/><span>{tr("Request a ride")}<small>Let your community know where you’re going.</small></span></button>
             </>}
@@ -1021,12 +1048,7 @@ export default function Page() {
             {modal === "board" && (
               <>
                 <h2>Choose a board</h2>
-                <label>Language<select value={language} onChange={e=>{
-                  setLanguage(e.target.value)
-                  try{localStorage.setItem("wayfolk-language",e.target.value)}catch{}
-                }}>
-                  <option value="en">English</option><option value="ta">தமிழ்</option><option value="kn">ಕನ್ನಡ</option>
-                </select></label>
+                <label>Language<LanguagePicker language={language} onChange={changeLanguage}/></label>
                 <small>Search and key actions are translated. Some steps remain in English.</small>
                 {!live&&<>                <p>
                   Sign in and verify your mobile number. Then create your profile and join a group to offer a seat or request a ride.

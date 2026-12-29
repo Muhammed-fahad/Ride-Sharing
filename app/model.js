@@ -55,7 +55,7 @@ export function futureDate(date,time){
  departure({date,time})>Date.now()&&new Date(date+'T00:00:00Z').toISOString().slice(0,10)===date
 }
 function activity(p,r,message,id=crypto.randomUUID(),at=Date.now()){
- return [{id,at,message,route:r.start+' → '+r.end,date:r.date,time:r.time},...(p.activity||[])].slice(0,30)
+ return [{id,at,message,...(r.parentRide?{bookingId:r.id}:{}),route:r.start+' → '+r.end,date:r.date,time:r.time},...(p.activity||[])].slice(0,30)
 }
 function notify(s,user,r,message){
  if(!user)return

@@ -374,8 +374,12 @@ try{
   }
   assert.deepEqual(errors,[])
   assert.equal(await db.prepare("SELECT COUNT(*) n FROM trip_fix").first("n"),0)
-  await rider.locator(".trip").filter({hasText:"Completed"}).first().click()
+  await rider.locator(".wf-inbox summary").click()
+  await rider.locator(".wf-inbox").getByRole("button",{name:"View trip"}).first().click()
   await rider.getByLabel("Rate the other member").selectOption("5")
+  await rider.locator(".dialog").evaluate(el=>{el.scrollTop=el.scrollHeight})
+  const box=await rider.getByRole("button",{name:"Close",exact:true}).boundingBox()
+  assert(box&&box.y>=0&&box.y<200&&box.height>=44,"Close control reachable after scrolling")
   await click(rider,"Submit rating")
   await rider.locator(".trip").filter({hasText:"Completed"}).first().click()
   await rider.getByText("Rating submitted",{exact:true}).last().waitFor()

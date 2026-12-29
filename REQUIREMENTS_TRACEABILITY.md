@@ -249,3 +249,13 @@ Live GPS remains disabled pending hosted cleanup. Physical two-person verificati
 | Expired pickup windows looked like an empty market. | Validate the last eligible minute in IST and offer quick time selection. | calendar.test.mjs covers invalid and expired slots and midnight. | No automatic booking, posting or matching session. |
 
 The audit used code review and synthetic rider and driver flows. Physical two-person usability, hosted cleanup and live payment verification remain open.
+
+## Sprint 29 · Ride discovery
+
+| Journey | Implementation | Verification | Boundary |
+|---|---|---|---|
+| Find another time | Check up to two adjacent windows and the next three weekly dates in one authorized snapshot. Return one matching time per window and recheck before review. | sprint14.test.mjs covers membership, seats, driver review, price, vehicle, direction and date. community-booking.browser.mjs checks the D1 response and selecting a replacement. | Same destination and community. Weekly results are separate departures. No reservation until approval. |
+| Try another pickup | Compare a selected public pin locally with up to three stop names within 1.5 km from community landmarks and the viewer's own completed bookings. | sprint14.test.mjs checks missing pins, scope, distance and trip state. | Straight-line distance to a known stop, no walking guidance. No other member's coordinates are returned. |
+| Watch an empty search | Opt in to a one-time in-app notice using the visible Explore refresh. Reset for changed searches, filters or screen exits. | ride-planner.browser.mjs simulates an offer appearing and disappearing. | Foreground only. Normally 30 seconds between refreshes. No closed-app notification. |
+
+Hosted location cleanup, physical two-person verification and live payment verification remain open.

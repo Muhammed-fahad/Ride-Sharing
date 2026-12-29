@@ -120,6 +120,17 @@ try{
   await click("Explore")
   assert.deepEqual((await resumed).postDataJSON().query,rejected)
   await page.getByText("No matches yet",{exact:true}).waitFor()
+  await click("Notify me here")
+  await page.getByText(/Watching this search/).waitFor()
+  const match={id:"mock-ride",kind:"offer",p:group,limit:0,vehicle:"Car",cost:25,available:1,
+    start:rejected.from,end:rejected.to,date:rejected.date,time:rejected.time,durationMinutes:30}
+  board.rides=[match]
+  await page.evaluate(()=>window.dispatchEvent(new Event("focus")))
+  await page.getByText(/A matching ride is available/).waitFor()
+  board.rides=[]
+  await page.evaluate(()=>window.dispatchEvent(new Event("focus")))
+  await page.getByRole("button",{name:"Notify me here"}).waitFor()
+  assert.equal(await page.getByRole("button",{name:"Notify me here"}).getAttribute("aria-pressed"),"false")
   const nextWindow=page.locator(".wf-alternatives button").filter({hasText:/^Try /}).last()
   await nextWindow.click()
   await page.getByText("No matches yet",{exact:true}).waitFor()

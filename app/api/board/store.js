@@ -1,3 +1,4 @@
+import {alternatives} from "./alternatives.js"
 import {flushPush} from "./push.js"
 import {detours} from "./detours.js"
 import {pickupDeadline} from "../../trip-progress.js"
@@ -378,7 +379,9 @@ export async function handleBoard(req, db, user, admin, safety = admin, policy) 
           return result({events:(board.me?.activity||[]).map(x=>x.id)})
         }
         const discovery=typeof policy.query?.gid==="string"?policy.query.gid:""
-        return result(privateBoard(await readView(db,userId,admin,safety,discovery),policy.query,true))
+        const board=await readView(db,userId,admin,safety,discovery)
+        if(action.alternatives===true)return result({options:alternatives(board,policy.query,action.pickupNames,action.filters)})
+        return result(privateBoard(board,policy.query,true))
       }
       return result(await readView(db,userId,admin,safety))
     }

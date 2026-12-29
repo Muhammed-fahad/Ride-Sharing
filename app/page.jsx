@@ -11,6 +11,7 @@ import StopInput from "./StopInput.jsx"
 import JourneySummary from "./JourneySummary.jsx"
 import {pendingBookings,dismissBooking} from "./recovery.js"
 import {dispatchSignal,retryDelay,searchOutcome} from "./dispatch-health.js"
+import Availability from "./Availability.jsx"
 import TripAlerts from "./TripAlerts.jsx"
 import Driver from "./Driver.jsx"
 import Mobile from "./Mobile.jsx"
@@ -560,6 +561,7 @@ export default function Page() {
         const next=groups(d.me).findIndex(g=>g.gid===member?.gid)
         if(next<0){leaveDrive();G(0);N("Membership changed. Check your community.");setSearch(false);if(!groups(d.me).length)showDir(true)}else G(next)
         D(d)
+        E(previous=>previous==="Could not refresh. Check your connection and refresh again."?"":previous)
         if(online){
           if(attempt||generation)dispatchSignal("recovered")
           setChecking(false)
@@ -968,6 +970,16 @@ export default function Page() {
               })}
             </section>}
             <span className="sr-journey" role="status">{busy||(!mine&&!search)?"":choices.length?choices.length+" stops to choose from":active.length+" rides shown"}</span>
+            {live&&!mine&&search&&tab==="offer"&&!choices.length&&!modal&&<Availability
+              key={JSON.stringify([query,price,vehicle,space,directOnly,maxDetourMinutes,pins.start])}
+              {...{query,member,rides,date,time,requireMobile}} request={channel.current}
+              origin={pins.start} count={active.length} paused={!!(offline||busy||error)}
+              filters={{price,vehicle,space,directOnly,maxDetourMinutes}}
+              choose={(slot,place)=>{
+                retryRoute.current={from:slot.from,to,gid:groupId,date:slot.date,time:slot.time}
+                if(place){F(place.name,place.point);setExactFrom(true)}
+                W(slot.date);setPickupTime(slot.time)
+              }}/>}
             {!mine&&search&&active.length>0&&<div className="wf-order">
               <span>{time(pickupTime)} IST · pickup within 30 min either side</span>
               {active.length>1&&<label>Sort matches <select value={tab!=="offer"&&order==="price"?"pickup":order} onChange={e=>setOrder(e.target.value)}>

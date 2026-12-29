@@ -230,3 +230,38 @@ test("nearby ranks eligible areas before limiting the feed",async t=>{
   assert.equal(rows[0].id,"closest")
   assert.equal(rows[1].areaKm,5)
 })
+
+test("alternative searches respect scope, seats, filters, departure order and weekly dates",async t=>{
+  t.mock.method(Date,"now",()=>start-7200000)
+  const {alternatives}=await import("../app/api/board/alternatives.js")
+  const q={gid:"g",kind:"offer",from:"School",to:"Park",date:trip.date,time:trip.time}
+  const offer={...trip,p:group,id:"private-id",kind:"offer",reviewed:true,time:"13:00",foldingSpace:true}
+  const board={me:{groups:[group]},memberships:[{mine:true,gid:"g",status:"Confirmed"}],
+    directory:[{id:"g",status:"Approved"}],rides:[offer,{...offer,id:"next",time:"12:05",date:"2030-01-08"},
+      {...offer,id:"other",start:"Station",time:"12:10"}]}
+  const picks=alternatives(board,q,["Station"],{price:"50",space:true})
+  assert.deepEqual(picks,[
+    {type:"pickup",from:"Station",date:trip.date,time:"12:10"},
+    {type:"time",from:"School",date:trip.date,time:"13:00"},
+    {type:"weekly",from:"School",date:"2030-01-08",time:"12:05"}])
+  for(const filters of [{price:"49"},{vehicle:"Bike"}])assert.deepEqual(alternatives(board,q,["Station"],filters),[])
+  for(const change of [{p:{gid:"h"}},{mine:true},{joined:true},{occupied:[[0,1]]},{reviewed:false},
+    {status:"Pending"},{start:"Park",end:"School"},{time:"13:31"},{time:"12:30"}]){
+    assert.deepEqual(alternatives({...board,rides:[{...offer,...change}]},q),[])
+  }
+  assert.deepEqual(alternatives({...board,memberships:[]},q),[])
+  assert.deepEqual(alternatives({...board,directory:[]},q),[])
+  assert.deepEqual(alternatives(board,q,["a","b","c","d"]),[])
+  assert.deepEqual(alternatives(board,{...q,kind:"request"}),[])
+})
+
+test("pickup suggestions use only approved anchors or the viewer's own completed bookings",async()=>{
+  const {nearbyPickups}=await import("../app/availability.js")
+  const member={...group,lat:12.971,lng:77.6}
+  const q={gid:"g",from:"School",to:"Park"}
+  const known={...trip,p:group,joined:true,finishedAt:1,boardedAt:1,parentRide:"p",start:"Shops"}
+  const rides=[known,{...known,start:"Hidden",joined:false},{...known,start:"Far",pins:[[13,77]]},
+    {...known,start:"Other",p:{gid:"h"}},{...known,start:"Missed",noShowAt:1},{...known,start:"Unfinished",finishedAt:null}]
+  assert.deepEqual(nearbyPickups(q,null,member,rides),[])
+  assert.deepEqual(nearbyPickups(q,[12.97,77.595],member,rides).map(p=>p.name),["Shops","Club"])
+})

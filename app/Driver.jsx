@@ -230,7 +230,7 @@ export default function Driver({draft,saveDraft,language,live,request,alerts,set
           </select></label>}
           </>}
           <div className="drive-options">
-            <label>Vehicle<select disabled={road} value={vehicle} onChange={e=>setVehicle(e.target.value)}><option>Car</option><option>Bike</option></select></label>
+            <label>Vehicle<select aria-label="Vehicle" disabled={road} value={vehicle} onChange={e=>setVehicle(e.target.value)}><option>Car</option><option>Bike</option></select></label>
             {!live&&!near&&<label>Leaving within<select value={horizon} onChange={e=>{setHorizon(+e.target.value);if(earliest>=+e.target.value)setEarliest(0)}}>
               <option value="30">30 minutes</option><option value="60">1 hour</option><option value="180">3 hours</option>
               {!live&&<option value="2880">2 days</option>}

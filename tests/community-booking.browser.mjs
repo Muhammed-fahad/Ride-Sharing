@@ -279,7 +279,9 @@ try{
   await rider.getByLabel("Pickup code",{exact:true}).fill(pickupCode)
   await click(rider,"I’m on board")
   await driver.context().grantPermissions(["geolocation"])
-  await driver.context().setGeolocation({latitude:12.971,longitude:77.594,accuracy:20})
+  // Each new session needs a fresh browser sample. Pairing and the passenger
+  // polling interval can otherwise age a fixed mock beyond the 15s limit.
+  const freshFix=()=>driver.context().setGeolocation({latitude:12.971,longitude:77.594,accuracy:20})
   await driver.getByText("Share while the phone is locked").click()
   await click(driver,"Pair phone")
   await driver.getByText(/Enter in your companion/).waitFor()
@@ -289,6 +291,7 @@ try{
   assert.equal(await db.prepare("SELECT COUNT(*) n FROM trip_fix").first("n"),0)
   console.log("Driver-only companion pairing and disconnect passed")
   await driver.getByLabel(/Allow passenger ETA/).check()
+  await freshFix()
   await click(driver,"Share my location")
   await driver.getByText(/Sharing approximate location/).waitFor()
   await click(driver,"Estimate to destination")
@@ -302,6 +305,7 @@ try{
   assert.equal((await stopped).status(),200)
   assert.equal(await db.prepare("SELECT COUNT(*) n FROM trip_fix").first("n"),0)
   await rider.getByText(/Waiting for the driver/).waitFor()
+  await freshFix()
   await click(driver,"Share my location")
   await driver.getByText(/Sharing approximate location/).waitFor()
   assert.equal(await rider.getByText(/Estimated time to destination/).count(),0)

@@ -1,7 +1,8 @@
 import {viewerFor} from "../session.js"
 import {manageDevice} from "../tracker/session.js"
 import {pushConfig,subscription} from "../board/push.js"
-import {cleanupReady} from "./cleanup.js"
+import {afterCommit} from "../background.js"
+import {cleanupReady,expireOnAccess} from "./cleanup.js"
 import {getChatGPTUser} from "../../chatgpt-auth"
 import {env} from "cloudflare:workers"
 import {isVerified} from "../mobile/service.js"
@@ -33,8 +34,13 @@ export async function POST(req){
     const canTrack=async()=>env.WAYFOLK_TRIP_SHARING==="enabled" && await cleanupReady(env.DB)
     const push=pushConfig(env)
     const phone=env.WAYFOLK_PHONE_TRACKING==="enabled"
-    if(input.op==="capabilities")return ok({places:!!env.WAYFOLK_GEOAPIFY_KEY,tracking:await canTrack(),
-      ...(phone?{phone:true}:{}),...(push?{pushKey:push.publicKey}:{})})
+    if(input.op==="capabilities"){
+      const healthy=await cleanupReady(env.DB)
+      if(!healthy)await afterCommit(()=>expireOnAccess(env.DB))
+      return ok({places:!!env.WAYFOLK_GEOAPIFY_KEY,
+        tracking:healthy&&env.WAYFOLK_TRIP_SHARING==="enabled",
+        ...(phone?{phone:true}:{}),...(push?{pushKey:push.publicKey}:{})})
+    }
     if(["pushOn","pushOff","pushStatus"].includes(input.op)){
       if(!push&&input.op!=="pushOff")return fail(503)
       const result=await subscription(env.DB,uid,input)

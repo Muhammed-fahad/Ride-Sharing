@@ -5,3 +5,9 @@ The Sprint 29 feature set remains in place. The architecture change separates qu
 The release boundary remains Dev. Public launch, paid cloud provisioning, real settlement, expanded audiences and promotion are outside this change. The architecture diagram distinguishes running code from proposed services.
 
 The owner selected owner-only Dev and preparation of Google Cloud files with no spend. The live application target remains Worker and D1. The current change adds the 0010 migration, per-trip long polling, indexed search, operational event processing and the Google Cloud event configuration. Check the current published version separately from the Dev branch.
+
+## Dev · booking continuity
+
+The Explore shortcut prioritizes an ongoing trip, a pickup within 15 minutes, the nearest pending approval deadline and then a confirmed trip within 24 hours. It is limited to the current community and participant. Explore returns to the existing booking sheet. Pending approvals now expose refresh failure and require recovery before acceptance. The app can retry a failed location capability check without starting GPS.
+
+Scheduled cleanup has no verified hosted heartbeat. While it is stale, an authenticated capability check can initiate a separate rate-limited removal of expired location, subscription and temporary trust records. This provides partial retention coverage during traffic only. It never unlocks location sharing.

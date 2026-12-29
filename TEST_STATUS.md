@@ -31,3 +31,7 @@ The standalone regional experiment used node tests/regional-load.mjs. Of 10,000 
 The Google provider downloaded successfully. Local Terraform formatting passed. The sandbox denied provider startup on a Unix socket, so verify the Dev workflow for provider validation and mock plans. No live cloud project has been configured.
 
 The two-account browser fixture now invokes the real trip-watch handler with a shortened timer. Browser integration caught a D1 compound-select limit that plain SQLite did not enforce. The corrected query uses an indexed subquery and retained all 69 results from 81 candidates. Repeating the regional experiment after this change measured 107.96 ms baseline and 13.31 ms regional upper medians. The privacy D1 suite now sends a nearby request as an outsider as well.
+
+## Explore shortcut and interrupted approvals
+
+Local npm run verify passed with 281 unit tests, the D1 and load suites, framework build and recovery drills. Focused tests checked community and participant filtering, trip priority, multilingual labels and exclusion of private details. Two concurrent foreground expiry checks claimed one sweep, preserved a live fix and trust record and left the stale heartbeat unchanged. An early repeat could not claim another sweep. The managed preview timed out during startup. Use the exact Dev workflow revision for browser assertions, Terraform checks and simulator builds. Real device checks and a hosted scheduler heartbeat remain separate.

@@ -52,3 +52,22 @@
 .wf-test-ledger small,.ride-report>small{display:block;line-height:1.5;color:#425875}
 .ride-report select,.case-list select{width:100%;max-width:100%;font-size:16px;min-height:44px}
 .ride-report>label{display:block;margin:14px 0 8px}
+
+.wf-resume{margin:14px auto 8px;max-width:760px;--ink:#07574b;--tint:#e1f6ee}
+.wf-resume[data-wait=true]{--ink:#814400;--tint:#fff2d9}
+.wf-resume>button{width:100%;background:white;border:1px solid #d6e1ec;border-radius:20px;box-shadow:0 4px 14px #0d345209;color:#102949;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:16px;text-align:left;line-height:1.35}
+.wf-resume>button:focus-visible{outline:3px solid #2069c4;outline-offset:3px}
+.wf-resume-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:15px;background:var(--tint);color:var(--ink)}
+.wf-resume-text{display:grid;gap:4px;overflow-wrap:anywhere}
+.wf-resume-text strong{font-size:13px;color:var(--ink)}
+.wf-resume-text small{font-size:13px;font-weight:450;color:#415979}
+.wf-resume-route,.wf-resume-open{display:flex;align-items:center;gap:7px}
+.wf-resume-route b{min-width:0;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wf-resume svg{flex:none}
+.wf-resume-open{font-size:14px;color:#174f9a}
+@media(max-width:540px){
+ .wf-resume>button{gap:6px 11px;padding:13px;grid-template-columns:auto minmax(0,1fr)}
+ .wf-resume-icon{align-self:start;width:34px;height:34px;border-radius:12px}
+ .wf-resume-open{grid-column:2;gap:3px}
+ .wf-resume-route b{font-size:15px}
+}

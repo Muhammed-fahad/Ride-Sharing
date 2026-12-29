@@ -8,3 +8,5 @@
 - See REQUIREMENTS_TRACEABILITY.md for outstanding accessibility, independent QA, incident response and operational release evidence.
 
 The Google Cloud deployment is intentionally disconnected. The event consumer requires a future authorized identity and separate project. Cloud configuration validation cannot prove IAM behavior in a live account. A cancelled iPhone job on the preceding revision supplied no build evidence. Check the current workflow. The geographic experiment measures SQLite and distance checks only. It cannot establish a city-scale availability or latency guarantee.
+
+The hosted trip_cleanup table was empty at the start of the booking continuity change. Request-driven expiry provides no deletion guarantee during long gaps in usage. Do not infer scheduler health from successful request-driven cleanup. The iPhone simulator build now uses a separate hosted macOS runner pool. A successful simulator build cannot certify locked-screen GPS.

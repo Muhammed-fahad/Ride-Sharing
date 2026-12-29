@@ -25,6 +25,8 @@ import StopMap from "./StopMap.jsx"
 import {privateView as view, privateUpdate as update} from "./private-board.js"
 import { ReportRide, Reports } from "./Reports.jsx"
 import { stopTime } from "./timetable.js"
+import {ResumeTrip} from "./ResumeTrip.jsx"
+import {nextTrip} from "./next-trip.js"
 import {watchTrip} from "./trip-watch.js"
 import {boardSession} from "./board-session.js"
 import { sendBoard } from "./board-client.js"
@@ -523,7 +525,7 @@ export default function Page() {
       offlineTimer=setTimeout(endOutage,30000)
     }
     function reconnect(){
-      if(watching&&!online){refresh();return}
+      if((watching||shortcut)&&!online){refresh();return}
       if(!networkPaused||document.hidden||!navigator.onLine)return
       clearTimeout(offlineTimer)
       if(Date.now()>=resumeBy)return endOutage()
@@ -569,7 +571,7 @@ export default function Page() {
         }
       }catch{
         if(!disposed&&session===generation){
-          if(watching&&selected.status==="Confirmed"){
+          if(watching){
             setSyncState(old=>({id:watching,failed:true,at:old?.id===watching?old.at:null}))
             return
           }
@@ -593,11 +595,13 @@ export default function Page() {
     window.addEventListener("offline",disconnect)
     window.addEventListener("online",reconnect)
     if(watching)refreshTrip.current=refresh
-    if(live&&watching&&channel.current&&!document.hidden&&navigator.onLine)
-      void watchTrip(channel.current,selected,ctrl.signal,refresh)
+    const shortcut=live&&!modal&&!drive&&!mine&&!directory&&!activeQuery&&nextTrip(rides,member?.gid,Date.now())
+    const watched=watching?selected:shortcut&&rides.find(r=>r.id===shortcut.id)
+    if(live&&watched&&channel.current&&!document.hidden&&navigator.onLine)
+      void watchTrip(channel.current,watched,ctrl.signal,refresh)
     if(online&&firstRead.current){firstRead.current=false;refresh()}
     const immediate=rides.some(r=>r.mine&&r.instant&&!r.past&&!r.fullyBooked)
-    const interval=setInterval(refresh,watching?6000:activeQuery?.mode==="road"?30000:online||immediate?5000:30000)
+    const interval=setInterval(refresh,watching||shortcut?6000:activeQuery?.mode==="road"?30000:online||immediate?5000:30000)
     function resume(){if(!document.hidden)refresh()}
     document.addEventListener("visibilitychange",resume)
     window.addEventListener('focus',refresh)
@@ -615,7 +619,7 @@ export default function Page() {
       window.removeEventListener("focus",refresh)
       window.removeEventListener("storage",refresh)
     }
-  },[entry,live,id,modal,watching,busy,member?.gid,me,rides,online,activeQuery])
+  },[entry,live,id,modal,watching,busy,member?.gid,me,rides,online,activeQuery,drive,mine,directory])
   function post(k){
     exitDrive()
     if(new Date(when+"T"+pickupTime+":00+05:30").getTime()<=Date.now())leaveSoon()
@@ -732,6 +736,9 @@ export default function Page() {
         </datalist>
         {!modal&&notice&&<div role="status" className="booking-check">{notice}<button onClick={()=>setNotice("")}>Dismiss</button></div>}
         {!modal&&recovery}
+        {member&&!drive&&!mine&&!directory&&!search&&!pending.length&&
+          <ResumeTrip rides={rides} gid={member.gid} language={language} busy={busy}
+            offline={offline&&live} details={details}/> }
         {!modal&&busy&&<div className="sync-state" role="status">Updating rides…</div>}
         {!modal && error && <div role="alert" className="retry-box">{error} <button disabled={busy} onClick={()=>act({op:"read"})}>{search||mine?"Refresh board":"Retry connection"}</button></div>}
         {drive&&member&&!directory?<Driver request={channel.current} key={String(live)+id+member.gid}
@@ -1208,8 +1215,8 @@ function Ride({ request, r, sync, retry, offline, act, from, to, data, live, bus
   return (
     <>
       <BookingHeader r={r} now={now}/>
-      {live&&phase&&!r.finishedAt&&<>
-        <TripHelp/>
+      {live&&(phase||r.status==="Pending")&&!r.finishedAt&&<>
+        {phase&&<TripHelp/>}
         <section className="wf-trip-sync" data-stale={!!sync?.failed||offline} aria-label="Booking connection">
           <span role="status">{offline?"Offline · Booking updates paused":sync?.failed?"Booking may be out of date":"Checking booking every 6 seconds"}</span>
           {sync?.at&&<small>Last checked at {new Date(sync.at).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})} IST</small>}
@@ -1276,11 +1283,11 @@ function Ride({ request, r, sync, retry, offline, act, from, to, data, live, bus
       )}
       {r.mine && r.status === "Pending" && <small>Confirming closes overlapping posts and responses for both people.</small>}
       {r.mine && r.status === "Pending" && (
-        <button title="Confirm this trip for both people" disabled={busy} className="primary" onClick={() => run("approve")}>
+        <button title="Confirm this trip for both people" disabled={busy||sync?.failed||(live&&offline)} className="primary" onClick={() => run("approve")}>
           Accept response
         </button>
       )}
-      {(r.joined||r.mine)&&<EndBooking key={r.status+"-"+r.revision} {...{r,run,busy}}/>}
+      {(r.joined||r.mine)&&<EndBooking key={r.status+"-"+r.revision} r={r} run={run} busy={busy||!!sync?.failed}/>}
       </>}
       </>}
       <ReportRide key={"report-"+r.id} ride={r} {...{data,act,live,busy,request}}/>

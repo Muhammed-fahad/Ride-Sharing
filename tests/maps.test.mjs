@@ -40,7 +40,7 @@ test("map operations require the original verified board session and omit identi
   t.mock.method(console,"info",line=>logs.push(line))
   const stubs={
     "../../chatgpt-auth":"export const getChatGPTUser=()=>({userId:'operator-private'})",
-    "cloudflare:workers":"export const env={DB:{prepare:()=>({first:async()=>env.tick})}}",
+    "cloudflare:workers":"export const env={DB:{prepare:()=>({first:async()=>env.tick,bind:()=>({first:async()=>null})})}}",
     "./position.js":"export const position=(_db,_uid,{op})=>({op})",
     "../mobile/service.js":"export const isVerified=()=>true"
   }

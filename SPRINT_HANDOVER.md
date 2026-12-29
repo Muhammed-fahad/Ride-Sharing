@@ -8,3 +8,5 @@ Start with PROJECT_STATE.md. Check the current Dev head, latest private site sou
 4. Keep device, privacy, payment, operational and scale gates open until their own evidence is captured. See ARCHITECTURE.md for release reversal and the migration sequence.
 
 For the architecture continuation, keep migration 0010 in place when rolling back application code. The older Worker does not drain event_outbox, so monitor queue growth and restore a compatible consumer promptly. Verify the real scheduler separately. Neither a successful foreground drain nor a local drill proves that hosted cleanup runs. For cloud integration refer to cloud/google/README.md. No paid resources or public access are authorized.
+
+Booking continuity release checks include switching from community A to B and back, reopening a pending response from Explore, simulating a failed refresh, retrying before approval and verifying the card disappears after completion. No new migration, provider or paid infrastructure is required. Verify the scheduled-only heartbeat separately. Do not change the audience or permit live tracking to compensate for missing scheduled execution.

@@ -10,6 +10,7 @@ import {departure} from "./model.js"
 export default function TripSharing({ride,request}){
   const driver=ride.kind==="offer"?ride.mine:ride.joined
   const [phone,setPhone]=useState(false)
+  const [attempt,recheck]=useState(0)
   const [enabled,allow]=useState(null),[active,set]=useState(false)
   const [message,say]=useState(""),[point,mark]=useState(null)
   const [routeConsent,consent]=useState(false)
@@ -20,7 +21,7 @@ export default function TripSharing({ride,request}){
     let mounted=true
     mapsCall(request,{op:"capabilities"}).then(c=>{if(mounted){allow(c.tracking===true);setPhone(c.phone===true)}}).catch(()=>{if(mounted)allow(false)})
     return ()=>{mounted=false}
-  },[request])
+  },[request,attempt])
   useEffect(()=>{
     if(!active)return
     let closed=false,session,cancel,timer,expiry,deadline
@@ -89,6 +90,7 @@ export default function TripSharing({ride,request}){
   },[active,driver,end,id,request,start,routeConsent])
   if(!enabled)return <div className="wf-share">
     <small role="status">{enabled===null?"Checking live location availability…":"Live location unavailable. Use private updates to coordinate."}</small>
+    {enabled===false&&<button type="button" className="outline" onClick={()=>{allow(null);recheck(n=>n+1)}}>Check location availability</button>}
     {driver&&phone&&<PhoneControl request={request} id={id} disconnectOnly/>}
   </div>
   return <div className="wf-share">

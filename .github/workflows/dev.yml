@@ -79,7 +79,7 @@ jobs:
           gradle-version: '8.10.2'
       - run: gradle --no-daemon -p native/android assembleDebug
   iphone:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4

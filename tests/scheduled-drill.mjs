@@ -1,4 +1,4 @@
-import {cleanupReady} from "../app/api/maps/cleanup.js"
+import {cleanupReady,expireOnAccess} from "../app/api/maps/cleanup.js"
 import assert from "node:assert/strict"
 import {Miniflare} from "miniflare"
 import {readFileSync,readdirSync} from "node:fs"
@@ -34,6 +34,23 @@ try{
     assert.equal(await cleanupReady(db,tick+150000),false)
     assert.deepEqual((await db.prepare("SELECT ride FROM trip_fix").all()).results,[{ride:"active"}])
   }
+  // A stale scheduler still blocks tracking after verified foreground traffic.
+  const stale=Date.now()-180000
+  await db.prepare("UPDATE trip_cleanup SET completed=?").bind(stale).run()
+  const check=Date.now()
+  await db.prepare("INSERT INTO trip_fix(ride,session,driver,rider,sampled,expires) VALUES('stale','s','d','r',0,?)").bind(check).run()
+  await db.prepare("INSERT INTO trip_push(account,endpoint,expires) VALUES('d','fixture',?)").bind(check).run()
+  await db.prepare("INSERT INTO community_records VALUES('trust/stale',?)").bind(JSON.stringify({kind:'contact',expires:check})).run()
+  const claims=await Promise.all([expireOnAccess(db,check),expireOnAccess(db,check)])
+  assert.equal(claims.filter(Boolean).length,1)
+  assert.equal(await db.prepare("SELECT completed FROM trip_cleanup").first("completed"),stale)
+  assert.equal(await cleanupReady(db,check),false)
+  assert.equal(await db.prepare("SELECT count(*) n FROM trip_push").first("n"),0)
+  assert.deepEqual((await db.prepare("SELECT ride FROM trip_fix").all()).results,[{ride:"active"}])
+  assert.deepEqual((await db.prepare("SELECT id FROM community_records WHERE id GLOB 'trust/*' ORDER BY id").all()).results,[{id:"trust/live"},{id:"trust/review"}])
+  assert.equal(await expireOnAccess(db,check+59999),false)
+  assert.equal(await expireOnAccess(db,check+60000),true)
+  console.log("Concurrent foreground expiry preserved the stale heartbeat and unexpired records")
   await db.prepare("DROP TABLE trip_cleanup").run()
   assert.equal(await cleanupReady(db),false)
   console.log("Built worker cleanup passed twice. Expired fix deleted, unexpired fix preserved.")

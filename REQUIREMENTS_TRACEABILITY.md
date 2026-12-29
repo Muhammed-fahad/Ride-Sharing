@@ -278,3 +278,10 @@ Hosted location cleanup, physical two-person verification and live payment verif
 | A07 | Transactional operational outbox, guarded drain, retry quarantine and settlement review | platform.test.mjs, scheduled-drill.mjs, settlement-d1.mjs | Hosted scheduler, alert delivery, real provider reconciliation |
 | A08 | Internal Google Cloud event consumer, Terraform, IAM, dead letters, monitoring and recovery configuration | consumer.test.mjs and credential-free Terraform checks | No project apply, cross-cloud bridge or production traffic |
 | A09 | Companion access to the configured browser and masked Android pairing | Android and iOS build jobs | Full native rider and driver journeys, signing, physical lock and reconnect checks |
+
+| ID | Booking continuity change | Test | Remaining acceptance |
+| --- | --- | --- | --- |
+| C01 | Scoped Explore shortcut, trip priority and multilingual status | next-trip.test.mjs, community-booking.browser.mjs | Physical usability review |
+| C02 | Pending refresh failure and approval lock until retry | community-booking.browser.mjs | Real carrier interruption |
+| C03 | Authenticated expiry fallback and capability recheck | maps.test.mjs, scheduled-drill.mjs | Independent hosted scheduler evidence |
+| C04 | Alternate macOS runner for iPhone simulator compilation | Dev workflow iphone job | Device execution and signing |

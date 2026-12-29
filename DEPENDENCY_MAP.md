@@ -23,3 +23,10 @@ Board filenames are relative to app/api/board. The store exports legacy test and
 | app/api/events.js | Booking and ledger triggers, guarded lease, daily totals and scheduled review | platform.test.mjs, scheduled-drill.mjs, restore-drill.mjs |
 | cloud/google/publish.mjs | Optional short-lived token source and Pub/Sub | consumer/consumer.test.mjs |
 | cloud/google/consumer/server.mjs | IAM-gated push endpoint and create-only Firestore access | consumer/consumer.test.mjs, controls.tftest.hcl |
+
+| Booking continuity component | Depends on | Regression coverage |
+| --- | --- | --- |
+| ResumeTrip.jsx | next-trip.js, booking-status.js, journey.js and the current board projection | next-trip.test.mjs, community-booking.browser.mjs |
+| Pending sheet | Controlled board refresh, account-bound watch and existing approval command | community-booking.browser.mjs |
+| Location availability retry | Verified maps API and scheduler heartbeat | maps.test.mjs |
+| Request-driven expiry | D1 receipt reservation and expired-only predicates | scheduled-drill.mjs |

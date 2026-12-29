@@ -73,7 +73,7 @@ export function PickupUpdates({r,data,busy,act}){
   return <section className="wf-pickup">
     {latest&&<p role="status">{otherMember(r).name} · {clock(latest.at)} IST<br/><b>{latest.message}</b></p>}
     <details><summary>{r.boardedAt?"Send a private update":"Coordinate pickup"}</summary>
-      <label>Private update<select value={message} onChange={e=>setMessage(e.target.value)}>
+      <label>Private update<select aria-label="Private update" value={message} onChange={e=>setMessage(e.target.value)}>
         <option disabled value="">Choose an update</option>
         {signals.map(m=><option key={m}>{m}</option>)}
       </select></label>

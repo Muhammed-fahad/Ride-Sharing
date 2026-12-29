@@ -56,7 +56,7 @@ export async function flushPush(db,config,now=Date.now(),request=config?.transpo
     let status
     try{status=await send(row.endpoint,config,now,request)}catch{return}
     if(status===404||status===410){
-      await db.prepare("DELETE FROM trip_push WHERE account=? AND endpoint=?").bind(row.account,row.endpoint).run()
+      await db.prepare("DELETE FROM trip_push WHERE account=? AND endpoint=? AND pending=? AND retry=?").bind(row.account,row.endpoint,row.pending,now+60000).run()
     }else if(status>=200&&status<300){
       await db.prepare("UPDATE trip_push SET pending=0,retry=0 WHERE account=? AND endpoint=? AND pending=? AND retry=?")
         .bind(row.account,row.endpoint,row.pending,now+60000).run()

@@ -3,7 +3,7 @@ import {pathToFileURL} from "node:url"
 import {outcomes} from "../app/dispatch-health.js"
 
 const clientSignals=["render_exception","unhandled_error","unhandled_rejection","slow_render"]
-const stages=["identity","verification","board","mobile"]
+const stages=["identity","verification","board","matching","query","command","mobile"]
 const endpoints=["board","mobile","maps","tracker","payment","other"]
 const tracePattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const traceLimit=8192, lineLimit=512
@@ -94,7 +94,7 @@ export async function report(lines){
   const grouped=Object.fromEntries(endpoints.map(endpoint=>[endpoint,[]]))
   for(const trace of traces.values()){
     if(!trace.endpoint){orphanSpans+=trace.spans.size;continue}
-    const allowed=trace.endpoint==="board"?["identity","verification","board"]:
+    const allowed=trace.endpoint==="board"?["identity","verification","board","matching","query","command"]:
       trace.endpoint==="mobile"?["identity","mobile"]:[]
     for(const stage of trace.spans.keys()){
       if(!allowed.includes(stage)){

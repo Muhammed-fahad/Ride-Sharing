@@ -1,3 +1,4 @@
+import {withBackground} from "../app/api/background.js"
 import {pushConfig,subscription,flushPush} from "../app/api/board/push.js"
 import assert from 'node:assert/strict'
 import {Miniflare} from 'miniflare'
@@ -63,7 +64,17 @@ try {
  await call('first',{...join,query:undefined},400)
  await call('first',{...join,activeId:'h'},400)
  const token=crypto.randomUUID()
- const [response]=await call('first',join,200,token)
+ const tasks=[]
+ const gate=Promise.withResolvers()
+ const transport=cfg.transport
+ cfg.transport=async(...args)=>{await gate.promise;return transport(...args)}
+ const [response]=await withBackground({waitUntil:task=>tasks.push(task)},()=>call('first',join,200,token))
+ assert.equal(tasks.length,1)
+ assert.equal(sent.length,0)
+ assert.ok(await db.prepare("SELECT pending FROM trip_push WHERE account='owner'").first("pending"))
+ gate.resolve()
+ await Promise.all(tasks)
+ cfg.transport=transport
  assert.equal(await alertIds(db,"owner"),null)
  assert.equal(await alertIds(db,"first"),null)
  const poll=async userId=>(await serveBoard(new Request("https://example.test/api/board",{
@@ -85,7 +96,12 @@ try {
  await flushPush(db,cfg,now,async()=>new Response(null,{status:503}))
  await flushPush(db,cfg,now+1000)
  assert.equal(sent.length,1)
- await flushPush(db,cfg,now+60001,async()=>new Response(null,{status:410}))
+ await flushPush(db,cfg,now+60001,async()=>{
+   await db.prepare("UPDATE trip_push SET pending=?,retry=0").bind(now+60002).run()
+   return new Response(null,{status:410})
+ })
+ assert.equal(await db.prepare("SELECT pending FROM trip_push WHERE account='owner'").first("pending"),now+60002)
+ await flushPush(db,cfg,now+60003,async()=>new Response(null,{status:410}))
  assert.equal((await subscription(db,"owner",{op:"pushStatus",endpoint})).enabled,false)
  console.log("Push opt-in, signed empty delivery, replay suppression, retry and invalidation passed")
  await call('first',join,400)

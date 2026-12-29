@@ -19,7 +19,7 @@ function capture(t) {
     if(event.event==="wayfolk.span"){
       assert.deepEqual(Object.keys(event).sort(),["durationMs","event","signal","stage","traceId"]);
       assert.match(event.traceId,uuid);
-      assert.ok(["identity","verification","board","mobile"].includes(event.stage));
+      assert.ok(["identity","verification","board","matching","query","command","mobile"].includes(event.stage));
       assert.ok(["ok","exception"].includes(event.signal));
       return event;
     }

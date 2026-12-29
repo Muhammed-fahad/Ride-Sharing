@@ -1,3 +1,4 @@
+import {viewerFor} from "../session.js"
 import {settle} from "./settlement.js"
 import {pushConfig} from "./push.js"
 import {provider} from "../maps/provider.js"
@@ -20,13 +21,8 @@ async function serve(req,span) {
   // Bind requests to a random tab nonce. This is a continuity check only.
   const nonce=req.headers.get("X-Wayfolk-Session")
   const previous=req.headers.get("X-Wayfolk-Viewer")
-  let viewer
-  if(nonce){
-    if(!/^[a-f0-9-]{36}$/.test(nonce))return new Response(null,{status:401})
-    const bytes=await crypto.subtle.digest("SHA-256",
-      new TextEncoder().encode(JSON.stringify(["wayfolk.viewer",nonce,user.userId])))
-    viewer=Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,"0")).join("")
-  }
+  const viewer=nonce?await viewerFor(nonce,user.userId):undefined
+  if(nonce&&!viewer)return new Response(null,{status:401})
   if(previous&&previous!==viewer)return new Response(null,{status:401})
   if(req.headers.get("X-Wayfolk-Test-Settlement")==="1"){
     if(!previous||!viewer||Number(req.headers.get("Content-Length"))>512)return new Response(null,{status:403})
@@ -50,7 +46,7 @@ async function serve(req,span) {
     ).join("") ===
     "352b3dbbd2f7c710705cde95003d9c9b21adf40ffb4e98b1c2f7f7bdade70902";
   const response=await span("board",()=>serveBoard(req, env.DB, user, admin, admin || canReview(user.userId, env.WAYFOLK_REVIEWER_IDS),
-    env.WAYFOLK_GEOAPIFY_KEY?job=>provider(job,env.WAYFOLK_GEOAPIFY_KEY):undefined,pushConfig(env),env.WAYFOLK_WORK_DOMAINS));
+    env.WAYFOLK_GEOAPIFY_KEY?job=>provider(job,env.WAYFOLK_GEOAPIFY_KEY):undefined,pushConfig(env),env.WAYFOLK_WORK_DOMAINS,span));
   if(viewer&&response.ok)response.headers.set("X-Wayfolk-Viewer",viewer)
   return response
 }

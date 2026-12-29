@@ -1,0 +1,8 @@
+# Release risks
+
+- The hosted one-minute cleanup schedule still needs evidence. Never substitute request-driven activity for a scheduler heartbeat. Keep live sharing gated. Confirm removal of synthetic expired fixes and retention of unexpired ones.
+- Device pairing, locked-screen GPS, battery usage, background notifications and loss of connectivity need two consenting testers and real Android and iOS devices. The previous map centering check covers location acquisition only.
+- Push delivery depends on runtime lifetime extension and healthy retries. Failure cannot invalidate the booking. Delayed delivery and lost signals remain possible. Clients must refresh the authoritative view.
+- Commands including private joins can still load the full board. Load and profile each command before introducing narrower snapshots. Never use a partial read that misses blocks, conflicts or revocations.
+- No distributed dispatch, managed event relay, independent regional failover, full mobile client or production settlement was provisioned. No public capacity or availability claim is warranted.
+- See REQUIREMENTS_TRACEABILITY.md for outstanding accessibility, independent QA, incident response and operational release evidence.

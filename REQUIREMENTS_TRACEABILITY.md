@@ -259,3 +259,12 @@ The audit used code review and synthetic rider and driver flows. Physical two-pe
 | Watch an empty search | Opt in to a one-time in-app notice using the visible Explore refresh. Reset for changed searches, filters or screen exits. | ride-planner.browser.mjs simulates an offer appearing and disappearing. | Foreground only. Normally 30 seconds between refreshes. No closed-app notification. |
 
 Hosted location cleanup, physical two-person verification and live payment verification remain open.
+
+## Architecture revision after Sprint 29
+
+| ID | Implementation | Evidence | Remaining acceptance |
+| --- | --- | --- | --- |
+| A01 | Board queries, matching, commands and D1 adapter separated. Shared account continuity and bounded board input. | architecture.test.mjs, privacy-d1.mjs, hosted-gate.test.mjs | Browser and real-device journeys |
+| A02 | Notification delivery uses request lifetime extension after durable pending state. Guard stale lease invalidation. | privacy-d1.mjs, architecture.test.mjs | Hosted retry, slow provider and closed-app checks |
+| A03 | Fixed matching, query and command spans and aggregate reporting | telemetry.test.mjs, architecture.test.mjs, TEST_STATUS.md | Hosted timing, incident routing and sustained capacity |
+| A04 | Target service ownership, data handling, overload and recovery design | ARCHITECTURE.md and DEPENDENCY_MAP.md | Distributed dispatch, regional recovery and production operations remain open |

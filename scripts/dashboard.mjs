@@ -24,7 +24,7 @@ function* fixture(name) {
       const traceId="00000000-0000-4000-8000-"+String(++n).padStart(12,"0")
       const fail=endpoint==="mobile"&&((name==="Failure burst"&&i<8)||(name==="Sparse traffic"&&i===0))
       const slow=name==="Slow board"&&endpoint==="board"&&i>=90
-      const stages=endpoint==="board"?["identity","verification","board"]:["identity","mobile"]
+      const stages=endpoint==="board"?["identity","verification","board","matching","query","command"]:["identity","mobile"]
       for(const stage of stages) yield JSON.stringify({event:"wayfolk.span",stage,traceId,
         signal:"ok",durationMs:stage===endpoint?(slow?2100:90+i):15})
       yield JSON.stringify({event:"wayfolk.http",endpoint,traceId,signal:fail?"unavailable":"ok",

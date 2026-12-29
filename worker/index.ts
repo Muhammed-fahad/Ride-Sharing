@@ -1,3 +1,4 @@
+import {withBackground} from "../app/api/background.js"
 import {pushConfig,flushPush} from "../app/api/board/push.js"
 import handler from "vinext/server/fetch-handler";
 import { runWithConnectorBinding } from "../lib/connector-context";
@@ -45,7 +46,7 @@ const worker = {
         },
       };
     }
-    return runWithConnectorBinding(binding, () => handler.fetch(request, env, ctx));
+    return withBackground(ctx, () => runWithConnectorBinding(binding, () => handler.fetch(request, env, ctx)));
   },
 };
 

@@ -1,0 +1,89 @@
+# Wayfolk architecture · Dev
+
+Decision record, 29 December 2026. This design applies public [Google Cloud Well-Architected Framework](https://cloud.google.com/architecture/framework) and [SRE](https://sre.google/sre-book/service-level-objectives/) principles to Wayfolk's pilot. The goals are privacy across communities, one durable booking per intent and fast feedback during unreliable travel connectivity.
+
+## Running system
+
+```mermaid
+flowchart TD
+  Web[React web client] --> Board[Verified board API]
+  Web --> Maps[Maps and sharing API]
+  Device[Native tracker companions] --> Tracker[Device session API]
+  Board --> Match[Scoped matching and quotas]
+  Match --> Query[Discovery and receipt queries]
+  Match --> Command[Booking and trust commands]
+  Query --> Store[D1 board repository]
+  Command --> Store
+  Store --> DB[(D1)]
+  Command --> Notify[After commit delivery]
+  Cron[Scheduled maintenance] --> Notify
+  Notify --> DB
+  Notify --> Push[Web Push]
+  Maps --> Geo[Geoapify]
+  Match --> Geo
+  Maps --> DB
+  Tracker --> DB
+  Board --> Settlement[Test settlements]
+  Settlement --> DB
+  Settlement --> Gateway[Razorpay test]
+```
+
+One Worker and one transactional database remain the deployment boundary. Modules separate decisions and failure handling. D1 transactions cover the board, membership changes, location revocation, receipts and pending notification markers. Splitting those writes across independent services today would require a new consistency and recovery protocol.
+
+## Trust and ownership
+
+| Boundary | Responsibility | Failure contract |
+| --- | --- | --- |
+| Hosted identity and mobile verification | Establish the account. Board and maps use a common tab/account digest for continuity. | A digest alone grants no access. Reject a missing binding where required and reject a mismatched account. |
+| Matching | Restrict road candidates to the requested scope. Check consent, direction, capacity and time before presenting options. | Reject unavailable road estimates. Offer planned stops explicitly. Never silently widen a community. |
+| Queries | Return a current authorized projection, alert IDs or booking receipt status. | A receipt proves only a previous commit. Redo membership and visibility checks on every retry. |
+| Commands | Apply domain policy and expiry checks, then commit guarded changes. | A lost race returns conflict or replays the same intent. Reuse the original key on uncertain outcomes. |
+| Delivery | Coalesce generic pending signals for verified subscribers. Extend Worker lifetime after commit. | Lease up to six at once. Retry after 60 seconds inside the five-minute window. Clear only the matching lease. Poll authoritative state after reconnect. |
+| Tracking | Accept a paired session and rounded fixes with explicit sharing consent. | Keep sharing unavailable when scheduled cleanup evidence is absent or 150 seconds old. A page visit must never certify the scheduler. |
+| Settlement | Verify test gateway callbacks and reconcile receipts separately from booking state. | Keep real collection disabled until reconciliation, refunds, disputes and payout ownership are proven. |
+
+The push marker is a short-lived wake-up hint. Multiple changes can coalesce. An outage can exhaust the delivery window. Durable business events for payments or safety require their own audited event history. Neither push nor polling constitutes emergency response.
+
+## Target topology and migration order
+
+```mermaid
+flowchart TD
+  Clients[Web and mobile clients] --> Edge[Regional authenticated gateway]
+  Edge --> Core[Booking and community authority]
+  Edge --> Live[Real-time sessions]
+  Live --> Presence[Expiring location index]
+  Presence --> Dispatch[Route and eligibility ranking]
+  Dispatch --> Core
+  Core --> SQL[(Booking records and event outbox)]
+  SQL --> Relay[Replayable event relay]
+  Relay --> Delivery[Device delivery]
+  Relay --> Ledger[Settlement reconciliation]
+  Relay --> Stats[Aggregated operations metrics]
+```
+
+These are proposed service boundaries. No cloud resources were provisioned.
+
+1. Establish measured baselines. Collect sanitized server timings by stage, active drivers, peak updates per second, contention and provider costs. Validate foreground, screen lock, offline recovery and account change on Android and iOS. Test with two consenting accounts in an approved cohort. Include low-end devices, accessibility, Tamil labels and poor networks.
+2. Isolate location ingestion when measurements warrant it. Keep one short-lived rounded fix per session with monotonic sequence, sample time and expiry. Partition by region and geographic cell, checking neighbors. Invalidate on block, revocation or cancellation. Cache only candidate IDs. Reauthorize before disclosure. Size writes as online drivers divided by seconds per update. At 100,000 drivers and five seconds this is 20,000 writes/s, a planning example only.
+3. Introduce dispatch in shadow mode. Compare eligibility and pickup ETA with existing results on synthetic traffic. Reject any unauthorized candidate. Use short offer deadlines, deduplicate by request and driver, bound fan-out and revalidate seats atomically on acceptance. Reconnect by cursor with a fresh authorized snapshot on gaps. Keep polling available during rollout.
+4. Add a transactional outbox for durable business events before splitting consumers. Require event ID, aggregate version, timestamp and schema version. Avoid coordinates, phone numbers and OTPs. Apply per-aggregate ordering, idempotent consumption, bounded retries, quarantine and replay drills. Compare old and new paths without sending duplicate external effects.
+5. Select storage after benchmark and restore trials. Evaluate PostgreSQL with geographic indexing or distributed SQL only if observed contention or regional objectives require it. Backfill with checksums, mirror reads and reconcile authorized results. Keep a single write authority. Require a rollback window before schema contraction.
+6. Progress through isolated Dev, Test and production deployments with explicit promotion approval. Use least-privilege workload identities, independent secrets, infrastructure review, dependency scans and staged releases. Rehearse regional failover, fencing stale writers and replaying revocations after restore. Review Indian privacy, transport, insurance and payment obligations with qualified owners before launch.
+
+## Operations and acceptance
+
+Proposed pilot objectives, subject to baseline review. Count eligible authenticated requests over 28 days, track throttling and conflicts separately, and include provider failures in customer-facing availability. Target 99.9% successful service responses, p95 under 500 ms for local discovery and under two seconds for booking confirmation. Measure end-to-end phone latency separately. Record distributions, sample counts and environment. Never infer nationwide capacity from local tests.
+
+| Signal | Response and owner |
+| --- | --- |
+| Any unauthorized trip exposure or duplicate confirmed seat | Incident lead pauses affected flow immediately, preserves sanitized evidence and reconciles bookings before reopening. |
+| Stale cleanup heartbeat | Platform owner checks scheduler registration and expiry removal. Keep sharing closed until multiple real ticks and a deletion are observed. |
+| Sustained server errors or budget burn | On-call reviews query, matching and command spans. Reduce optional provider fan-out first. Keep cancellation and safety actions available. |
+| Delayed notifications | Check subscription expiry, provider response and lease backlog. Refresh from board. Never repeat a booking to force a notification. |
+| Payment mismatch | Freeze affected settlement, reconcile signed gateway status and review before any refund or payout. |
+
+Assign named on-call coverage, verify alert delivery, define recovery time and data-loss limits, and measure restoration before public traffic. Review SMS, maps, database operations, compute, egress and device battery per completed ride. No paid expansion without explicit budget approval.
+
+## Release and reversal
+
+Run Node 24 with npm run verify and the browser jobs in the Dev workflow. Require comparison against the pinned parent and explicit review of privacy and contention failures. No migration or new secret is needed here. To reverse, redeploy the preceding verified Dev revision without resetting D1. Inspect pending signals, receipt replay and membership revocations. Keep Test and production unchanged.

@@ -1,10 +1,11 @@
+import {viewerFor} from "../session.js"
 import {manageDevice} from "../tracker/session.js"
 import {pushConfig,subscription} from "../board/push.js"
 import {cleanupReady} from "./cleanup.js"
 import {getChatGPTUser} from "../../chatgpt-auth"
 import {env} from "cloudflare:workers"
 import {isVerified} from "../mobile/service.js"
-import {allowSearch} from "../board/store.js"
+import {allowSearch} from "../board/quota.js"
 import {observe} from "../telemetry.js"
 import {plan,provider} from "./provider.js"
 import {position} from "./position.js"
@@ -16,10 +17,10 @@ export async function POST(req){
     if(req.headers.get("x-wayfolk")!=="1")return fail(401)
     const user=await getChatGPTUser()
     const nonce=req.headers.get("X-Wayfolk-Session")
-    if(!user?.userId||!nonce||!/^([a-f0-9-]{36})$/.test(nonce))return fail(401)
+    if(!user?.userId||!nonce)return fail(401)
     const uid=user.userId
-    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(["wayfolk.viewer",nonce,uid])))
-    const viewer=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,"0")).join("")
+    const viewer=await viewerFor(nonce,uid)
+    if(!viewer)return fail(401)
     if(req.headers.get("X-Wayfolk-Viewer")!==viewer||!await isVerified(env.DB,uid))return fail(403)
     let input
     try{

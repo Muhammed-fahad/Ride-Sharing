@@ -32,7 +32,7 @@ export async function observe(endpoint, handler) {
   let traceId;
   try { traceId=crypto.randomUUID(); } catch { /* Skip uncorrelated telemetry. */ }
   const started = readClock();
-  const stages = endpoint==="board" ? ["identity","verification","board"] :
+  const stages = endpoint==="board" ? ["identity","verification","board","matching","query","command"] :
     endpoint==="mobile" ? ["identity","mobile"] : [];
   async function span(stage,run) {
     if(!stages.includes(stage))return run();

@@ -205,3 +205,11 @@ These items remain open. Each row identifies the milestone responsible for exten
 | Know who is coming | Both booking roles see the other member after approval. The meeting point, timeline and progress actions appear together. | community-booking.browser.mjs covers private pending views, confirmed roles and pickup code ownership. | No new access to identity, ratings or coordinates. |
 | Coordinate pickup | Preset updates are tied to the booking ID in the recipient's activity. Open pending and confirmed details refresh. | sprint15.test.mjs checks throttling and scope. Browser scenario exercises message delivery. | Requires network access. Notifications remain generic. |
 | Change plans | Review before withdrawal, decline or cancellation. Passengers can reuse public stop names after a successful withdrawal without resending a booking. | Browser scenario checks keep, withdraw, recovery control and released availability. | No automatic booking. Hosted two-person and handset trials are pending. |
+
+## Sprint 24 · Driver matching
+
+| Journey | Implementation | Verification | Boundary |
+|---|---|---|---|
+| Plan a drive | Selected pickup window and vehicle filter. Full and intermediate routes identified. | sprint14.test.mjs covers tomorrow, vehicle mismatch and pickup window. | Named stops require travel order. |
+| Find nearby riders | Rank opted-in requests by 1, 2 or 5 km band before limiting results. Hide expired responses. | sprint14.test.mjs covers ranking, scope, expiry and privacy. community-booking.browser.mjs checks dashboard, ignore, restore and alerts. | Rounded area only. Foreground sessions end after 30 minutes. |
+| Assess a car detour | Estimated first leg from route start and additional minutes. | maps.test.mjs and sprint14.test.mjs exercise leg validation, rounding and consent. | Optional provider metrics. No live ETA. Real-device two-person verification and scheduled cleanup remain open. |

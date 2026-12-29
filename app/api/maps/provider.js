@@ -38,7 +38,11 @@ export function normalize(job,body){
     if(metres(points[0],job.points[i])>500||metres(points.at(-1),job.points[i+1])>500)throw Error()
     return points
   })
-  return {legs,seconds:time,km:(distance/1000).toFixed(1),minutes:Math.ceil(time/60)}
+  const metrics=body.features[0].properties.legs
+  const first=Array.isArray(metrics)&&metrics.length===legs.length&&metrics[0]
+  const valid=first&&Number.isFinite(first.distance)&&first.distance>0&&first.distance<=distance&&
+    Number.isFinite(first.time)&&first.time>0&&first.time<=time
+  return {legs,...(valid?{firstLeg:{metres:first.distance,seconds:first.time}}:{}),seconds:time,km:(distance/1000).toFixed(1),minutes:Math.ceil(time/60)}
 }
 export async function provider(job,key,request=fetch){
   const operation=job.points?"route":"suggest"

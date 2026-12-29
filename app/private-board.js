@@ -2,7 +2,7 @@ import {comparePickup} from "./match-order.js"
 import {safetyAction,safetyOps,blocked,enforceReview} from "./trust.js"
 import {seatsLeft,allowedSeats,reserved} from "./capacity.js"
 import {datesFor} from "./schedule.js"
-import {nearby} from "./nearby.js"
+import {nearby,areaBand} from "./nearby.js"
 // The only ride projection for the HTTP API and the demo. Never spread a
 // stored ride into a search result, even if the UI doesn't display its fields.
 import {departure, groups, key, overlaps, stops, update, view} from './model.js'
@@ -14,6 +14,7 @@ function requireThat(ok, message='Refresh your search. This match is unavailable
 export const roadMatches=Symbol("roadMatches")
 function segment(r,q) {
   if (!q || q.gid!==r.p.gid || q.kind!==r.kind || !q.gid)return
+  if(r.kind==="request"&&["Car","Bike"].includes(q.vehicle)&&r.vehicle!=="Either"&&r.vehicle!==q.vehicle)return
   if(q.mode==="road"){
     const fit=q[roadMatches]?.get(r.id)
     if(!fit||!r.allowRouting||fit.revision!==(r.revision??0)||r.occupied?.length||departure(r)<=Date.now())return
@@ -48,9 +49,9 @@ export function privateBoard(board,q,hosted=false) {
   const member=groups(board.me).some(g=>g.gid===q?.gid)&&
     board.memberships.find(l=>l.mine&&l.gid===q?.gid)?.status==='Confirmed'&&
     board.directory.some(g=>g.id===q?.gid&&g.status==='Approved')
-  const ranked=typeof q?.date==="string"&&typeof q.time==="string"&&!q.mode&&!q.via
+  const ranked=q?.mode==="nearby"||typeof q?.date==="string"&&typeof q.time==="string"&&!q.mode
   const candidates=[]
-  const compare=ranked?comparePickup(q):null
+  const compare=q?.mode==="nearby"?(a,b)=>a.areaKm-b.areaKm||departure(a)-departure(b)||String(a.id).localeCompare(String(b.id)):ranked?comparePickup(q):null
   for (const r of board.rides) {
     if (r.mine||r.joined) {
       const own={...r}
@@ -76,10 +77,10 @@ export function privateBoard(board,q,hosted=false) {
     const candidate={id,kind,vehicle,cost,revision,start,end,date,time,durationMinutes,
       p:alias(r.p),limit:0,mine:false,joined:false,past:false,
       ...(r.reviewed?{reviewed:true}:{}),
-      ...(match.roadExtra!=null?{roadExtra:match.roadExtra}:{}),
+      ...(match.roadExtra!=null?{roadExtra:match.roadExtra,...q[roadMatches].get(id).approach}:{}),
       ...(r.instant?{instant:true}:{}),
       ...(r.kind==="offer"?{available:seatsLeft(r,match.i,match.j)}:{}),
-      ...(q.mode==="nearby"?{nearby:true,fixAt:q.fixAt}:{}),
+      ...(q.mode==="nearby"?{nearby:true,fixAt:q.fixAt,areaKm:areaBand(r,q)}:{}),
       ...(r.foldingSpace?{foldingSpace:true}:{}),
       partial:start!==r.start||end!==r.end,detourMinutes:r.detourMinutes}
     // Retain only the best 20 eligible legs even on a large board.

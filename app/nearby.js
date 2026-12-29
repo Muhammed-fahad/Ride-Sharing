@@ -5,6 +5,10 @@ export function areaPoint(point){
 }
 // No device coordinates are written into a ride. A submitted location is
 // a search preference, never evidence of membership or physical presence.
+export function areaBand(r,q){
+  const distance=metres(areaPoint(q.area),r.pins[0])
+  return radii.find(km=>distance<=km*1000)
+}
 export function nearby(r,q,now,start){
   const p=q.area
   if(r.kind!=="request"||!r.allowNearby||!r.pins?.[0]||r.occupied?.length||
@@ -12,6 +16,6 @@ export function nearby(r,q,now,start){
     !Number.isSafeInteger(q.fixAt)||q.fixAt>now+1000||q.fixAt<=now-45000||
     !radii.includes(q.radius)||!["Bike","Car"].includes(q.vehicle)||
     (r.vehicle!=="Either"&&r.vehicle!==q.vehicle)||start<=now||start>now+3600000)return
-  if(!(metres(areaPoint(p),r.pins[0])<=q.radius*1000))return
+  if(!(areaBand(r,q)<=q.radius))return
   return {i:0,j:1,start:r.start,end:r.end,date:r.date,time:r.time,durationMinutes:r.durationMinutes??60}
 }

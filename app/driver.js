@@ -36,11 +36,13 @@ export function createDriverMatcher(rides,member,{vehicle,memberships,groupId,li
     if(!road&&!planned&&!area&&mode!=="open")return []
     if(planned&&(!Array.isArray(route)||route.length<2||!route.every(s=>typeof s==="string"&&key(s))||
       new Set(route.map(key)).size!==route.length))return []
+    const target=(planned||road)&&options.pickupWindow?departure(options.pickupWindow):null
     const rows=road||planned||area?requests:(nearby??=pickupIndex(requests))(point,radius)
     const results=[],seen=new Set(),arrivalTimes=new Map(),untilDeparture=new Map()
     for(const row of rows){
       const ms=departure(row)-now
-      if(!(ms>0&&ms>=earliest*60000&&ms<=horizon*60000)||ignored?.has(row.id)||seen.has(row.id))continue
+      if(!(ms>0)||ignored?.has(row.id)||seen.has(row.id))continue
+      if(target!==null?!(Math.abs(departure(row)-target)<=1800000):ms<earliest*60000||ms>horizon*60000)continue
       if(confirmed.some(other=>overlaps(other,row)))continue
       const ride={...row}
       if(road){
@@ -67,6 +69,7 @@ export function createDriverMatcher(rides,member,{vehicle,memberships,groupId,li
       results.push(ride)
     }
     return results.sort((a,b)=>{
+      if(area&&a.areaKm!==b.areaKm)return a.areaKm-b.areaKm
       if(planned||area||road){
         const extra=(a.routeFit?.detourMinutes??0)-(b.routeFit?.detourMinutes??0)
         if(extra)return extra

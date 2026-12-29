@@ -476,9 +476,9 @@ export default function RideEditor({
                   {[2,3,4].map(n=><option key={n} value={n}>Weekly · {n} trips</option>)}
                 </select></label>
                 {!offer&&live&&trip.vehicle!=="Bike"&&prepared.pins?.[0]&&prepared.pins[1]&&<label><input type="checkbox" checked={prepared.allowRouting} onChange={e=>change({allowRouting:e.target.checked})}/> Match car routes with detours
-                  <small>Send both public pins to Geoapify for road comparisons. Matching drivers in this community see stop names and extra minutes.</small></label>}
+                  <small>Send both public pins to Geoapify for road comparisons. Matching drivers in this community see stop names, extra minutes and estimated road distance and time to pickup.</small></label>}
                 {!offer&&prepared.pins?.[0]&&<label><input type="checkbox" checked={trip.allowNearby} onChange={e=>change({allowNearby:e.target.checked})}/> Include nearby drivers in this community
-                  <small>For the last hour before pickup, nearby drivers can see public stop names, time and budget without entering a destination. Your pin and name stay hidden until approval.</small></label>}
+                  <small>For the last hour before pickup, nearby drivers can see public stop names, time, budget and approximate distance from their rounded area without entering a destination. Your pin and name stay hidden until approval.</small></label>}
                 {offer&&trip.vehicle==="Car"&&<label>Passenger seats<select value={trip.capacity} onChange={e=>change({capacity:Number(e.target.value)})}>
                   {[1,2,3,4].map(n=><option key={n}>{n}</option>)}</select><small>Use only available belted seats. Each approval reserves seats for its own route segment.</small></label>}
                 {count>0 && <fieldset>

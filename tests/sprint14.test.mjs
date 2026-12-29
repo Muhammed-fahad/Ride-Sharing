@@ -43,6 +43,7 @@ test("nearby mode requires fresh area, explicit request consent, membership, tim
   assert.deepEqual(read(s,q,"outside"),[])
   const matches=read(s,q)
   assert.equal(matches.length,1)
+  assert.equal(matches[0].areaKm,1)
   assert.doesNotMatch(JSON.stringify(matches),/Private gate|pins|12\.97|77\.6|other/)
   const match=createDriverMatcher(matches,group,{vehicle:"Car",memberships:[group],groupId:"g"})
   assert.equal(match(q,now).length,1)
@@ -51,7 +52,7 @@ test("nearby mode requires fresh area, explicit request consent, membership, tim
   const join={op:"join",activeId:"g",id:matches[0].id,revision:0,from:"School",to:"Park",query:q}
   assert.throws(()=>privateUpdate(s,"passenger",{...join,query:{...q,fixAt:0}}))
   privateUpdate(s,"passenger",join)
-  assert.doesNotMatch(JSON.stringify(s),/fixAt|radius|nearby"/)
+  assert.doesNotMatch(JSON.stringify(s),/areaKm|fixAt|radius|nearby"/)
 })
 
 test("via stop discovery respects order and pickup time",t=>{
@@ -181,7 +182,7 @@ test("intercity road comparison is opt-in, forward only and uses seconds before 
   const board=view(s,"passenger"), calls=[]
   const route=async job=>{
     calls.push(job.points.length)
-    return {seconds:job.points.length===2?10000:10300,legs:[q.pins]}
+    return {seconds:job.points.length===2?10000:10300,firstLeg:{metres:2101,seconds:301},legs:[q.pins]}
   }
   await detours(board,{...q,gid:"h"},route)
   assert.equal(calls.length,0)
@@ -191,8 +192,41 @@ test("intercity road comparison is opt-in, forward only and uses seconds before 
   const rows=read(s,q)
   assert.equal(rows.length,1)
   assert.equal(rows[0].roadExtra,5)
+  assert.equal(rows[0].pickupKm,3)
+  assert.equal(rows[0].pickupMinutes,6)
   assert.doesNotMatch(JSON.stringify(rows),/pins|Private gate|owner/)
   assert.deepEqual(read(s,JSON.parse(JSON.stringify(q))),[])
   await detours(board,q,async job=>({...await route(job),seconds:job.points.length===2?10000:10301}))
   assert.deepEqual(read(s,q),[])
+})
+
+test("a planned pickup tomorrow follows the selected window and vehicle",t=>{
+  const now=start-86400000
+  t.mock.method(Date,"now",()=>now)
+  const s=state()
+  privateUpdate(s,"owner",trip)
+  const q={gid:"g",kind:"request",from:trip.start,to:trip.end,date:trip.date,time:trip.time,vehicle:"Car"}
+  assert.deepEqual(read(s,{...q,vehicle:"Bike"}),[])
+  const match=createDriverMatcher(read(s,q),group,{vehicle:"Car",memberships:[group],groupId:"g"})
+  const options={mode:"route",route:[q.from,q.to],pickupWindow:q}
+  assert.equal(match(options,now).length,1)
+  assert.deepEqual(match({...options,pickupWindow:{...q,time:"12:31"}},now),[])
+})
+
+test("nearby ranks eligible areas before limiting the feed",async t=>{
+  const {privateBoard}=await import("../app/private-board.js")
+  const now=start-600000
+  t.mock.method(Date,"now",()=>now)
+  const s=state()
+  privateUpdate(s,"owner",{...trip,allowNearby:true})
+  const {view}=await import("../app/model.js")
+  const board=view(s,"passenger")
+  const post=board.rides[0]
+  board.rides=Array.from({length:21},(_,i)=>({...post,id:String(i),pins:[[13,77.6],trip.pins[1]]}))
+  board.rides.push({...post,id:"closest"})
+  const q={mode:"nearby",gid:"g",kind:"request",area:[12.97,77.6],fixAt:now,vehicle:"Car",radius:5}
+  const rows=privateBoard(board,q).rides
+  assert.equal(rows.length,20)
+  assert.equal(rows[0].id,"closest")
+  assert.equal(rows[1].areaKm,5)
 })

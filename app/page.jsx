@@ -1086,17 +1086,19 @@ function StopNote({ride:r}) {
 function Ride({ request, r, act, from, to, data, live, busy, language }) {
 
   const [now,setNow]=useState(Date.now)
-  const [responseVehicle,setResponseVehicle]=useState("Car")
+  const [responseVehicle,setResponseVehicle]=useState(r.query?.vehicle==="Bike"?"Bike":"Car")
   const [seats,setSeats]=useState(1)
   const [pickupCode,setPickupCode]=useState("")
   const driver=isDriver(r)
   const phase=progress(r,driver,now,departure(r))
-  const needsTimer=!!phase&&!r.finishedAt
+  const nearbyReview=r.query?.mode==="nearby"&&!r.joined&&!r.mine
+  const areaExpired=nearbyReview&&now-r.query.fixAt>=45000
+  const needsTimer=!!phase&&!r.finishedAt||nearbyReview&&!areaExpired
   useEffect(()=>{
     if(!needsTimer)return
-    const tick=setInterval(()=>setNow(Date.now()),5000)
+    const tick=setInterval(()=>setNow(Date.now()),nearbyReview?1000:5000)
     return ()=>clearInterval(tick)
-  },[r.id,needsTimer])
+  },[r.id,needsTimer,nearbyReview])
   const [elapsed, setElapsed] = useState(false)
   useEffect(() => {
     if (r.past) return
@@ -1174,8 +1176,9 @@ function Ride({ request, r, act, from, to, data, live, busy, language }) {
             <span>{r.kind==="offer"?"The driver":"The passenger"} must approve before your trip is confirmed.</span>
             <small>Pending for up to {HOLD_MINUTES} minutes. Approval shares names and pickup details and closes conflicting trips. Check My rides for updates.</small>
           </div>
-          {r.vehicle==="Either"&&<label>Reviewed vehicle<select value={responseVehicle} onChange={e=>setResponseVehicle(e.target.value)}><option>Car</option><option>Bike</option></select></label>}
-          <button className="primary" disabled={busy} onClick={() => run("join")}>
+          {r.vehicle==="Either"&&<label>Reviewed vehicle<select disabled={!!r.query?.vehicle} value={responseVehicle} onChange={e=>setResponseVehicle(e.target.value)}><option>Car</option><option>Bike</option></select></label>}
+          {areaExpired&&<p role="status">Location expired. Close this request and go online in Drive for a fresh match.</p>}
+          <button className="primary" disabled={busy||areaExpired} onClick={() => run("join")}>
             {r.kind === "offer" ? "Request seat" : "Offer a lift"}
           </button>
         </>

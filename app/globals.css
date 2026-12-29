@@ -340,6 +340,11 @@ footer{padding:12px 0 24px;text-align:center}
 .drive-feed{min-width:0;overflow-wrap:anywhere}
 .drive h2{font-size:1.4rem}
 .drive-status{margin:16px 0;padding:14px 18px;border-radius:15px;color:#194a84;background:#eaf3ff}
+.drive-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 18px;padding:14px 4px;border-radius:16px;background:#103d38;color:white;text-align:center}
+.drive-metrics div+div{border-left:1px solid #ffffff40}
+.drive-metrics dt{font-size:.75rem;color:#bce6db}
+.drive-metrics dd{margin:4px 0 0;font-size:1.05rem;font-weight:700}
+.drive-fit{background:#eaf7f2;color:#135446;border-radius:10px;padding:10px 12px;font-weight:600;font-size:.88rem}
 .drive-card{margin:12px 0;gap:9px}
 .drive-card h3{font-size:1.25rem;line-height:1.35}
 .drive-card .drive-row{flex-wrap:wrap}

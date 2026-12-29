@@ -22,6 +22,11 @@ test("driving preview rounds pins, maintains leg order and rejects distant snaps
   assert.equal(result.minutes,6)
   assert.equal(result.km,"2.7")
   assert.deepEqual(result.legs[1][1],[13.01,77.61])
+  assert.equal(result.firstLeg,undefined)
+  data.features[0].properties.legs=[{distance:1010,time:123},{}]
+  assert.deepEqual(normalize(job,data).firstLeg,{metres:1010,seconds:123})
+  data.features[0].properties.legs[0].time=302
+  assert.equal(normalize(job,data).firstLeg,undefined)
   coordinates[1][1]=[0,0]
   assert.throws(()=>normalize(job,data))
   for(const points of [[],[[0,0],[0,0]],[[0,0],[91,0]],[[0,0],null]])assert.throws(()=>plan({op:"route",points}))

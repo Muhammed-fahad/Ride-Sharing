@@ -19,11 +19,10 @@ export function bounds(query) {
 export const geographicCandidates=`
   AND (json_extract(payload,'$.parentRide') IS NOT NULL
     OR json_extract(payload,'$.status') IS NOT NULL
-  )
-  UNION ALL SELECT rowid FROM community_records
+    OR rowid IN (SELECT rowid FROM community_records
     WHERE id GLOB 'rides/*' AND json_extract(payload,'$.limit')=0
       AND json_extract(payload,'$.p.gid') IN memberships
       AND json_extract(payload,'$.kind')='request' AND json_extract(payload,'$.allowNearby')=1
       AND json_extract(payload,'$.pins[0][0]') BETWEEN ?6 AND ?7
       AND (abs(json_extract(payload,'$.pins[0][1]')-?8)<=?9
-        OR abs(json_extract(payload,'$.pins[0][1]')-?8)>=360-?9)`
+        OR abs(json_extract(payload,'$.pins[0][1]')-?8)>=360-?9)))`

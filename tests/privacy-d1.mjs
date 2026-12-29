@@ -55,6 +55,8 @@ try {
     {...q,time:'10:31'},{...q,from:''},{...q,to:'Mar'},{...q,time:''},{...q,kind:'request'},{...q,date:day(2)}])
    assert.deepEqual(await read('first',query),[])
  assert.deepEqual(await read('outsider',q),[])
+ const near={gid:"g",kind:"request",mode:"nearby",area:[12,13],radius:2,fixAt:Date.now(),vehicle:"Car"}
+ assert.deepEqual(await read("outsider",near),[])
  const hidden=r=>assert.doesNotMatch(JSON.stringify(r),/Private |Secret gate|pins|Park|owner|guest|peer/)
  const [match]=await read('first',{...q,time:'10:30'})
  assert.equal(match.id,listing.id)

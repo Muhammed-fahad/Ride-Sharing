@@ -1,5 +1,9 @@
 # Architecture verification · 29 December 2026
 
+## First visit and repeat journeys
+
+Node 24 passed 286 unit tests. Browser checks on the Dev revision cover the translated first-visit guide, invalid and formatted pasted codes, saved destinations, empty results and a return search after completing a trip. Use the workflow status for final evidence.
+
 ## Customer experience · Search and pickup
 
 Node 24 passed 286 unit tests, including early arrival in both ride directions, attempt limits, renewal, and missed pickups after an arrival marker. Dev browser checks exercise scoped destination recovery, departure choice, approval timing and pickup assistance. Consult the corresponding workflow for browser results.

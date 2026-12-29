@@ -1,11 +1,12 @@
 "use client"
 import React,{useEffect,useRef,useState} from "react"
+import {translate} from "./journey.js"
 import {Bell,CalendarDays,MapPin,Clock3} from "lucide-react"
 import {sendBoard} from "./board-client.js"
 import {pickupWindowOpen} from "./schedule.js"
 import {nearbyPickups} from "./availability.js"
 
-export default function Availability({query,origin,member,rides,filters,count,request,choose,date,time,requireMobile,paused}){
+export default function Availability({language,query,origin,member,rides,filters,count,request,choose,date,time,requireMobile,paused}){
   const [options,setOptions]=useState(null)
   const [loading,setLoading]=useState(false)
   const [problem,setProblem]=useState("")
@@ -48,7 +49,7 @@ export default function Availability({query,origin,member,rides,filters,count,re
       <small>{pickups.length?"Also checks known public stops within 1.5 km of your pickup pin, measured in a straight line.":origin?"No other known pickup stops within 1.5 km.":"Choose a pickup pin to include nearby public stops."}</small>
     </div>}
     <button className="outline" onClick={check} disabled={loading||paused}>
-      <CalendarDays size={18}/>{loading?"Checking…":count?"Check next 3 weeks":options?"Check again":"Check alternatives"}
+      <CalendarDays size={18}/>{loading?"Checking…":count?"Check next 3 weeks":options?"Check again":translate(language,"Check alternatives")}
     </button>
     {problem&&<small role="alert">{problem}</small>}
     {visible&&<div className="wf-slots">
@@ -64,7 +65,7 @@ export default function Availability({query,origin,member,rides,filters,count,re
       })}
     </div>}
     {!count&&<><button className="wf-watch" aria-pressed={watch} disabled={!watch&&paused} onClick={()=>setWatch(!watch)}>
-      <Bell size={17}/>{watch?"Stop watching":"Notify me here"}
+      <Bell size={17}/>{translate(language,watch?"Stop watching":"Notify me here")}
     </button>
     <small role="status">{watch?(paused?"Updates paused. Reconnect to continue.":"Watching this search while Explore is visible. Checks about every 30 seconds."):"One in-app alert for this search. Leaving Explore or changing filters stops it."}</small></>}
   </section>

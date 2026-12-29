@@ -446,6 +446,12 @@ try{
   await rider.getByText("Recent trips in this community").click()
   await rider.locator(".saved-stops button").filter({hasText:query.from}).first().click()
   assert.equal(await rider.getByPlaceholder("Pickup location").inputValue(),query.from)
+  const returnSearch=rider.waitForRequest(req=>req.url().endsWith("/api/board")&&req.postDataJSON().query?.from===query.to)
+  await click(rider,"Find return ride")
+  const reverse=(await returnSearch).postDataJSON()
+  assert.equal(reverse.op,"read")
+  assert.equal(reverse.query.to,query.from)
+  assert.equal(reverse.query.gid,"a")
   console.log("Location shared, viewed and cleared")
   console.log("Reverse-role request, arrival, passenger boarding, completion and history passed")
 }finally{

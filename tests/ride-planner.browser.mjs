@@ -6,7 +6,7 @@ const {chromium}=createRequire(import.meta.url)("playwright")
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
 const group={co:"Example",area:"Whitefield",type:"Workplace",gid:"sample"}
 const board={
-  me:{name:"Local Member",groups:[group]},rides:[],flags:[],invites:[],incidents:[],
+  me:{name:"Local Member",groups:[group],savedPlaces:["Lake View"]},rides:[],flags:[],invites:[],incidents:[],
   directory:[{...group,id:group.gid,aliases:[],status:"Approved",own:true}],
   memberships:[{gid:group.gid,aliases:[],status:"Confirmed",mine:true,manager:true,id:"member"}]
 }
@@ -72,6 +72,11 @@ try{
     const slot=await page.getByLabel("Departure date").inputValue()+"T"+await page.getByLabel("Pickup time (IST)").inputValue()
     assert(Math.abs((Date.parse(slot+":00+05:30")-Date.now())/60000-delay)<2)
   }
+  await page.getByRole("group",{name:"Saved destinations"}).getByRole("button",{name:"Lake View"}).click()
+  assert.equal(await destination.inputValue(),"Lake View")
+  assert.equal(queries,0)
+  await destination.fill("")
+  await page.keyboard.press("Escape")
   await click("Map & places")
   await click("Pickup lookup")
   await page.getByPlaceholder("Landmark and city").fill("Gopalan")
@@ -119,6 +124,8 @@ try{
   await click("Retry search")
   assert.deepEqual((await retried).postDataJSON().query,rejected)
   await page.getByText("No matches yet",{exact:true}).waitFor()
+  await page.locator(".wf-recovery").getByRole("button",{name:"Post request"}).waitFor()
+  assert.equal(await page.getByRole("button",{name:"Post request",exact:true}).count(),1)
   await click("My rides")
   await page.getByText("No rides yet").waitFor()
   const resumed=page.waitForRequest(r=>r.url().endsWith("/api/board")&&!!r.postDataJSON().query)

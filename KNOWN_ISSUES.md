@@ -1,5 +1,9 @@
 # Release risks
 
+## First visit and repeat journeys
+
+Repeat searches use stop names. A passenger who wants an exact map pin must select it again. Availability alerts remain limited to Explore. Full translation, signed-in phone testing and real rider feedback remain open.
+
 ## Customer experience · Search and pickup
 
 Search drafts last only in memory. Closing or reloading the tab clears them. The Explore availability alert is still limited to that screen. Pickup coordination uses preset messages with a 30-second cooldown. Real-device validation of the changed flows remains open.

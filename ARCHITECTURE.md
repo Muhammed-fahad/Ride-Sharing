@@ -1,5 +1,9 @@
 # Wayfolk architecture · Dev
 
+## First visit and repeat journeys
+
+The welcome guide requires no data request. Repeat and return shortcuts use the last completed, boarded ride in the active group and send the normal read query. They reuse the selected date and time, clear prior pins and never post a ride. Saved destination buttons change only the local form.
+
 ## Customer experience · Search and pickup
 
 The search draft map belongs to the current page. Restoring it requires a current membership and explicit community selection. Drafts exclude search results, live location samples, provider consent and booking credentials. New early pickup codes carry a grace flag. Previous codes keep their original expiry. Both projection and boarding use the same deadline.

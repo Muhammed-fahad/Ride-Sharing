@@ -1,5 +1,9 @@
 # Wayfolk · 29 December 2026
 
+## First visit and repeat journeys
+
+The first visit now explains verification, community membership and approval in three languages. Explore offers scoped repeat and reverse searches, saved destinations and a route-specific recovery panel. The current target remains owner-only Dev.
+
 ## Customer experience · Search and pickup
 
 The current customer experience changes preserve unfinished searches per community in the open tab, request an explicit time when departure has passed, and add approval timing and missed-meetup recovery. Owner-only Dev remains the target.

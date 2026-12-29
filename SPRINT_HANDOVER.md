@@ -1,5 +1,9 @@
 # Engineering handover
 
+## First visit and repeat journeys
+
+Check the current workflow before private release. On devices, test switching languages before sign-in and searching back from a completed commute. Verify the time shown, keyboard position and compact layouts. No schema change.
+
 ## Customer experience · Search and pickup
 
 Check the Dev workflow, then verify switching between communities, rescheduling after a missed time, and an early arrival followed by on-time boarding. A missed pickup closes the booking without assigning fault. The existing reporting path remains separate. This change adds no schema migration.

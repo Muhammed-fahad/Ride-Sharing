@@ -1,5 +1,14 @@
 # Wayfolk acceptance matrix
 
+## First visit and repeat journeys
+
+| Need | Implementation | Browser coverage |
+| --- | --- | --- |
+| Understand the service before sign-in | Optional localized guide without sending an SMS | mobile.browser.mjs |
+| Paste a formatted verification code | Validate all six digits after removing spaces or hyphens | mobile.browser.mjs |
+| Fewer repeated inputs | Saved destinations and same-community return search | ride-planner.browser.mjs and community-booking.browser.mjs |
+| Understand an empty search | Route, group, time window and next action above alternative times | ride-planner.browser.mjs and community-booking.browser.mjs |
+
 ## Customer experience · Search and pickup
 
 | Customer issue | Change | Evidence |

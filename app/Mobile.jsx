@@ -65,7 +65,12 @@ export default function Mobile({language,enter,busy}) {
     {stage==="board"&&!busy&&<button className="primary" onClick={enter}>{tr("Retry board")}</button>}
     {(stage==="send"||verify)&&<form onSubmit={e=>{e.preventDefault();run(stage)}}>
       {verify?<><p>{tr("Sent to {number}. Your code expires in five minutes. Never share it.").replace("{number}","+91 •••••• "+indiaMobile(phone).slice(-4))}</p>
-        <label>{tr("Verification code")}<input readOnly={!!pending} aria-invalid={!!problem} aria-describedby={problem?"mobile-error":undefined} ref={field} autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={e=>setCode(e.target.value)} /></label></>:
+        <label>{tr("Verification code")}<input readOnly={!!pending} aria-invalid={!!problem} aria-describedby={problem?"mobile-error":undefined} ref={field} autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onPaste={e=>{
+          const digits=e.clipboardData.getData("text").trim().replace(/[ -]/g,"")
+          e.preventDefault()
+          if(/^\d{6}$/.test(digits)){setCode(digits);setProblem("")}
+          else {setCode("");setProblem("Enter all six digits from your message.")}
+        }} onChange={e=>{setCode(e.target.value.replace(/\D/g,""));setProblem("")}} /></label></>:
         <><p>{tr("We’ll send a one-time code by SMS. Your number stays private from other members.")}</p>
         <label>{tr("Mobile number")} <span>· India (+91)</span><input readOnly={!!pending} ref={field} autoComplete="tel-national" type="tel" maxLength={20} placeholder="10-digit number" value={phone} onChange={e=>setPhone(e.target.value)}/></label></>}
       <button className="primary" lang={language} disabled={!!pending}>{translate(language,verify?"Verify code":"Send code")}</button>

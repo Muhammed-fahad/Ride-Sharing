@@ -1,5 +1,9 @@
 # Backend dependency map
 
+## First visit and repeat journeys
+
+The sign-in and Explore labels use the journey dictionary. The trip shortcuts reuse the existing recent trip projection, search form and board read. No additional storage, telemetry or provider dependency.
+
 ## Customer experience · Search and pickup
 
 Explore and RideEditor share departure and route inputs. Bookings uses the existing private update allowlist and cooldown. The model enforces pickupDeadline and canReportAbsence from trip-progress.js. No database migration is needed.

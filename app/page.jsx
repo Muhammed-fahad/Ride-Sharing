@@ -673,6 +673,19 @@ export default function Page() {
   const context=member?.co
   const recent=rides.filter(r=>r.p.gid===groupId&&r.finishedAt&&r.boardedAt&&(r.mine||r.joined)).sort((a,b)=>b.finishedAt-a.finishedAt).slice(0,3)
   const dirty=(tab==="offer"&&(price!==""||space))||directOnly||maxDetourMinutes!=null||vehicle!=='Any vehicle'
+  function repeatTrip(reverse){
+    const ride=recent[0]
+    if(!ride||busy||looking||lock.current||offline)return
+    const start=reverse?ride.end:ride.start,end=reverse?ride.start:ride.end
+    retryRoute.current={gid:groupId,from:start,to:end,date:when,time:pickupTime}
+    F(start);O(end);setExactFrom(false);setExactTo(false)
+    setToolsOpen(false)
+    // Same values may already be on screen. React skips effects in that case.
+    if(from===start&&to===end){
+      retryRoute.current=null
+      document.getElementById("private-search")?.requestSubmit()
+    }
+  }
   function resetSearch(){setSearch(false);setFilterOpen(false)}
   function selectScope(v){
     if(v==='directory'){showDir(true);return}
@@ -722,6 +735,14 @@ export default function Page() {
       </div>
       <h1>{tr("Share your commute")}</h1>
       <p>{tr("Find a seat or offer one to people in your community.")}</p>
+      {!recheck&&<details className="wf-intro">
+        <summary>{tr("How Wayfolk works")}</summary>
+        <ol>
+          <li>{tr("Verify your phone and join a community you belong to.")}</li>
+          <li>{tr("Search your group for rides or offer a seat.")}</li>
+          <li>{tr("Check the cost and time. Your ride is confirmed only after approval.")}</li>
+        </ol>
+      </details>}
       {recheck&&<>
               <h2>{tr("Sign-in needs attention")}</h2>
               <p role="alert">{tr("Your session changed. Check your account and verify your mobile before continuing. Check My rides before repeating an update.")}</p>
@@ -816,6 +837,15 @@ export default function Page() {
                     <button aria-pressed={tab==="offer"} onClick={()=>T("offer")}>{tr("Available rides")}</button>
                     <button aria-pressed={tab==="request"} onClick={()=>T("request")}>{tr("Ride requests")}</button>
                   </div>
+                {!search&&tab==="offer"&&recent.length>0&&<div className="wf-repeat" lang={language}>
+                  <small>{tr("Last trip")} · {tr("In this community")}</small>
+                  <b>{recent[0].start} → {recent[0].end}</b>
+                  <div>
+                    <button disabled={busy||looking||offline} onClick={()=>repeatTrip(false)}><Search size={16}/>{tr("Search again")}</button>
+                    <button disabled={busy||looking||offline} onClick={()=>repeatTrip(true)}><ArrowLeftRight size={16}/>{tr("Find return ride")}</button>
+                  </div>
+                  <small>{calendarDay} · {pickupTime?time(pickupTime)+" IST":tr("Pickup (IST)")}</small>
+                </div>}
                 <form id="private-search" className="search wf-route" role="search" aria-busy={looking} onSubmit={e=>{
                   e.preventDefault()
 
@@ -877,6 +907,13 @@ export default function Page() {
                       />
                     </label>
                   </div>
+                  {!search&&me.savedPlaces?.some(label=>key(label)!==key(from))&&<div className="wf-destinations" role="group" aria-label={tr("Saved destinations")}>
+                    <small>{tr("Saved destinations")}</small>
+                    {me.savedPlaces.filter(label=>key(label)!==key(from)).slice(0,3).map(label=><button type="button" key={label}
+                      aria-pressed={to===label} onClick={()=>{if(to!==label){O(label);setExactTo(false)}}}>
+                      <MapPin size={15}/>{label}
+                    </button>)}
+                  </div>}
                   <div className="wf-schedule">
                   <label className="when">
                     <CalendarDays size={21}/>
@@ -1012,7 +1049,14 @@ export default function Page() {
               })}
             </section>}
             <span className="sr-journey" role="status">{busy||(!mine&&!search)?"":choices.length?choices.length+" stops to choose from":active.length+" rides shown"}</span>
-            {live&&!mine&&search&&tab==="offer"&&!choices.length&&!modal&&<Availability
+            {!mine&&search&&!active.length&&!choices.length&&!looking&&!error&&<section className="wf-recovery" lang={language}>
+              <div><h2>{tr("No matches yet")}</h2>
+              <p>{hiddenMatches&&dirty?tr("Your filters exclude the available matches."):tr("No rides within 30 minutes of {time}.").replace("{time}",time(pickupTime)+" IST")}</p>
+              <small>{context} · {from} → {to}</small></div>
+              {dirty&&<button className="outline" onClick={clearFilters}>{tr("Clear filters")}</button>}
+              {!dirty&&tab==="offer"&&<button className="primary" disabled={busy||offline} onClick={()=>post("request")}>{tr("Post request")}</button>}
+            </section>}
+            {live&&!mine&&search&&tab==="offer"&&!choices.length&&!modal&&<Availability language={language}
               key={JSON.stringify([query,price,vehicle,space,directOnly,maxDetourMinutes,pins.start])}
               {...{query,member,rides,date,time,requireMobile}} request={channel.current}
               origin={pins.start} count={active.length} paused={!!(offline||busy||error)}
@@ -1033,23 +1077,14 @@ export default function Page() {
             {!mine&&<section className="grid rides" aria-label={tab==="offer"?"Available rides":"Ride requests"}>
               {active.map(r=><MatchCard key={r.id} ride={r} query={query} time={time} onOpen={()=>details(r)}/>)}
             </section>}
-            {(mine||search) && !looking && !active.length && !choices.length && (
-              <section className="empty">
-                <MapPinned />
-                <h2>
-                  {mine
-                    ? tr("No rides yet")
-                    : search && from === to
-                      ? "Choose two different stops"
-                      : !search ? "Search for a trip" : <span lang={language}>{tr("No matches yet")}</span>}
-                </h2>
-                <p>
-                  {mine
-                    ? "Your posts and responses will appear here."
-                    : hiddenMatches&&dirty ? "Your filters exclude the available matches." : search ? "No matching trips within 30 minutes of "+time(pickupTime)+" IST. Try another time or share your route." : "Enter your route, date and pickup time to see matches."}
-                </p>
+            {(mine||(search&&!error)) && !looking && !active.length && !choices.length && (
+              <section className={mine?"empty":"empty wf-other-times"}>
+                {mine&&<>
+                  <MapPinned />
+                  <h2>{tr("No rides yet")}</h2>
+                  <p>Your posts and responses will appear here.</p>
+                </>}
                 {!mine&&search&&!error&&<div className="wf-alternatives">
-                  {dirty&&<button onClick={clearFilters}>{tr("Clear filters")}</button>}
                   {adjacentWindows(query).map(slot=><button key={slot.time} disabled={busy||!!networkNotice} onClick={()=>{
                     retryRoute.current={...slot,from,to,gid:groupId}
                     W(slot.date);setPickupTime(slot.time)
@@ -1063,8 +1098,8 @@ export default function Page() {
                   }}>Search {correction.from} → {correction.to}</button>
                 </div>}
                 <div className="row">
-                  {!mine&&search&&<button className="outline" onClick={()=>{dateRef.current?.focus();try{dateRef.current?.showPicker?.()}catch{}}}>Change date</button>}
-                  <button
+                  {!mine&&search&&<button className="outline" onClick={()=>{dateRef.current?.focus();try{dateRef.current?.showPicker?.()}catch{}}}>{tr("Change date")}</button>}
+                  {(mine||tab!=="offer"||dirty)&&<button
                     className="primary"
                     onClick={() =>
                       mine
@@ -1075,9 +1110,9 @@ export default function Page() {
                     {mine
                       ? "Explore rides"
                       : tab === "offer"
-                        ? "Post request"
+                        ? tr("Post request")
                         : "Offer ride"}
-                  </button>
+                  </button>}
                 </div>
               </section>
             )}

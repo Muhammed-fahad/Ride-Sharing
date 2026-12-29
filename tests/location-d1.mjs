@@ -38,7 +38,7 @@ try{
   assert.equal(await submitDevice(env,{op:"watch",token},now),null)
   const upload={op:"fix",sampled:now,token,point:[12.97111,77.59123],accuracy:30}
   assert.equal(await submitDevice(env,{...upload,accuracy:251},now),null)
-  assert.ok(await submitDevice(env,upload,now))
+  assert.deepEqual(await submitDevice(env,upload,now),{expires:now+45000})
   assert.deepEqual((await call("b","watch")).point,[12.971,77.591])
   assert.equal(await submitDevice(env,upload,now),null)
   await manageDevice(db,"b",{op:"disconnect",id},now)

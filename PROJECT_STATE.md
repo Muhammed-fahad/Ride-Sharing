@@ -1,5 +1,9 @@
 # Wayfolk · 29 December 2026
 
+## Booking updates and trip privacy
+
+Dev now includes migration 0011, a bounded booking stream, additional departure choices, server-confirmed location expiry on both companion apps and sandbox checkout recovery on return. Keep owner-only access. No paid resources, production payment gateway or promotion were introduced. See the current acceptance matrix for deployment gates.
+
 The Sprint 29 feature set remains in place. The architecture change separates query, command, matching, notification and storage decisions. See [the architecture](ARCHITECTURE.md), [dependency map](DEPENDENCY_MAP.md), [verification](TEST_STATUS.md) and [open risks](KNOWN_ISSUES.md).
 
 The release boundary remains Dev. Public launch, paid cloud provisioning, real settlement, expanded audiences and promotion are outside this change. The architecture diagram distinguishes running code from proposed services.

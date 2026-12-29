@@ -1,5 +1,9 @@
 # Architecture verification · 29 December 2026
 
+## Booking stream checkpoint
+
+Node 24 ran 283 unit tests successfully. Targeted stream checks cover loss of membership or verification, completion, cancellation and the 13-pulse bound. Local D1 checks cover the device expiry response and conflicting payment captures. The scheduled drill simulates a stopped scheduler and concurrent fallback requests. Check the GitHub run for browser, native build and final revision results. No physical locked-screen or live payment verification is claimed.
+
 Node 24, synthetic accounts and local Miniflare D1. No live personal records, SMS, charges or remote location collection.
 
 - 273 unit tests passed. The new cases cover independent background contexts, one-time fallback delivery, multibyte and oversized streams, source boundaries, session continuity and correlated spans.

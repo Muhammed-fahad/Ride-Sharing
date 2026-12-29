@@ -14,7 +14,7 @@ export function ReportRide({ride, data, act, live, busy, request}) {
       <p>{referenceText(contribution(ride))}</p>
       {!ride.finishedAt&&<p>Wayfolk collects ₹0. No platform or cancellation fees. Confirm your share together before travelling.</p>}
       {open&&live&&request&&ride.finishedAt&&ride.boardedAt&&!ride.noShowAt&&ride.cost>0&&
-        <Settlement id={ride.id} request={request}/>}
+        <Settlement key={ride.id} id={ride.id} request={request}/>}
       <ReportForm {...{ride,data,act,live,busy}} billing/>
     </details>}
     <ReportForm {...{ride,data,act,live,busy}}/>

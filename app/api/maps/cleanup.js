@@ -1,3 +1,5 @@
+import {drain} from "../events.js"
+
 // One missed minute tick plus 30 seconds of scheduling jitter.
 export async function cleanupReady(db,now=Date.now()){
   try{
@@ -24,5 +26,7 @@ export async function expireOnAccess(db,now=Date.now()){
       AND json_extract(payload,'$.kind') IN ('contact','signal','share')
       AND json_extract(payload,'$.expires')<=?`).bind(now)
   ])
+  // Process at most one leased batch locally. Never claim a scheduled tick.
+  await drain(db,now)
   return true
 }

@@ -1,6 +1,6 @@
 # Engineering handover
 
-Start with PROJECT_STATE.md. Check the current Dev head, latest private site source and live version independently. The architecture revision has no migration. Preserve the existing Worker bindings and all notification receipts.
+Start with PROJECT_STATE.md. Check the current Dev head, latest private site source and live version independently. Apply migration 0011 before the streaming Worker. Keep the additive index on application rollback. Preserve the existing Worker bindings and all notification receipts.
 
 1. Verify the Dev workflow on the exact revision. Check Chromium booking, ride planning, mobile sign-in and WebKit sign-in results, dependency audit and native builds individually.
 2. In an approved isolated environment verify Worker lifetime extension with delayed delivery, monitor timing for query, matching and command stages, and inspect heartbeat freshness. Do not include location, phone or notification endpoints in logs.

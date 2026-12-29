@@ -11,12 +11,15 @@ import java.util.Locale;
 
 public final class MainActivity extends Activity {
     private final Handler handler=new Handler(Looper.getMainLooper());
-    private TextView status;
+    private TextView status,expiry;
     private EditText code;
     private Button start;
     private final Runnable refresh=new Runnable(){
         public void run(){
             status.setText(TripService.message);
+            long until=TripService.validUntil;
+            long seconds=(until-System.currentTimeMillis())/1000;
+            expiry.setText(until==0?"":seconds>0?"Last update expires in "+seconds+"s":"Waiting for a fresh update");
             start.setEnabled(!TripService.running);
             handler.postDelayed(this,1000);
         }
@@ -67,6 +70,9 @@ public final class MainActivity extends Activity {
         status=new TextView(this);
         status.setAccessibilityLiveRegion(1);
         panel.addView(status);
+        expiry=new TextView(this);
+        expiry.setTextSize(16);
+        panel.addView(expiry);
         ScrollView scroll=new ScrollView(this);
         scroll.addView(panel);
         setContentView(scroll);

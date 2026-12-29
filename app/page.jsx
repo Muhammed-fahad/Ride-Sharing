@@ -309,8 +309,8 @@ export default function Page() {
   const F=(name,point)=>{setEstimate(null);setFrom(name);setPins(old=>({...old,start:point}))}
   const O=(name,point)=>{setEstimate(null);setTo(name);setPins(old=>({...old,end:point}))}
   useEffect(()=>{setDriverDraft(null);setResumeSearch(null);setFailedSearch(null);setPins({});setToolsOpen(false);setOnlinePlaces(false);setEstimate(null)},[groupId,id,live,entry])
-  function leaveSoon(){
-    const next=soon()
+  function leaveSoon(minutes=15){
+    const next=soon(Date.now(),minutes)
     W(next.date);setPickupTime(next.time);setSearch(false)
   }
   function D(board){
@@ -597,12 +597,18 @@ export default function Page() {
     if(watching)refreshTrip.current=refresh
     const shortcut=live&&!modal&&!drive&&!mine&&!directory&&!activeQuery&&nextTrip(rides,member?.gid,Date.now())
     const watched=watching?selected:shortcut&&rides.find(r=>r.id===shortcut.id)
+    const stream=new AbortController()
+    let lastPulse=-Infinity
+    const opened=performance.now()
     if(live&&watched&&channel.current&&!document.hidden&&navigator.onLine)
-      void watchTrip(channel.current,watched,ctrl.signal,refresh)
+      void watchTrip(channel.current,watched,AbortSignal.any([ctrl.signal,stream.signal]),refresh,()=>{lastPulse=performance.now()})
     if(online&&firstRead.current){firstRead.current=false;refresh()}
     const immediate=rides.some(r=>r.mine&&r.instant&&!r.past&&!r.fullyBooked)
-    const interval=setInterval(refresh,watching||shortcut?6000:activeQuery?.mode==="road"?30000:online||immediate?5000:30000)
-    function resume(){if(!document.hidden)refresh()}
+    const interval=setInterval(()=>{
+      const now=performance.now()
+      if(watching||now-lastPulse>3500||now-opened>=17500)refresh()
+    },watching||shortcut?6000:activeQuery?.mode==="road"?30000:online||immediate?5000:30000)
+    function resume(){if(document.hidden)stream.abort();else refresh()}
     document.addEventListener("visibilitychange",resume)
     window.addEventListener('focus',refresh)
     window.addEventListener('storage',refresh)
@@ -614,6 +620,7 @@ export default function Page() {
       clearTimeout(expiry)
       ctrl.abort()
       clearInterval(interval)
+      document.removeEventListener("visibilitychange",resume)
       window.removeEventListener("offline",disconnect)
       window.removeEventListener("online",reconnect)
       window.removeEventListener("focus",refresh)
@@ -796,7 +803,7 @@ export default function Page() {
                   }
                   if(!key(from)||!key(to)||key(from)===key(to)||!pickupTime){
                     setInvalidQuery(query)
-                    const missing=!key(from)?pickupRef.current:e.currentTarget.querySelector('[placeholder="Destination"]')
+                    const missing=!key(from)?pickupRef.current:e.currentTarget.querySelector(".loc:nth-child(3) input")
                     missing?.focus()
                     return
                   }
@@ -818,7 +825,7 @@ export default function Page() {
                         ref={pickupRef}
                         maxLength={50}
                         onlineRequest={onlinePlaces&&channel.current} onPlace={place=>{F(place.name,place.point);setExactFrom(false)}}
-                        placeholder="Pickup location" value={from}
+                        placeholder={tr("Pickup location")} value={from}
                         onFocus={(e) => e.target.select()}
                         onChange={(e) =>{F(e.target.value);setExactFrom(false)}}
                       />
@@ -841,7 +848,7 @@ export default function Page() {
                       <StopInput {...saveActions}
                         maxLength={50}
                         onlineRequest={onlinePlaces&&channel.current} onPlace={place=>{O(place.name,place.point);setExactTo(false)}}
-                        placeholder="Destination" value={to}
+                        placeholder={tr("Destination")} value={to}
                         onFocus={(e) => e.target.select()}
                         onChange={(e) =>{O(e.target.value);setExactTo(false)}}
                       />
@@ -850,20 +857,22 @@ export default function Page() {
                   <div className="wf-schedule">
                   <label className="when">
                     <CalendarDays size={21}/>
-                    <span>Departure{(when===day()||when===day(1))?(" · "+calendarDay.slice(0,-5)):""}<b>{date(when)} <ChevronDown size={15}/></b></span>
+                    <span>{tr("Departure")}{(when===day()||when===day(1))?(" · "+calendarDay.slice(0,-5)):""}<b>{date(when)} <ChevronDown size={15}/></b></span>
                     <input required ref={dateRef} aria-label="Departure date" type="date" min={day()} value={when}
                       onClick={e=>{try{e.currentTarget.showPicker?.()}catch{}}}
                       onChange={e=>W(e.target.value||day())}/>
                   </label>
 
-                  <label className="wf-time">Pickup (IST)
+                  <label className="wf-time">{tr("Pickup (IST)")}
                     <input aria-label="Pickup time (IST)" required type="time" value={pickupTime} onChange={e=>setPickupTime(e.target.value)}/>
                   </label>
                   </div>
                 </form>
                   <div className="wf-map-tools">
                 <div className="wf-quick">
-                  <button type="button" onClick={leaveSoon}><CalendarDays size={16}/>{tr("In 15 min")}</button>
+                  <button type="button" onClick={()=>leaveSoon()}><CalendarDays size={16}/>{tr("In 15 min")}</button>
+                  <button type="button" onClick={()=>leaveSoon(30)}>{tr("In 30 min")}</button>
+                  <button type="button" onClick={()=>leaveSoon(60)}>{tr("In 1 hour")}</button>
                   {live&&<button type="button" aria-controls="wf-location" aria-expanded={toolsOpen} onClick={()=>setToolsOpen(!toolsOpen)}><MapPinned size={16}/>{tr("Map & places")}<ChevronDown size={15}/></button>}
                 </div>
                 {live&&toolsOpen&&<div id="wf-location"><OnlinePlaces enabled={onlinePlaces} setEnabled={setOnlinePlaces}/><PlaceSearch onPreview={(p,r)=>setEstimate(driveQuote(p,r))} key={member.gid} from={from} to={to} request={channel.current} selectedPins={pins} apply={(side,name,point)=>{
@@ -1218,7 +1227,7 @@ function Ride({ request, r, sync, retry, offline, act, from, to, data, live, bus
       {live&&(phase||r.status==="Pending")&&!r.finishedAt&&<>
         {phase&&<TripHelp/>}
         <section className="wf-trip-sync" data-stale={!!sync?.failed||offline} aria-label="Booking connection">
-          <span role="status">{offline?"Offline · Booking updates paused":sync?.failed?"Booking may be out of date":"Checking booking every 6 seconds"}</span>
+          <span role="status">{offline?"Offline · Booking updates paused":sync?.failed?"Booking may be out of date":"Watching for booking updates"}</span>
           {sync?.at&&<small>Last checked at {new Date(sync.at).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})} IST</small>}
           {sync?.failed&&!offline&&<button className="outline" disabled={busy} onClick={retry}>Retry update</button>}
         </section>

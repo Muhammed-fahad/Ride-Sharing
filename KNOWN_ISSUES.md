@@ -1,5 +1,7 @@
 # Release risks
 
+Dev still had no hosted cleanup heartbeat at the pre-release check. The first verified board load and map capabilities can claim one expiry sweep per minute and process up to 50 local events. With no traffic this path is idle. Only a scheduled sweep updates trip_cleanup. Verify actual idle operation and event retention before enabling sharing.
+
 - The hosted one-minute cleanup schedule still needs evidence. Never substitute request-driven activity for a scheduler heartbeat. Keep live sharing gated. Confirm removal of synthetic expired fixes and retention of unexpired ones.
 - Device pairing, locked-screen GPS, battery usage, background notifications and loss of connectivity need two consenting testers and real Android and iOS devices. The previous map centering check covers location acquisition only.
 - Push delivery depends on runtime lifetime extension and healthy retries. Failure cannot invalidate the booking. Delayed delivery and lost signals remain possible. Clients must refresh the authoritative view.

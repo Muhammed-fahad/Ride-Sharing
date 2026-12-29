@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import {DatabaseSync} from "node:sqlite"
 import {readFileSync,readdirSync} from "node:fs"
 import {drain,operationalReview} from "../app/api/events.js"
-import {waitForTrip} from "../app/api/board/watch.js"
+import {waitForTrip,tripStream} from "../app/api/board/watch.js"
 import {watchTrip} from "../app/trip-watch.js"
 import {activeReceipt,viewQuery} from "../app/api/board/repository.js"
 import {day} from "../app/model.js"
@@ -85,7 +85,9 @@ test("quarantine and settlement review expose aggregate counts only",async t=>{
 test("watch stops on a trip change, revocation, cancellation or timeout",async t=>{
   const {db,sql,put}=setup(t)
   const id=crypto.randomUUID(),input={id,status:"Pending",revision:1}
-  put("rides/"+id,{...input,owner:"a",guest:"b"})
+  put("dir/g",{status:"Approved"})
+  put("links/a",{user:"a",gid:"g",status:"Confirmed"})
+  put("rides/"+id,{...input,p:{gid:"g"},owner:"a",guest:"b"})
   sql.prepare("INSERT INTO mobile_verification(account,verified_until) VALUES('a',?)").run(Date.now()+60000)
   const ctl=new AbortController()
   const poll=(user,delay=async()=>{})=>waitForTrip(db,user,input,ctl.signal,delay)
@@ -108,4 +110,48 @@ test("expired booking receipts fall through to guarded command path",async t=>{
   assert.equal((await activeReceipt(db,"receipt/a",100)).digest,"example")
   assert.equal(await activeReceipt(db,"receipt/a",101),null)
   assert.equal(await activeReceipt(db,"receipt/b",100),null)
+})
+
+test("stream sends only ticks until the booking or access changes",async t=>{
+  const {db,sql,put}=setup(t)
+  const id=crypto.randomUUID(),input={id,status:"Confirmed",revision:5}
+  put("dir/g",{status:"Approved"})
+  put("links/a",{user:"a",gid:"g",status:"Confirmed"})
+  put("rides/"+id,{...input,p:{gid:"g"},owner:"a",guest:"b"})
+  const signal=new AbortController().signal
+  const open=(sleep=async()=>{})=>tripStream(db,"a",input,signal,"viewer",sleep)
+  const verify=()=>sql.prepare("INSERT OR REPLACE INTO mobile_verification(account,verified_until) VALUES('a',?)").run(Date.now()+60000)
+  assert.equal((await open()).headers.get("X-Wayfolk-Changed"),"1")
+  verify()
+  const stable=await open()
+  assert.equal(stable.headers.get("X-Wayfolk-Viewer"),"viewer")
+  assert.deepEqual([...new Uint8Array(await stable.arrayBuffer())],Array(13).fill(0))
+  const leave=await open(()=>sql.exec("DELETE FROM community_records WHERE id='links/a'"))
+  assert.deepEqual([...new Uint8Array(await leave.arrayBuffer())],[0,1])
+  put("links/a",{user:"a",gid:"g",status:"Confirmed"})
+  const revoke=await open(()=>sql.exec("DELETE FROM mobile_verification"))
+  assert.deepEqual([...new Uint8Array(await revoke.arrayBuffer())],[0,1])
+  verify()
+  let reads=0
+  await watchTrip(()=>open(()=>sql.exec("UPDATE community_records SET payload=json_set(payload,'$.finishedAt',123) WHERE id GLOB 'rides/*'")),input,signal,()=>reads++)
+  assert.equal(reads,1)
+  assert.equal((await open()).headers.get("X-Wayfolk-Changed"),"1")
+})
+
+test("stream cancellation releases the waiting reader",async t=>{
+  const {db,sql,put}=setup(t)
+  const input={id:crypto.randomUUID(),status:"Pending",revision:1}
+  put("dir/g",{status:"Approved"})
+  put("links/a",{user:"a",gid:"g",status:"Confirmed"})
+  put("rides/"+input.id,{...input,p:{gid:"g"},owner:"a"})
+  sql.prepare("INSERT INTO mobile_verification(account,verified_until) VALUES('a',?)").run(Date.now()+60000)
+  let stopped=false
+  const reply=await tripStream(db,"a",input,new AbortController().signal,"viewer",signal=>new Promise(resolve=>{
+    signal.addEventListener("abort",()=>{stopped=true;resolve()},{once:true})
+  }))
+  const reader=reply.body.getReader()
+  await reader.read()
+  await new Promise(resolve=>setImmediate(resolve))
+  await reader.cancel()
+  assert.ok(stopped)
 })

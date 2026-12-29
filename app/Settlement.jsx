@@ -1,5 +1,5 @@
 "use client"
-import React,{useState,useEffect} from "react"
+import React,{useState,useEffect,useRef} from "react"
 
 const money=n=>"₹"+(n/100).toLocaleString("en-IN")
 const labels={proposed:"Confirm the shared amount",checking:"Checking checkout status",
@@ -29,6 +29,7 @@ function download(row){
 }
 
 export function Settlement({id,request}){
+  const returning=useRef(false)
   const [row,setRow]=useState(null)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState(false)
@@ -51,6 +52,19 @@ export function Settlement({id,request}){
     run("status",control.signal)
     return ()=>control.abort()
   },[id,request])
+  useEffect(()=>{
+    function resume(){
+      if(!returning.current||document.hidden||busy||!row?.checkout)return
+      returning.current=false
+      run("refresh")
+    }
+    document.addEventListener("visibilitychange",resume)
+    window.addEventListener("focus",resume)
+    return ()=>{
+      document.removeEventListener("visibilitychange",resume)
+      window.removeEventListener("focus",resume)
+    }
+  },[busy,row,request,id])
   if(error)return <p role="alert">Could not confirm test status. Check before retrying.
     <button type="button" onClick={()=>run("status")}>Check status</button></p>
   if(!row)return <p role="status">Checking test settlement…</p>
@@ -68,7 +82,7 @@ export function Settlement({id,request}){
     {row.state==="proposed"&&(!row.agreed?button("agree","Agree to "+money(row.amount)+" in sandbox"):
       !row.both?<small>Waiting for the other member to agree.</small>:
       row.driver?<small>Waiting for passenger checkout.</small>:button("create","Create test checkout"))}
-    {row.checkout&&!busy&&<a href={row.checkout} target="_blank" rel="noopener noreferrer">Open Razorpay test checkout</a>}
+    {row.checkout&&!busy&&<a onClick={()=>{returning.current=true}} href={row.checkout} target="_blank" rel="noopener noreferrer">Open Razorpay test checkout</a>}
     {["paid","refunding","refunded"].includes(row.state)&&<>
       <p>Passenger debit {money(row.debit)} · Driver earnings {money(row.earnings)} · Held {money(row.held)}</p>
       <small style={{overflowWrap:"anywhere"}}>Test reference {row.ref} · {new Date(row.updated).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</small>

@@ -112,3 +112,18 @@
   .wf-flex{grid-template-columns:minmax(0,1fr);padding:15px}
   .wf-flex .wf-watch,.wf-flex button.outline{width:100%}
 }
+
+/* Keep departure options together, with the map on its own full row. */
+.wf-journey .wf-quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.wf-journey .wf-quick button{padding:6px 3px;justify-content:center;white-space:normal;line-height:1.25;border-radius:14px;min-width:0}
+.wf-journey .wf-quick button[aria-controls]{grid-column:1/-1;justify-content:flex-start;padding-inline:14px;border:1px solid #c3d8ea}
+.wf-journey .wf-quick button[aria-controls] svg:last-child{margin-left:auto}
+.wf-journey .wf-quick button[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+.wf-journey .wf-quick button:focus-visible,.wf-journey .wf-schedule label:focus-within{outline:3px solid #285ea6;outline-offset:2px}
+.wf-journey .wf-schedule label{border:1px solid #d6e1ed;padding:8px 10px;border-radius:14px;min-height:64px}
+.wf-journey .wf-schedule .when span{min-width:0;overflow-wrap:anywhere}
+.wf-journey .wf-schedule .wf-time input{min-width:0}
+@media(max-width:400px){
+ .wf-journey .wf-quick button:first-child svg{display:none}
+ .wf-journey .wf-schedule label{padding-inline:6px;font-size:12px}
+}

@@ -90,7 +90,9 @@ Run Node 24 with npm run verify and the browser jobs in the Dev workflow. Requir
 
 ## Dev implementation update · live trips, indexed dispatch and operational events
 
-The active Pending or Confirmed trip screen now starts a cancellable authenticated long poll in addition to periodic refresh. It checks at most four times over approximately 4.2 seconds. The app aborts the wait on screen exit and requests the normal authorized projection after an invalidation. The watch response carries no trip contents. Changing account, losing access or finishing a ride never grants access to the underlying record. There is no permanent WebSocket connection. The foreground driver request feed and the confirmed trip watcher have different refresh paths.
+The client requests a bounded binary stream over an authenticated POST for the selected or next trip. Each check verifies participant identity, current mobile verification, community approval and membership. The D1 index in migration 0011 stores the active subset in the same transaction as each write. This avoids a separate cache invalidation protocol. Personalized board responses and GPS remain uncached.
+
+A zero byte is a pulse. One ends the stream and requests a fresh authorized view. A revoked or removed record and a changed revision cause the same refresh. At most 13 checks run per stream, spaced 1.4 seconds apart. Hidden tabs cancel the stream. Full reads continue every six seconds on an open trip. The Explore shortcut can skip two reads while pulses arrive, with a full read by the third interval. Older clients retain the four-check long poll. A proxy that buffers responses loses the latency benefit. Verify this on the host before making latency claims.
 
 For a nearby request, the database selects a conservative latitude band in the requested community, accounts for longitude wrap and poles, and retains participant and reservation records. The exact distance, consent, driver eligibility, time, blocking and seat checks remain authoritative. The index contains only user-supplied public stop pins. A new index does not authorize passive collection of driver coordinates.
 

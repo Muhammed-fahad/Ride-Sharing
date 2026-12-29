@@ -1,5 +1,7 @@
 # Backend dependency map
 
+The booking watch depends on migration 0011 (wf_trip_watch), mobile verification and community records. Apply the index before the Worker. The native clients use the existing expires value returned by a successful fix. Server checks and the cleanup heartbeat remain authoritative.
+
 | Entry | Direct dependencies | Contract tests |
 | --- | --- | --- |
 | worker/index.ts | Request lifetime, Vinext, scheduled maintenance | architecture.test.mjs, scheduled-drill.mjs |

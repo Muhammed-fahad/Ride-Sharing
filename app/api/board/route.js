@@ -1,4 +1,6 @@
-import {waitForTrip} from "./watch.js"
+import {afterCommit} from "../background.js"
+import {cleanupReady,expireOnAccess} from "../maps/cleanup.js"
+import {waitForTrip,tripStream} from "./watch.js"
 import {readAction} from "./input.js"
 import {viewerFor} from "../session.js"
 import {settle} from "./settlement.js"
@@ -31,6 +33,7 @@ async function serve(req,span) {
     if(!await allowSearch(env.DB,user.userId,"watch"))return new Response(null,{status:429})
     let input
     try{input=await readAction(req)}catch{return new Response(null,{status:400})}
+    if(req.headers.get("X-Wayfolk-Stream")==="1")return tripStream(env.DB,user.userId,input,req.signal,viewer)
     const status=await waitForTrip(env.DB,user.userId,input,req.signal)
     return new Response(null,{status,headers:{"Cache-Control":"private, no-store",
       "X-Wayfolk-Viewer":viewer,...(status===200?{"X-Wayfolk-Changed":"1"}:{})}})
@@ -58,6 +61,9 @@ async function serve(req,span) {
     "352b3dbbd2f7c710705cde95003d9c9b21adf40ffb4e98b1c2f7f7bdade70902";
   const response=await span("board",()=>serveBoard(req, env.DB, user, admin, admin || canReview(user.userId, env.WAYFOLK_REVIEWER_IDS),
     env.WAYFOLK_GEOAPIFY_KEY?job=>provider(job,env.WAYFOLK_GEOAPIFY_KEY):undefined,pushConfig(env),env.WAYFOLK_WORK_DOMAINS,span));
+  if(response.ok&&viewer&&!previous)await afterCommit(async()=>{
+    if(!await cleanupReady(env.DB))await expireOnAccess(env.DB)
+  })
   if(viewer&&response.ok)response.headers.set("X-Wayfolk-Viewer",viewer)
   return response
 }

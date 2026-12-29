@@ -1,5 +1,16 @@
 # Wayfolk acceptance matrix
 
+## Current priority review
+
+| Priority | Change and evidence | Remaining gate |
+| --- | --- | --- |
+| Explore | Localized stop fields, three IST departure shortcuts, distinct map control. ride-planner.browser.mjs | Physical usability review across languages and full product design review |
+| Expiry | Initial board access and map fallback share a lease. scheduled-drill.mjs | Independent hosted ticks and idle expiry proof |
+| Native | Both drivers see the expiry of the acknowledged sample. location-d1.mjs | Full native booking flows, signing and device trials |
+| Updates and scale | Bounded authenticated stream and active-trip index. platform.test.mjs | Hosted timing, sustained load, shared cache or fan-out service if needed |
+| Settlement and safety | Ambiguous captures halt credit, returned checkouts refresh, access changes end watches. settlement-d1.mjs and platform.test.mjs | Provider onboarding, operational incident response and end-to-end review |
+| Verification | Browser automation and native build jobs on Dev | Two consenting roles, real phones, loss of signal and screen lock |
+
 Master Sprint 13 remains open. This checkpoint combines 13.3 service work and 13.4 product review. Local means a controlled test, partial means unfinished and open means the acceptance evidence is outstanding. A later milestone extends the baseline. It cannot excuse a failing current requirement. Keep IDs stable and record each new defect, test, revision and remaining blocker before closing a row.
 
 ## Current work and evidence

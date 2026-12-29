@@ -55,7 +55,11 @@ async function reconcile(db,row,api){
   }
   if(!row.payment && ["cancelled","expired"].includes(link.status) && link.amount_paid===0)
     return change(db,row,link.status)
-  const payment=row.payment||link.payments?.find(p=>p.status==="captured"||p.status==="refunded")?.payment_id
+  // Partial checkout is disabled. Multiple successful charges need review.
+  const charges=link.payments?.filter(p=>p.status==="captured"||p.status==="refunded")??[]
+  requireMatch(charges.length<=1)
+  if(row.payment&&charges.length)requireMatch(row.payment===charges[0].payment_id)
+  const payment=row.payment||charges[0]?.payment_id
   requireMatch(/^pay_[a-zA-Z0-9]+$/.test(payment) && link.status==="paid" && link.amount_paid===row.amount)
   const p=await api("payments/"+payment)
   requireMatch(p.id===payment && link.order_id && p.order_id===link.order_id &&

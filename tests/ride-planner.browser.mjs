@@ -67,6 +67,11 @@ try{
   const dateValue=await page.getByLabel("Departure date").inputValue()
   const minutes=(Date.parse(dateValue+"T"+timeValue+":00+05:30")-Date.now())/60000
   assert(minutes>11&&minutes<=16,"Search should start near departure")
+  for(const [label,delay] of [["In 1 hour",60],["In 30 min",30],["In 15 min",15]]){
+    await click(label)
+    const slot=await page.getByLabel("Departure date").inputValue()+"T"+await page.getByLabel("Pickup time (IST)").inputValue()
+    assert(Math.abs((Date.parse(slot+":00+05:30")-Date.now())/60000-delay)<2)
+  }
   await click("Map & places")
   await click("Pickup lookup")
   await page.getByPlaceholder("Landmark and city").fill("Gopalan")

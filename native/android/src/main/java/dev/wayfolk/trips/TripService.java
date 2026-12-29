@@ -13,6 +13,7 @@ import org.json.JSONObject;
 
 public final class TripService extends Service implements LocationListener {
     static volatile boolean running;
+    static volatile long validUntil;
     static volatile String message="Sharing off";
     private final ExecutorService network=Executors.newSingleThreadExecutor();
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -79,9 +80,16 @@ public final class TripService extends Service implements LocationListener {
         network.execute(()->{
             if(closed)return;
             try{
-                post(new JSONObject().put("op","fix").put("token",token).put("sampled",sampled)
+                JSONObject reply=post(new JSONObject().put("op","fix").put("token",token).put("sampled",sampled)
                     .put("point",new org.json.JSONArray().put(lat).put(lng)).put("accuracy",accuracy));
-                main.post(()->{if(!closed){sending=false;message="Sharing trip location";resetTimeout();}});
+                long expiry=reply.getLong("expires");
+                if(expiry<=System.currentTimeMillis()||expiry>sampled+45000)throw new IOException();
+                main.post(()->{if(!closed){
+                    validUntil=expiry;
+                    sending=false;
+                    message="Location update accepted";
+                    resetTimeout();
+                }});
             }catch(Exception e){main.post(()->end("Sharing stopped. Check the trip and reconnect."));}
         });
     }
@@ -89,6 +97,7 @@ public final class TripService extends Service implements LocationListener {
     @Override public void onProviderEnabled(String provider){}
     @Override public void onStatusChanged(String provider,int status,Bundle extras){}
     @Override public void onDestroy(){
+        validUntil=0;
         closed=true;
         main.removeCallbacksAndMessages(null);
         try{if(gps!=null)gps.removeUpdates(this);}catch(SecurityException ignored){}

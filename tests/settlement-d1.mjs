@@ -48,6 +48,15 @@ try{
   f.link.amount++
   await assert.rejects(run("driver","refresh"))
   f.link.amount--
+  const ambiguous=async(url,options)=>{
+    const response=await f.send(url,options)
+    if(!url.endsWith("/payment_links/plink_demo"))return response
+    const data=await response.json()
+    data.payments.push({payment_id:"pay_second",status:"captured"})
+    return Response.json(data)
+  }
+  await assert.rejects(settle(f.env,"driver",{id:"trip",op:"refresh",amount:16000},ambiguous))
+  assert.equal((await run("driver","status")).earnings,0)
   for(let i=0;i<2;i++)await event(f.env,raw,sig,f.send)
   const receipt=await run("rider","status")
   assert.equal(receipt.debit,16000)

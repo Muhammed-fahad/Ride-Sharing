@@ -19,6 +19,9 @@
 .wf-counterpart small svg{vertical-align:middle;color:#096450}
 .wf-meet,.wf-rebook{background:#e9f8f2}
 .wf-end{background:#fff2ed;color:#792b19}
+.wf-meet-help{display:grid;gap:8px;line-height:1.4;margin-bottom:10px}
+.wf-meet-help button{justify-content:center;min-height:44px;white-space:normal}
+.wf-approval [role=timer]{font-variant-numeric:tabular-nums;font-weight:600}
 .wf-pickup summary{cursor:pointer;font-weight:600;padding:8px 0}
 .wf-pickup select{width:100%;min-width:0}
 .wf-steps{list-style:none;display:grid;grid-template-columns:repeat(5,1fr);padding:0;margin:20px 0;gap:3px}

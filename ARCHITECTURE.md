@@ -1,5 +1,9 @@
 # Wayfolk architecture · Dev
 
+## Customer experience · Search and pickup
+
+The search draft map belongs to the current page. Restoring it requires a current membership and explicit community selection. Drafts exclude search results, live location samples, provider consent and booking credentials. New early pickup codes carry a grace flag. Previous codes keep their original expiry. Both projection and boarding use the same deadline.
+
 Decision record, 29 December 2026. This design applies public [Google Cloud Well-Architected Framework](https://cloud.google.com/architecture/framework) and [SRE](https://sre.google/sre-book/service-level-objectives/) principles to Wayfolk's pilot. The goals are privacy across communities, one durable booking per intent and fast feedback during unreliable travel connectivity.
 
 ## Running system

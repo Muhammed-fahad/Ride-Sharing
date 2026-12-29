@@ -11,7 +11,7 @@ export default function JourneySummary({ride,from,to}) {
     </div>
     <div className="journey-summary-stops">
       <div><b>{trip.from}</b><span>Pickup · {trip.pickup || "Confirm time"}</span></div>
-      <div><b>{trip.to}</b><span>Arrival · {trip.arrival || "Confirm time"}</span></div>
+      <div><b>{trip.to}</b><span>Estimated arrival · {trip.arrival || "Confirm time"}</span></div>
     </div>
     <small>Times follow the trip plan and exclude live traffic.</small>
     {trip.distance && <small>Approximate straight-line distance between pins · {trip.distance}</small>}

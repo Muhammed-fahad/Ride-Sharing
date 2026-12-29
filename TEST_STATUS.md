@@ -1,5 +1,9 @@
 # Architecture verification · 29 December 2026
 
+## Customer experience · Search and pickup
+
+Node 24 passed 286 unit tests, including early arrival in both ride directions, attempt limits, renewal, and missed pickups after an arrival marker. Dev browser checks exercise scoped destination recovery, departure choice, approval timing and pickup assistance. Consult the corresponding workflow for browser results.
+
 ## Booking stream checkpoint
 
 Node 24 ran 283 unit tests successfully. Targeted stream checks cover loss of membership or verification, completion, cancellation and the 13-pulse bound. Local D1 checks cover the device expiry response and conflicting payment captures. The scheduled drill simulates a stopped scheduler and concurrent fallback requests. Check the GitHub run for browser, native build and final revision results. No physical locked-screen or live payment verification is claimed.

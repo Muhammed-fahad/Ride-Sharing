@@ -1,5 +1,16 @@
 # Wayfolk acceptance matrix
 
+## Customer experience · Search and pickup
+
+| Customer issue | Change | Evidence |
+| --- | --- | --- |
+| Search lost on community switch | Restore the group's own stops, selected public pins, filters and schedule in memory | community-booking.browser.mjs checks destination isolation |
+| Departure silently moved | Ask for a new time before opening the editor | ride-planner.browser.mjs |
+| Uncertainty during approval | Countdown to the actual deadline and role-specific prompt | community-booking.browser.mjs |
+| Early or missed pickup | Preserve early codes at departure and permit either person to close a failed meetup after the applicable wait | sprint14.test.mjs and journey.test.mjs |
+| Cannot locate the other member | Meeting point reminder, quick message and additional presets | community-booking.browser.mjs checks visibility |
+| Overconfident travel times | Label estimates in results and details and distinguish default, entered and road times in the editor | Visual review on phones pending |
+
 ## Current priority review
 
 | Priority | Change and evidence | Remaining gate |

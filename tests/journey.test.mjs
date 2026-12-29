@@ -50,6 +50,8 @@ for(const kind of ["offer","request"])test(kind+" lifecycle checks participants,
   assert.throws(()=>run(driver,"board"))
   assert.throws(()=>run(passenger,"board",1))
   now=start
+  assert.throws(()=>run(driver,"renewPickup"))
+  now=start+300000
   run(driver,"renewPickup")
   run(passenger,"board")
   assert.throws(()=>run("guest","leave"))

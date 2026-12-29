@@ -1,5 +1,9 @@
 # Backend dependency map
 
+## Customer experience · Search and pickup
+
+Explore and RideEditor share departure and route inputs. Bookings uses the existing private update allowlist and cooldown. The model enforces pickupDeadline and canReportAbsence from trip-progress.js. No database migration is needed.
+
 The booking watch depends on migration 0011 (wf_trip_watch), mobile verification and community records. Apply the index before the Worker. The native clients use the existing expires value returned by a successful fix. Server checks and the cleanup heartbeat remain authoritative.
 
 | Entry | Direct dependencies | Contract tests |

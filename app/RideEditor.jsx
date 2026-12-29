@@ -231,7 +231,7 @@ export default function RideEditor({
         )}
         <p>
           <Clock size={17} />
-          {depart} · {trip.durationMinutes} min{count>0 && step===2 ? " · "+detourMinutes+" extra min included" : ""}
+          {depart} · {trip.durationMinutes} min {draft.durationMinutes!==null?"(your estimate)":quote?"(road estimate)":"(default estimate)"}{count>0 && step===2 ? " · "+detourMinutes+" extra min included" : ""}
         </p>
         <p>
           {trip.vehicle === "Bike" ? (

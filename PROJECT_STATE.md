@@ -1,5 +1,9 @@
 # Wayfolk · 29 December 2026
 
+## Customer experience · Search and pickup
+
+The current customer experience changes preserve unfinished searches per community in the open tab, request an explicit time when departure has passed, and add approval timing and missed-meetup recovery. Owner-only Dev remains the target.
+
 ## Booking updates and trip privacy
 
 Dev now includes migration 0011, a bounded booking stream, additional departure choices, server-confirmed location expiry on both companion apps and sandbox checkout recovery on return. Keep owner-only access. No paid resources, production payment gateway or promotion were introduced. See the current acceptance matrix for deployment gates.

@@ -105,7 +105,17 @@ export function PickupUpdates({r,data,busy,act}){
   const wait=Math.max(0,Math.ceil((until-now)/1000))
   const [message,setMessage]=useState("")
   if(!otherMember(r)||r.finishedAt||Date.now()>=departure(r)+r.durationMinutes*60000)return null
+  const missing="I can’t find you. Are you at the agreed meeting point?"
   return <section className="wf-pickup">
+    {!r.boardedAt&&r.arrivedAt&&<div className="wf-meet-help">
+      <b>Meeting at {r.point||r.start}</b>
+      <span>Can’t find your {isDriver(r)?"passenger":"driver"}?</span>
+      <button className="outline" type="button" disabled={busy||wait>0}
+        onClick={()=>act({op:"signal",id:r.id,message:missing},"Update sent")}>
+        {wait?"Next update in "+wait+" s":"Ask if they’re here"}
+      </button>
+      <small>If you still can’t meet, you can report a missed pickup from {clock(Math.max(departure(r),r.arrivedAt)+300000)} IST.</small>
+    </div>}
     {latest&&<p role="status">{otherMember(r).name} · {clock(latest.at)} IST<br/><b>{latest.message}</b></p>}
     {previous.length>0&&<details><summary>Earlier updates</summary>{previous.map(item=><p key={item.id}>{clock(item.at)} IST · {item.message}</p>)}</details>}
     <details><summary>{r.boardedAt?"Send a private update":"Coordinate pickup"}</summary>

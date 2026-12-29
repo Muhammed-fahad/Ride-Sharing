@@ -8,7 +8,10 @@ const live=(s,r,now)=>r?.parentRide&&r.status==="Confirmed"&&!r.archived&&!r.fin
 const requireOk=(value,message="This action is unavailable.")=>{if(!value)throw Error(message)}
 const uuid=()=>crypto.randomUUID()
 const paired=(r,u,v)=>r.owner===u&&r.guest===v||r.owner===v&&r.guest===u
-export const signals=["I’m at the meeting point","Running five minutes late","Please wait in a public place","I can’t find the pickup point","Got it, thank you","Please stop at the next safe place"]
+export const signals=["I’m at the meeting point","Running five minutes late","Please wait in a public place","I can’t find the pickup point","Got it, thank you","Please stop at the next safe place",
+  "I can’t find you. Are you at the agreed meeting point?",
+  "Which entrance are you at?","I’m at the main gate","I’m at the visitor entrance",
+  "Please wait two minutes","I’m on the opposite side of the road"]
 export const safetyOps=["applyDriver","reviewDriver","rateTrip","blockMember","unblock","signal","contactCode","shareTrip","stopShare","deleteAccount"]
 export const blocked=(s,u,v)=>(s.trust||[]).some(t=>t.kind==="block"&&
   ((t.user===u&&t.target===v)||(t.user===v&&t.target===u)))

@@ -1,5 +1,9 @@
 # Engineering handover
 
+## Customer experience · Search and pickup
+
+Check the Dev workflow, then verify switching between communities, rescheduling after a missed time, and an early arrival followed by on-time boarding. A missed pickup closes the booking without assigning fault. The existing reporting path remains separate. This change adds no schema migration.
+
 Start with PROJECT_STATE.md. Check the current Dev head, latest private site source and live version independently. Apply migration 0011 before the streaming Worker. Keep the additive index on application rollback. Preserve the existing Worker bindings and all notification receipts.
 
 1. Verify the Dev workflow on the exact revision. Check Chromium booking, ride planning, mobile sign-in and WebKit sign-in results, dependency audit and native builds individually.

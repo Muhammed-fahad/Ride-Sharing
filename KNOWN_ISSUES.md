@@ -1,5 +1,9 @@
 # Release risks
 
+## Customer experience · Search and pickup
+
+Search drafts last only in memory. Closing or reloading the tab clears them. The Explore availability alert is still limited to that screen. Pickup coordination uses preset messages with a 30-second cooldown. Real-device validation of the changed flows remains open.
+
 Dev still had no hosted cleanup heartbeat at the pre-release check. The first verified board load and map capabilities can claim one expiry sweep per minute and process up to 50 local events. With no traffic this path is idle. Only a scheduled sweep updates trip_cleanup. Verify actual idle operation and event retention before enabling sharing.
 
 - The hosted one-minute cleanup schedule still needs evidence. Never substitute request-driven activity for a scheduler heartbeat. Keep live sharing gated. Confirm removal of synthetic expired fixes and retention of unexpired ones.

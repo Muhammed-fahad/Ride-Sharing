@@ -27,7 +27,7 @@ export default function MatchCard({ride:r,query,onOpen,time}){
     </span>
     <span className="wf-match-notes">
       <strong>{delta===0?"At your time":Math.abs(delta)+" min "+(delta<0?"earlier":"later")}</strong>
-      <span>{r.durationMinutes} min</span>
+      <span>Est. {r.durationMinutes} min</span>
       {r.partial&&<span>Part of a longer trip</span>}
       {detourText(r)&&<span>{detourText(r)}</span>}
       {r.instant&&<span>Ready now</span>}

@@ -265,3 +265,40 @@ test("pickup suggestions use only approved anchors or the viewer's own completed
   assert.deepEqual(nearbyPickups(q,null,member,rides),[])
   assert.deepEqual(nearbyPickups(q,[12.97,77.595],member,rides).map(p=>p.name),["Shops","Club"])
 })
+
+for(const kind of ["offer","request"])test(kind+" early arrival keeps the code usable at pickup and protects boarding",t=>{
+  let now=start-900000
+  t.mock.method(Date,"now",()=>now)
+  const s=state(),r={...trip,kind,id:"ride",parentRide:"parent",owner:"owner",guest:"passenger",p:group,peer:group,revision:1,status:"Confirmed"}
+  s.rides.push(r)
+  const driver=kind==="offer"?r.owner:r.guest,rider=driver===r.owner?r.guest:r.owner
+  const run=(user,op)=>privateUpdate(s,user,{op,id:r.id,revision:r.revision,pickupCode:r.pickupCode})
+  run(driver,"arrive")
+  const code=r.pickupCode
+  now=start
+  assert.equal(read(s,null,driver)[0].pickupCode,code)
+  assert.equal(read(s,null,rider)[0].pickupCode,undefined)
+  run(rider,"board")
+  assert.equal(r.boardedAt,start)
+  assert.equal(r.pickupGrace,undefined)
+  now+=300000
+  assert.throws(()=>run(rider,"noShow"))
+})
+
+test("an arrival marker cannot prevent a passenger reporting a missed meetup after both grace periods",t=>{
+  let now=start+120000
+  t.mock.method(Date,"now",()=>now)
+  const s=state(),r={...trip,id:"ride",parentRide:"parent",owner:"owner",guest:"passenger",p:group,peer:group,revision:1,status:"Confirmed"}
+  s.rides.push(r)
+  const run=(user,op)=>privateUpdate(s,user,{op,id:r.id,revision:r.revision})
+  run(r.guest,"arrive")
+  now=start+419999
+  assert.throws(()=>run(r.owner,"noShow"))
+  now++
+  assert.throws(()=>run("other","noShow"))
+  run(r.owner,"noShow")
+  assert.equal(r.finishedAt,now)
+  assert.equal(r.noShowAt,now)
+  assert.equal(r.pickupCode,undefined)
+  assert.throws(()=>run(r.guest,"noShow"))
+})

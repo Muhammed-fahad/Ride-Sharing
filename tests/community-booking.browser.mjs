@@ -1,3 +1,4 @@
+import {waitForTrip} from "../app/api/board/watch.js"
 import {fixture} from "./test-gateway.mjs"
 import {settle} from "../app/api/board/settlement.js"
 import {subscription} from "../app/api/board/push.js"
@@ -38,7 +39,7 @@ try{
   const query={gid:"a",kind:"offer",date:day(1),time:"18:00",from:"Gopalan School",to:"HSR Layout"}
   const read=async(user,action)=> (await api(user,JSON.stringify(action))).json()
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
-  const errors=[],lostKeys=[]
+  const errors=[],lostKeys=[],watchStatuses=[]
   let interrupt=false
   async function open(userId){
     const page=await browser.newPage({viewport:{width:375,height:812},serviceWorkers:"block"})
@@ -66,6 +67,12 @@ try{
     })
     await page.route("**/api/board",async r=>{
       const req=r.request()
+      if(req.headers()["x-wayfolk-watch"]==="1"){
+        const status=await waitForTrip(db,userId,req.postDataJSON(),new AbortController().signal,async()=>{})
+        watchStatuses.push(status)
+        if(![200,204].includes(status))errors.push(["watch",status])
+        return r.fulfill({status,headers:status===200?{"X-Wayfolk-Changed":"1"}:{}})
+      }
       if(req.headers()["x-wayfolk-test-settlement"]){
         const result=await settle(gateway.env,userId,req.postDataJSON(),gateway.send)
         return r.fulfill({json:result||{},status:result?200:403})
@@ -216,6 +223,7 @@ try{
   await rider.locator('[role="dialog"]').waitFor({state:"hidden"})
   assert.equal((await read("rider",{op:"read",query})).rides.filter(r=>!r.joined).length,1)
   assert.deepEqual(errors,[])
+  assert.ok(watchStatuses.length>0,"Active trip did not start a watch")
   console.log("Pending, approval, pickup disclosure, withdrawal and seat reopening passed")
   const pickup=new Date(Date.now()+19800000+9*60000).toISOString()
   const post={op:"post",kind:"request",start:query.from,end:query.to,point:"Public stop",instant:true,allowNearby:true,pins:[[12.971,77.594],[12.94,77.62]],

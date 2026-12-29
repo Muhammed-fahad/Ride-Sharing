@@ -267,7 +267,6 @@ export default function Page() {
   useEffect(()=>{
     if(!modal||modal==='post')return
     const prior=opener.current, box=dialogRef.current
-    if(box)box.scrollTop=0
     box?.focus({preventScroll:true})
     const scroll=document.body.style.overflow
     document.body.style.overflow='hidden'
@@ -1019,7 +1018,7 @@ export default function Page() {
             if (e.key === "Escape" && me && !busy) open("");
           }}
         >
-          <section ref={dialogRef} tabIndex={-1} className="dialog" role="dialog" aria-modal="true" aria-label={({ride:'Ride details',profile:'Your profile',board:'Choose a board',mobile:'Mobile verification',compose:'Post a ride'})[modal]}
+          <section ref={dialogRef} tabIndex={-1} className="dialog wf-sheet" role="dialog" aria-modal="true" aria-label={({ride:'Ride details',profile:'Your profile',board:'Choose a board',mobile:'Mobile verification',compose:'Post a ride'})[modal]}
           onKeyDown={e=>{
             if(e.key!=='Tab')return
             const els=Array.from(e.currentTarget.querySelectorAll('input,select,button,summary,a[href],textarea,[tabindex]'))
@@ -1038,6 +1037,7 @@ export default function Page() {
               <X />
             </button>
             </div>
+            <div className="wf-sheet-body" key={modal}>
             {modal==='compose'&&<>
               <h2>Post a ride</h2>
               <p className="wf-compose-group"><Users size={17}/>{context}</p>
@@ -1098,6 +1098,7 @@ export default function Page() {
             {modal==="ride"&&recovery}
             {error && <p role="alert">{error}</p>}
             {busy && <small role="status">Updating…</small>}
+            </div>
           </section>
         </div>
       )}

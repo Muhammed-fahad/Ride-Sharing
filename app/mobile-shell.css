@@ -89,3 +89,7 @@
  .drive .drive-title[data-active=true] span{gap:4px;padding:6px 8px;font-size:13px}
  .drive .drive-title[data-active=true] button{padding:0 10px;font-size:14px}
 }
+.drive-panel .wf-copy-route{display:grid;justify-items:start;gap:4px;width:100%;padding:13px 16px;border:1px solid #c7dcf7;border-radius:16px;background:#eff6ff;color:#17395b;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.wf-copy-route span{color:#1158b8;font-weight:650;font-size:.91rem}
+.wf-copy-route b{font-size:1rem;line-height:1.4}
+.wf-copy-route small{color:#395773}

@@ -1,5 +1,5 @@
 "use client";
-import {soon} from "./schedule.js"
+import {soon,pickupWindowOpen} from "./schedule.js"
 import {coarsePoint} from "./geo.js"
 import {SafetyCenter,SafetyRide,TripHelp,DeleteAccount} from "./Safety.jsx"
 import {restoreDemoPins} from "./demo-pins.js"
@@ -286,6 +286,9 @@ export default function Page() {
   const [exactFrom,setExactFrom]=useState(false),[exactTo,setExactTo]=useState(false)
   const dateRef=useRef(null)
   const [submitted,setSearch]=useState(false)
+  const [failedSearch,setFailedSearch]=useState(null)
+  const [resumeSearch,setResumeSearch]=useState(null)
+  const [driverDraft,setDriverDraft]=useState(null)
   const [idx, G] = useState(0),
     [directory, showDir] = useState(false);
   const { me, rides } = data,
@@ -301,7 +304,7 @@ export default function Page() {
   const quote=estimate?.key===JSON.stringify(points)?estimate:null
   const F=(name,point)=>{setEstimate(null);setFrom(name);setPins(old=>({...old,start:point}))}
   const O=(name,point)=>{setEstimate(null);setTo(name);setPins(old=>({...old,end:point}))}
-  useEffect(()=>{setPins({});setToolsOpen(false);setOnlinePlaces(false);setEstimate(null)},[groupId,id,live,entry])
+  useEffect(()=>{setDriverDraft(null);setResumeSearch(null);setFailedSearch(null);setPins({});setToolsOpen(false);setOnlinePlaces(false);setEstimate(null)},[groupId,id,live,entry])
   function leaveSoon(){
     const next=soon()
     W(next.date);setPickupTime(next.time);setSearch(false)
@@ -317,7 +320,14 @@ export default function Page() {
   }
   const query=React.useMemo(()=>({gid:groupId,from,to,kind:tab,date:when,time:pickupTime}),
     [groupId,from,to,tab,when,pickupTime])
-  const routeError=invalidQuery===query?"Choose two different stops and a pickup time.":""
+  const routeError=invalidQuery===query?(!pickupWindowOpen(when,pickupTime)?
+    tr("Pickup window has passed. Choose a new time."):"Choose two different stops and a pickup time."):""
+  const retrySearch=failedSearch?.query===query&&!drive&&!mine&&!directory
+  useEffect(()=>{
+    if(!resumeSearch||mine||directory||drive||modal||busy||looking)return
+    setResumeSearch(null)
+    if(resumeSearch===query)document.getElementById("private-search")?.requestSubmit()
+  },[resumeSearch,query,mine,directory,drive,modal,busy,looking])
   const search=submitted===query
   useEffect(()=>{
     if(!search||looking||!window.matchMedia("(max-width:760px)").matches)return
@@ -364,8 +374,12 @@ export default function Page() {
   }
   async function act(a, n = "", real = live, user = id, switching = false) {
     if (busy||lock.current) return;
-    if(real&&!navigator.onLine&&!switching)return E("You’re offline. Reconnect before trying again.")
+    if(real&&!navigator.onLine&&!switching){
+      if(a.op==="read"&&a.query===query)return setFailedSearch({query,message:"Reconnect to retry this search."})
+      return E("You’re offline. Reconnect before trying again.")
+    }
     lock.current=true;
+    setFailedSearch(null)
     Y(true);
     E("");
     if (!switching && a.op !== "post") a.activeId = a.op==="join" ? selected?.viaGroup?.gid : member?.gid;
@@ -445,6 +459,7 @@ export default function Page() {
       return true;
     } catch (e) {
       if(real && (e.code==="VERIFY_MOBILE" || e.code==="SIGNED_OUT"))requireMobile()
+      else if(explicitSearch)setFailedSearch({query,message:e.message})
       else E(e.message);
     } finally {
       setPending(real?pendingBookings():[])
@@ -655,7 +670,11 @@ export default function Page() {
     else exitDrive()
     showDir(screen==="Directory")
     M(screen==="My rides")
-    if(screen==="Explore")setSearch(false)
+    if(screen==="Explore"&&search){
+      // The current board may contain another tab's results. Re-read before displaying matches.
+      setSearch(false)
+      setResumeSearch(query)
+    }
   }
   if(entry)return <main className="wf-entry" lang={language}>
     <section aria-label="Community sign in">
@@ -713,7 +732,8 @@ export default function Page() {
         {drive&&member&&!directory?<Driver request={channel.current} key={String(live)+id+member.gid}
           alerts={alertGroups.has(groupId)} setAlerts={setGroupAlerts}
           {...{live,member,list,groupId,limit,context,details,online,setOnline,from,to,setDriveQuery,when,pickupTime}} rides={rides}
-          refreshing={checking} problem={error} leave={exitDrive}/> : directory || !member ? (
+          draft={driverDraft?.gid===groupId?driverDraft:null} saveDraft={setDriverDraft} language={language}
+          refreshing={checking} problem={error} leave={()=>navigate("Explore")}/> : directory || !member ? (
           <>
             {me && (
               <Directory
@@ -757,6 +777,11 @@ export default function Page() {
                 <form id="private-search" className="search wf-route" role="search" aria-busy={looking} onSubmit={e=>{
                   e.preventDefault()
 
+                  if(!pickupWindowOpen(when,pickupTime)){
+                    setInvalidQuery(query)
+                    e.currentTarget.querySelector('input[type="time"]')?.focus()
+                    return
+                  }
                   if(!key(from)||!key(to)||key(from)===key(to)||!pickupTime){
                     setInvalidQuery(query)
                     const missing=!key(from)?pickupRef.current:e.currentTarget.querySelector('[placeholder="Destination"]')
@@ -765,8 +790,10 @@ export default function Page() {
                   }
                   if(busy||lock.current||looking)return
                   setSearch(false)
-                  setLooking(true);setToolsOpen(false)
-                  act({op:"read",query}).then(ok=>{if(ok)setSearch(query)}).finally(()=>setLooking(false))
+                  setLooking(true);setToolsOpen(false);setInvalidQuery(null)
+                  act({op:"read",query}).then(ok=>{
+                    if(ok)setSearch(query)
+                  }).finally(()=>setLooking(false))
                   if(window.matchMedia('(max-width:760px)').matches){
                     document.activeElement?.blur()
                   }
@@ -848,9 +875,10 @@ export default function Page() {
                 </details>}
                   </div>
                   {routeError&&<p className="wf-validation" role="alert">{routeError}</p>}
+                  {retrySearch&&<p className="wf-validation" role="alert">{failedSearch.message}</p>}
                   <div className="wf-submit">
                     <button form="private-search" className="primary" lang={language} disabled={busy||looking||!!networkNotice}>
-                      <Search size={19} aria-hidden="true"/>{looking?"Searching…":tr(tab==="offer"?"Find rides":"Search")}
+                      <Search size={19} aria-hidden="true"/>{looking?"Searching…":tr(retrySearch?"Retry search":tab==="offer"?"Find rides":"Search")}
                     </button>
                     <button aria-expanded={filterOpen} aria-controls="options" className="filter-toggle" onClick={()=>setFilterOpen(!filterOpen)}>
                       <SlidersHorizontal size={17}/>Filters{dirty?" •":""}
@@ -931,7 +959,10 @@ export default function Page() {
               <h2>Which {side==='pickup'?'pickup':'drop-off'} did you mean?</h2>
               {choices.map(label=>{
                 const ride=outcome.rides.find(r=>r[side]===label)
-                return <button key={label} onClick={()=>{if(side==='pickup'){F(label);setExactFrom(true)}else{O(label);setExactTo(true)}}}>
+                return <button key={label} onClick={()=>{
+                  retryRoute.current={gid:groupId,from:side==="pickup"?label:from,to:side==="pickup"?to:label}
+                  if(side==="pickup"){F(label);setExactFrom(true)}else{O(label);setExactTo(true)}
+                }}>
                   <b>{label}</b>{ride&&<small>{[ride.p.co,ride.p.area,side==='pickup'&&ride.start===label&&ride.point].filter(Boolean).join(' · ')}</small>}
                 </button>
               })}

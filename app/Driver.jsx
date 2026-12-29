@@ -10,14 +10,16 @@ import {trackPickup} from "./driver-location.js"
 import {metres} from "./geo.js"
 import {areaPoint,radii} from "./nearby.js"
 import {PlaceSearch} from "./StreetMap.jsx"
+import {translate} from "./journey.js"
+import {pickupWindowOpen,soon} from "./schedule.js"
 import {day,key} from "./model.js"
 
-export default function Driver({live,request,alerts,setAlerts,member,list,rides,groupId,limit,context,details,
+export default function Driver({draft,saveDraft,language,live,request,alerts,setAlerts,member,list,rides,groupId,limit,context,details,
     online,setOnline,refreshing,problem,from,to,setDriveQuery,when,pickupTime,leave,clock=Date.now}) {
   const [nextPickup]=useState(()=>new Date(clock()+19800000+1800000).toISOString())
-  const [date,setDate]=useState(live?nextPickup.slice(0,10):when)
-  const [time,setTime]=useState(()=>live?nextPickup.slice(11,16):pickupTime)
-  const [vehicle,setVehicle]=useState("Car")
+  const [date,setDate]=useState(draft?.date??(live?nextPickup.slice(0,10):when))
+  const [time,setTime]=useState(draft?.time??(live?nextPickup.slice(11,16):pickupTime))
+  const [preferredVehicle,setVehicle]=useState(draft?.vehicle??"Car")
   const [horizon,setHorizon]=useState(live?60:2880)
   const [mode,setMode]=useState("route")
   const [pins,setPins]=useState([null,null])
@@ -25,7 +27,22 @@ export default function Driver({live,request,alerts,setAlerts,member,list,rides,
   const near=mode==="nearby",road=mode==="road"
   const [radius,setRadius]=useState(1)
   const [fixAt,setFixAt]=useState(null)
-  const [route,setRoute]=useState(live?["","",""]: [from,"",to])
+  const vehicle=road?"Car":preferredVehicle
+  const [planned,setPlanned]=useState(draft?.route??(live?["","",""]:[from,"",to]))
+  const [mapped,setMapped]=useState(["","",""])
+  const route=road?mapped:planned
+  // Only retain the named itinerary in this membership. Never restore GPS, consent or an online session.
+  useEffect(()=>{
+    if(live)saveDraft({gid:groupId,date,time,vehicle:preferredVehicle,route:planned})
+  },[live,saveDraft,groupId,date,time,preferredVehicle,planned])
+  const tr=label=>translate(language,label)
+  function changeTime(slot){
+    setDate(slot.date);setTime(slot.time);setMessage("")
+  }
+  function useExplore(){
+    setPlanned([from,"",to])
+    changeTime({date:when,time:pickupTime})
+  }
   const [visible,setVisible]=useState(20)
   const [earliest,setEarliest]=useState(0)
   const graph=live?localRoads:demoRoadGraph
@@ -84,6 +101,7 @@ export default function Driver({live,request,alerts,setAlerts,member,list,rides,
     if(road&&(!pins.every(Boolean)||metres(...pins)<1||vehicle!=="Car"))return setMessage("Choose two different mapped stops and Car.")
     if(!near&&(!date||!time||!key(route[0])||!key(route[2])||new Set(stops.map(key)).size!==stops.length))
       return setMessage("Enter different start and destination stops, in travel order.")
+    if(!near&&!pickupWindowOpen(date,time,clock()))return setMessage(tr("Pickup window has passed. Choose a new time."))
     if(document.hidden||!navigator.onLine)return setMessage("Return to this page with a connection and try again.")
     if(near&&!navigator.geolocation)return setMessage("Location unavailable. Choose a planned route.")
     setDriveQuery(near?null:road?{mode,gid:member.gid,kind:"request",vehicle,date,time,pins,cap}:{gid:member.gid,from:route[0],via:route[1].trim(),to:route[2],kind:"request",vehicle,date,time})
@@ -186,20 +204,27 @@ export default function Driver({live,request,alerts,setAlerts,member,list,rides,
         </div>:<>
         <fieldset>
           <legend className="sr-journey">Driving preferences</legend>
-          {live&&<label>Matching mode<select value={mode} onChange={e=>{setMode(e.target.value);setRoute(["","",""]);setPins([null,null]);if(e.target.value==="road")setVehicle("Car")}}>
+          {live&&<label>Matching mode<select value={mode} onChange={e=>{setMode(e.target.value);setMessage("")}}>
             <option value="route">Planned route</option><option value="road">Car route with detours</option><option value="nearby">Nearby · no destination</option></select></label>}
           {near?<><p>Wayfolk uses GPS to send your rounded area (about 1 km precision) to the server while Drive is visible. Go offline or leave Drive to stop. Only opted-in requests in {context} for the next hour are shown. Riders never receive your search location.</p>
           <label>Approximate radius<select value={radius} onChange={e=>setRadius(+e.target.value)}>{radii.map(n=><option key={n} value={n}>{n} km</option>)}</select></label></>:<>
           <p>Match passengers between your stops in travel order, within your selected community.</p>
+          {live&&!road&&key(from)&&key(to)&&key(from)!==key(to)&&
+            (from!==planned[0]||to!==planned[2]||date!==when||time!==pickupTime)&&
+            <button type="button" className="wf-copy-route" onClick={useExplore}>
+              <span>{tr("Use Explore route")}</span>
+              <b>{from} → {to}</b><small>{when} · {pickupTime} IST</small>
+            </button>}
           {road?<><PlaceSearch selectedPins={{start:pins[0],end:pins[1]}} request={request} from={route[0]} to={route[2]} apply={(side,name,pin)=>{
-            setRoute(old=>old.with(side==="start"?0:2,name))
+            setMapped(old=>old.with(side==="start"?0:2,name))
             setPins(old=>old.with(side==="start"?0:1,pin))
           }}/>
           <p>{route[0]||"Choose start"} → {route[2]||"Choose destination"}</p>
           <label>Maximum road detour<select value={cap} onChange={e=>setCap(+e.target.value)}>{[5,10,15].map(n=><option key={n} value={n}>{n} min</option>)}</select></label>
-          <small>Geoapify compares your two public pins with up to three upcoming requests every 30 seconds. No passenger pins appear here.</small></>: [0,1,2].map(i=><label key={i}>{["Route start","Via (optional)","Route destination"][i]}<input list="stops" maxLength={50} value={route[i]} onChange={e=>setRoute(route.with(i,e.target.value))}/></label>)}
-          <label>Pickup date<input type="date" min={day()} value={date} onChange={e=>setDate(e.target.value)}/></label>
-          <label>Pickup time (IST ±30 min)<input type="time" value={time} onChange={e=>setTime(e.target.value)}/></label>
+          <small>Geoapify compares your two public pins with up to three upcoming requests every 30 seconds. No passenger pins appear here.</small></>: [0,1,2].map(i=><label key={i}>{["Route start","Via (optional)","Route destination"][i]}<input list="stops" maxLength={50} value={route[i]} onChange={e=>setPlanned(planned.with(i,e.target.value))}/></label>)}
+          <label>Pickup date<input type="date" min={day()} value={date} onChange={e=>changeTime({date:e.target.value,time})}/></label>
+          <label>Pickup time (IST ±30 min)<input type="time" value={time} onChange={e=>changeTime({date,time:e.target.value})}/></label>
+          {live&&<button className="drive-link" onClick={()=>changeTime(soon(clock()))}>{tr("In 15 min")}</button>}
           {!live&&<label>Earliest departure<select value={earliest} onChange={e=>setEarliest(+e.target.value)}>
             {[0,15,30,60].filter(n=>n<horizon).map(n=><option key={n} value={n}>{n?"In "+n+" minutes":"Now"}</option>)}
           </select></label>}

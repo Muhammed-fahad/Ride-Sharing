@@ -239,3 +239,13 @@ Live GPS remains disabled pending hosted cleanup. Physical two-person verificati
 | Navigate on a phone | Centre post action, active destination, separate update count, safe-area padding and consistent touch targets. | ride-planner.browser.mjs checks navigation geometry, current destination, narrow Drive, Directory and My rides, and three languages. | Primary navigation and key actions translated. Full localization and physical-device visual QA remain open. |
 | Review a booking | My rides puts updates and bookings ahead of settings. Update links resolve only against pending or confirmed bookings on the current member's board. Persistent close control and Drive offline action. | community-booking.browser.mjs opens a completed trip from updates and checks the close control after scrolling. | Older updates without a booking reference stay informational. |
 | Change sign-in language | Language picker preserves the current verification step. | mobile.browser.mjs checks a synthetic code survives language changes with one SMS request in Chromium and WebKit. | No real SMS sent. Hosted cleanup and physical two-person verification still pending. |
+
+## Sprint 28 · Customer journey audit
+
+| Friction | Change | Verification | Boundary |
+|---|---|---|---|
+| Failed search retried a generic read. Returning to Explore discarded the submitted route. | Retry the exact search, refresh a returning search against the current community, and rerun after stop disambiguation. | ride-planner.browser.mjs compares the failed, retried and resumed queries and verifies pins still reach post review. | Read only. Changing the route or community invalidates the previous search. |
+| Switching driver modes erased stop names and forced Car after leaving road mode. | Separate planned and mapped stops, restore preferred vehicle, offer explicit route reuse from Explore. | ride-planner.browser.mjs checks mode changes and tab returns. community-booking.browser.mjs checks community isolation. | Named drafts stay in memory within one membership. Mapped pins survive mode changes only. No GPS session or consent restored. |
+| Expired pickup windows looked like an empty market. | Validate the last eligible minute in IST and offer quick time selection. | calendar.test.mjs covers invalid and expired slots and midnight. | No automatic booking, posting or matching session. |
+
+The audit used code review and synthetic rider and driver flows. Physical two-person usability, hosted cleanup and live payment verification remain open.

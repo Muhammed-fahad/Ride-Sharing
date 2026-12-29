@@ -176,3 +176,13 @@ test("Expiry activity survives projection, is private, and stays dismissed acros
   assert.deepEqual(view(s, "b").me.activity, []);
   assert.equal(view(s, "a").me.activity.filter(x => x.at === notice.at).length, 1);
 });
+
+test("pickup window accepts remaining minutes and rejects expired or invalid IST slots",async()=>{
+  const {pickupWindowOpen}=await import("../app/schedule.js")
+  const at=Date.parse("2030-12-31T23:45:00+05:30")
+  assert.equal(pickupWindowOpen(today,"23:45",at+30*minute-1),true)
+  assert.equal(pickupWindowOpen(today,"23:45",at+30*minute),false)
+  assert.equal(pickupWindowOpen(tomorrow,"00:01",at),true)
+  assert.equal(pickupWindowOpen("2031-02-29","08:15",at),false)
+  assert.equal(pickupWindowOpen(tomorrow,"24:00",at),false)
+})

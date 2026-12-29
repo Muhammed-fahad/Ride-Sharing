@@ -60,6 +60,10 @@ try{
   f.reversed=true
   const refund=await run("rider","refresh")
   assert.equal(refund.state,"refunded")
+  assert.deepEqual(refund.history.map(e=>e.state),["checking","ready","paid","refunding","refunded"])
+  assert.ok(refund.history.every(e=>Number.isSafeInteger(e.updated)&&Object.keys(e).length===2))
+  assert.deepEqual((await run("driver","status")).history,refund.history)
+  assert.equal(await run("outside","status"),null)
   assert.equal(await db.prepare("SELECT reversed FROM test_settlement_summary").first("reversed"),16000)
   assert.equal(await db.prepare("SELECT count(*) n FROM test_settlement_event WHERE state='paid'").first("n"),1)
   assert.equal(refund.debit+refund.earnings+refund.held,0)

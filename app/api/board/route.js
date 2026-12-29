@@ -37,7 +37,7 @@ async function serve(req,span) {
       if(!await allowSearch(env.DB,user.userId,"settlement"))
         return new Response(null,{status:429,headers:{"Retry-After":"60"}})
       const result=await span("board",()=>settle(env,user.userId,input))
-      return Response.json(result||{},{status:result?200:403,headers:{"X-Wayfolk-Viewer":viewer}})
+      return Response.json(result||{},{status:result?200:403,headers:{"X-Wayfolk-Viewer":viewer,"Cache-Control":"private, no-store"}})
     }catch{return new Response(null,{status:503})}
   }
   const digest = await crypto.subtle.digest(

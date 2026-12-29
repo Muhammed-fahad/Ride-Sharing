@@ -28,7 +28,7 @@ import {boardSession} from "./board-session.js"
 import { sendBoard } from "./board-client.js"
 
 import {isDriver} from "./booking-status.js"
-import {MyTrips,BookingHeader,PickupUpdates,EndBooking} from "./Bookings.jsx"
+import {TripSummary,MyTrips,BookingHeader,PickupUpdates,EndBooking} from "./Bookings.jsx"
 import MatchCard,{detourText} from "./MatchCard.jsx"
 import {adjacentWindows,comparePickup} from "./match-order.js"
 import {discover} from "./feed.js"
@@ -1147,7 +1147,7 @@ function Ride({ request, r, sync, retry, offline, act, from, to, data, live, bus
           {sync?.failed&&!offline&&<button className="outline" disabled={busy} onClick={retry}>Retry update</button>}
         </section>
       </>}
-      <StopNote ride={r}/>
+      {!r.finishedAt&&<StopNote ride={r}/>}
       {phase&&<section className="wf-progress" aria-label="Trip progress">
         <strong lang={language} role="status">{translate(language,phase.label)}</strong>
         {phase.hint&&<p>{phase.hint}</p>}
@@ -1159,6 +1159,7 @@ function Ride({ request, r, sync, retry, offline, act, from, to, data, live, bus
         {r.finishedAt&&!r.noShowAt&&<p>Completed at {new Date(r.finishedAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</p>}
       </section>}
       {live&&<PickupUpdates {...{r,data,act}} busy={busy||sync?.failed}/>}
+      {r.finishedAt?<TripSummary ride={r}/>:<>
       <JourneySummary ride={r} from={r.from||from} to={r.to||to}/>
       {r.via&&<details><summary>Intermediate stops</summary>
         {[r.via,r.via2].filter(Boolean).map(stop=><p key={stop}>{stop} · {stopTime(r,stop)||"Time unconfirmed"}</p>)}
@@ -1212,8 +1213,9 @@ function Ride({ request, r, sync, retry, offline, act, from, to, data, live, bus
       )}
       {(r.joined||r.mine)&&<EndBooking key={r.status+"-"+r.revision} {...{r,run,busy}}/>}
       </>}
-      {live&&<SafetyRide {...{data,r,act,busy}}/>}
+      </>}
       <ReportRide key={"report-"+r.id} ride={r} {...{data,act,live,busy,request}}/>
+      {live&&<SafetyRide {...{data,r,act,busy}}/>}
     </>
   );
 }

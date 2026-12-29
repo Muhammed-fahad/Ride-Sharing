@@ -37,3 +37,18 @@
 .wf-trip-sync{background:#e9f7f1;color:#155641;font-size:.88rem}
 .wf-trip-sync span{font-weight:600}
 .wf-trip-sync[data-stale=true]{background:#fff2dc;color:#76430d}
+.wf-trip-summary{background:#f0f8f5;color:#153e37;padding:18px;border-radius:18px;margin:16px 0;overflow-wrap:anywhere}
+.wf-trip-summary header,.wf-trip-summary dl div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.wf-trip-summary header{font-weight:600;background:transparent;border:0}
+.wf-trip-summary header strong{font-size:1.7rem;letter-spacing:-.03em}
+.wf-trip-summary h3{margin:12px 0 4px;font-size:1.12rem}
+.wf-trip-summary p,.wf-trip-summary small{color:#3d625c;line-height:1.45}
+.wf-trip-summary dl{border-block:1px dashed #aacac0;padding:10px 0;margin:14px 0}
+.wf-trip-summary dl div{padding:5px 0;font-size:.9rem}
+.wf-trip-summary dd{font-weight:600;margin:0}
+.wf-test-ledger,.wf-case{background:#f3f6fc;padding:16px;border-radius:14px;display:grid;gap:10px;overflow-wrap:anywhere;margin:12px 0}
+.wf-test-ledger ol{padding-left:18px}
+.wf-test-ledger li{margin:8px 0}
+.wf-test-ledger small,.ride-report>small{display:block;line-height:1.5;color:#425875}
+.ride-report select,.case-list select{width:100%;max-width:100%;font-size:16px;min-height:44px}
+.ride-report>label{display:block;margin:14px 0 8px}

@@ -2,7 +2,7 @@
 import {Settlement} from "./Settlement.jsx";
 import React from "react";
 import {referenceText,contribution} from "./contribution.js";
-import {categories,costIssue} from "./incidents.js";
+import {categories,costIssue,disputeReasons,disputeOutcomes} from "./incidents.js";
 
 export function ReportRide({ride, data, act, live, busy, request}) {
   const [open,setOpen]=React.useState(false);
@@ -12,7 +12,7 @@ export function ReportRide({ride, data, act, live, busy, request}) {
     {booked && <details className="ride-report" onToggle={e=>setOpen(e.currentTarget.open)}>
       <summary>Cost breakdown and support</summary>
       <p>{referenceText(contribution(ride))}</p>
-      <p>Wayfolk collects ₹0. No platform or cancellation fees. Confirm the amount together, especially for part of a route. This is not proof of payment.</p>
+      {!ride.finishedAt&&<p>Wayfolk collects ₹0. No platform or cancellation fees. Confirm your share together before travelling.</p>}
       {open&&live&&request&&ride.finishedAt&&ride.boardedAt&&!ride.noShowAt&&ride.cost>0&&
         <Settlement id={ride.id} request={request}/>}
       <ReportForm {...{ride,data,act,live,busy}} billing/>
@@ -22,12 +22,23 @@ export function ReportRide({ride, data, act, live, busy, request}) {
 }
 
 function ReportForm({ride,data,act,live,busy,billing=false}) {
+  const [reason,setReason]=React.useState(disputeReasons[0])
+  const closed=billing&&data.incidents.find(c=>c.mine&&c.rideId===ride.id&&c.category===costIssue&&c.status==="Resolved")
   const existing=data.incidents.find(c=>c.mine && c.rideId===ride.id && c.status!=="Resolved" && (c.category===costIssue)===billing);
-  if(billing) return existing ? <p>Contribution dispute · {existing.status}</p> :
+  if(billing) return existing ? <div className="wf-case">
+      <p>Contribution dispute · {existing.status}</p>
+      <small>Case {existing.id.slice(0,8)} · {existing.reason}</small>
+      <CaseActions c={existing} {...{act,busy}}/>
+    </div> :
     <>
+      {closed&&<div className="wf-case"><b>Resolved · {closed.id.slice(0,8)}</b>
+        <p>{closed.outcome||"Review closed"}</p><small>Closing a case does not change a payment.</small></div>}
+      <label>Contribution issue<select value={reason} onChange={e=>setReason(e.target.value)}>
+        {disputeReasons.map(value=><option key={value}>{value}</option>)}
+      </select></label>
       <small>{live?"Your booking amount will be shared with eligible reviewers. No refund is issued automatically.":"Demo only. No support request will be sent."}</small>
       <button type="button" className="outline" disabled={busy} onClick={()=>act(
-        {op:"reportRide",id:ride.id,category:costIssue}, "Dispute saved in My rides")}>Dispute contribution</button>
+        {op:"reportRide",id:ride.id,category:costIssue,reason}, "Dispute saved in My rides")}>Dispute contribution</button>
     </>;
   if(existing) return <p>Your report · {existing.status}</p>;
   return <details className="ride-report">
@@ -57,6 +68,8 @@ export function Reports({data,act,busy}) {
       <div><b>{c.category}</b> · {c.status}
         <small>{c.mine?"Your report":"Safety review"} · Case {c.id.slice(0,8)} · {new Date(c.createdAt).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"})}</small>
         {c.quote && <small>{referenceText(c.quote)} · No payment processed by Wayfolk</small>}
+        {c.reason&&<small>{c.reason}</small>}
+        {c.outcome&&<small>Outcome · {c.outcome}. Payment status is unchanged by this review.</small>}
         <small>Ride reference {c.rideId.slice(0,8)}</small>
       </div>
       <CaseActions c={c} act={act} busy={busy}/>
@@ -65,9 +78,11 @@ export function Reports({data,act,busy}) {
 }
 
 function CaseActions({c,act,busy}) {
+  const [outcome,setOutcome]=React.useState("")
+  const billing=c.category===costIssue
   if(c.status==="Resolved") return null;
   function submit(action,message) {
-    act({op:"reviewIncident",fid:c.id,action,revision:c.revision??0},message);
+    act({op:"reviewIncident",fid:c.id,action,...(billing&&action==="resolve"?{outcome}:{}),revision:c.revision??0},message);
   }
   const canEscalate=(c.mine || c.assignedToMe) && c.status!=="Escalated";
   return <div>
@@ -77,7 +92,10 @@ function CaseActions({c,act,busy}) {
       onClick={()=>submit("claim","Review assigned to you")}>
       {c.status==="Open"?"Start review":"Claim review"}
     </button>}
-    {c.assignedToMe && <button className="outline" disabled={busy}
+    {c.assignedToMe&&billing&&<label>Review outcome<select value={outcome} onChange={e=>setOutcome(e.target.value)}>
+      <option value="" disabled>Choose outcome</option>{disputeOutcomes.map(value=><option key={value}>{value}</option>)}
+    </select></label>}
+    {c.assignedToMe && <button className="outline" disabled={busy||(billing&&!outcome)}
       onClick={()=>submit("resolve","Report resolved")}>Mark resolved</button>}
     {canEscalate && <details>
       <summary>Escalate report</summary>

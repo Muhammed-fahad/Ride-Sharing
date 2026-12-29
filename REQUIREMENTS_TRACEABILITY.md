@@ -221,3 +221,13 @@ These items remain open. Each row identifies the milestone responsible for exten
 | Recover booking updates | Foreground polling every six seconds, last successful check, retry without resubmission. Stale pickup codes hidden and progress paused on refresh failure. | community-booking.browser.mjs simulates a 503 and retry. | No delivery guarantee in the background. |
 | Coordinate privately | Three recent incoming presets per booking, acknowledgement, stop request and sender cooldown. | sprint15.test.mjs checks scope and throttling. Browser flow checks two-way updates. | Presets only. An acknowledgement is manually sent. |
 | Get help and stop GPS | Dialler link above progress, explicit unavailable state, stop browser sharing on disconnect. | Browser scenarios check the link during failure, simulated GPS, offline event and revocation. | No automatic emergency dispatch. Failed revocations rely on server expiry. Hosted cleanup heartbeat absent, sharing stays disabled. Two-person physical trial pending. |
+
+## Sprint 26 · After the trip
+
+| Journey | Implementation | Verification | Boundary |
+|---|---|---|---|
+| Review a completed ride | Recorded boarding and finish times, seat amount or passenger budget, zero fees, missed pickup and rating status. | community-booking.browser.mjs exercises both roles and a private rating. | Recorded duration depends on the members' actions. A booking summary does not confirm payment. |
+| Check a test settlement | Version-bounded event history, debit, earnings, hold, reversal and downloadable plain text test receipt. | settlement-d1.mjs checks role isolation and reversal history. Browser test inspects the receipt with a synthetic gateway. | Sandbox only. Real provider webhook, refunds, live collection and payouts remain unverified. |
+| Dispute an amount | Preset issue, case number, escalation and reviewer outcome alongside the booking. | incidents.test.mjs covers validation and conflicts. Browser scenario checks the selected issue. | Review does not alter settlement. Older clients can close a case without a reason. |
+
+Live GPS remains disabled pending hosted cleanup. Physical two-person verification remains open.

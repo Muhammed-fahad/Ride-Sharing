@@ -66,10 +66,14 @@ async function reconcile(db,row,api){
   return change(db,row,row.state==="refunding"?"refunding":"paid",{payment})
 }
 
-function statement(row,driver){
+async function statement(db,row,driver){
+  // Bound events to the version we read, even during concurrent reconciliation.
+  const {results:history}=await db.prepare(
+    "SELECT state,updated FROM test_settlement_event WHERE ref=? AND version<=? ORDER BY version DESC LIMIT 12"
+  ).bind(row.ref,row.version).all()
   const paid=row.state==="paid"
   const pending=row.state==="refunding"
-  return {state:row.state,ref:row.ref,amount:row.amount,updated:row.updated,driver,
+  return {history:history.reverse(),state:row.state,ref:row.ref,amount:row.amount,updated:row.updated,driver,
     agreed:Boolean(driver?row.driver_ok:row.rider_ok),both:Boolean(row.driver_ok&&row.rider_ok),
     checkout:!driver&&row.state==="ready"?row.checkout:undefined,
     debit:paid||pending?row.amount:0,earnings:paid?row.amount:0,held:pending?row.amount:0}
@@ -89,7 +93,7 @@ export async function settle(env,account,input,send=fetch){
   if(!amount)return {state:"free"}
   let row=await find(db,id)
   if(row)requireMatch(row.amount===amount)
-  if(op==="status")return row?statement(row,driver):{state:"proposed",amount,driver}
+  if(op==="status")return row?statement(db,row,driver):{state:"proposed",amount,driver}
   if(input.amount!==amount)return null
   if(op==="agree"){
     const field=driver?"driver_ok":"rider_ok"
@@ -97,7 +101,7 @@ export async function settle(env,account,input,send=fetch){
       ON CONFLICT(booking) DO UPDATE SET ${field}=1,updated=excluded.updated,version=version+1
       WHERE amount=excluded.amount AND state='proposed' RETURNING *`)
       .bind(id,crypto.randomUUID(),amount,Date.now()).first()
-    return row?statement(row,driver):null
+    return row?statement(db,row,driver):null
   }
   if(!row?.driver_ok||!row.rider_ok)return null
   const api=gateway(env,send)
@@ -113,7 +117,7 @@ export async function settle(env,account,input,send=fetch){
     row=await change(db,row,"refunding")
     await api("payments/"+row.payment+"/refund",{amount,speed:"normal"})
   }else if(op!=="refresh"||row.state==="proposed")return null
-  return statement(await reconcile(db,row,api),driver)
+  return statement(db,await reconcile(db,row,api),driver)
 }
 
 export async function event(env,raw,signature,send=fetch){

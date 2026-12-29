@@ -3,6 +3,7 @@ import React,{useEffect,useState} from "react"
 import {ChevronRight,ShieldCheck,UserRound,MapPin} from "lucide-react"
 import {bookingState,dashboard,isDriver,otherMember} from "./booking-status.js"
 import {signals} from "./trust.js"
+import {contribution} from "./contribution.js"
 import {departure} from "./model.js"
 
 const clock=ts=>new Date(ts).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata"})
@@ -25,12 +26,13 @@ export function MyTrips({rides,details,date,time}){
       <h2>{g.title}</h2>
       <div className="grid rides">{g.rows.map(({ride:r,status})=>{
         const person=otherMember(r)
-        const total=r.kind==="offer"?(r.seats||1)*r.cost:r.cost
+        const total=r.noShowAt?0:r.kind==="offer"?(r.seats||1)*r.cost:r.cost
         return <button key={r.id} className="trip wf-booking" onClick={()=>details(r)}>
           <span className="wf-line"><span className="wf-badge" data-group={g.title}>{status}</span><ChevronRight size={18}/></span>
           <b>{date(r.date)} · {time(r.time)} IST</b>
           <span className="wf-itinerary">{r.from||r.start} → {r.to||r.end}</span>
-          <span>{r.vehicle} · {r.durationMinutes} min · {r.kind==="request"?"₹"+total+" budget":total?"₹"+total+(r.seats?" total":" per seat"):"Free"}</span>
+          <span>{r.vehicle} · {r.finishedAt?"":r.durationMinutes+" min · "}{r.noShowAt?"No charge":r.kind==="request"?"₹"+total+" budget":total?"₹"+total+(r.seats?" total":" per seat"):"Free"}</span>
+          {r.finishedAt&&r.boardedAt&&!r.noShowAt&&<small>{r.rated?"Rating submitted":"Rate your trip"} · View breakdown</small>}
           {g.title==="Pending"&&<small>Approval by {clock(r.pendingUntil)} IST · Seat unreserved</small>}
           <span className="wf-who">{person?person.role+" · "+person.name:g.title==="Listings"?r.kind==="offer"?"Your offer":"Your request":isDriver(r)?"You drive":"You ride"}<small>{r.p.co}</small></span>
         </button>
@@ -64,6 +66,26 @@ export function BookingHeader({r,now}){
       <b>{r.point||r.start}</b><small>Meeting point · {clock(departure(r))} IST</small>
     </div></div>}
   </>
+}
+
+export function TripSummary({ride:r}){
+  const q=contribution(r)
+  const elapsed=r.finishedAt-r.boardedAt
+  return <section className="wf-trip-summary" aria-label="Trip summary">
+    <header><span>{r.noShowAt?"Missed pickup":q?.budget?"Passenger budget":"Listed contribution"}</span>
+      <strong>{!q?"Unavailable":q.missed?"₹0":"₹"+q.total}</strong></header>
+    <h3>{r.from||r.start} → {r.to||r.end}</h3>
+    <p>{r.vehicle} · {isDriver(r)?"Driver":"Passenger"} · {new Date(r.finishedAt).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"})}</p>
+    <dl>
+      {r.boardedAt&&!r.noShowAt&&Number.isFinite(elapsed)&&elapsed>=0&&<>
+        <div><dt>On board</dt><dd>{clock(r.boardedAt)} – {clock(r.finishedAt)} IST</dd></div>
+        <div><dt>Recorded duration</dt><dd>{elapsed<60000?"Under 1 min":Math.floor(elapsed/60000)+" min"}</dd></div>
+      </>}
+      {q&&!q.budget&&!q.missed&&<div><dt>{q.seats} {q.seats===1?"seat":"seats"}</dt><dd>₹{q.unit} each</dd></div>}
+      <div><dt>Wayfolk fees</dt><dd>₹0</dd></div>
+    </dl>
+    <small>Booking {r.id.slice(0,8)} · {q?.missed?"No charge for missed pickup.":q?.total===0?"No contribution requested.":"No money collected by Wayfolk. This summary does not confirm payment."}</small>
+  </section>
 }
 
 export function PickupUpdates({r,data,busy,act}){

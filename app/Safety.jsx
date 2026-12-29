@@ -89,6 +89,8 @@ export function SafetyRide({r,data,busy,act}){
     </>}
     {confirmed&&r.finishedAt&&r.boardedAt&&!r.noShowAt&&(r.rated?<p>Rating submitted</p>:
       <form onSubmit={submit(({score})=>act({op:"rateTrip",id:r.id,score:Number(score)},"Rating submitted"))}>
+        <b>How was the trip?</b>
+        <small>Your individual score stays private. Wayfolk shows an average on confirmed trips after ratings from at least three different members.</small>
         <label>Rate the other member<select required name="score" defaultValue=""><option disabled value="">Choose stars</option>{[5,4,3,2,1].map(x=><option key={x} value={x}>{x} / 5</option>)}</select></label>
         <button disabled={busy} className="outline">Submit rating</button>
       </form>)}

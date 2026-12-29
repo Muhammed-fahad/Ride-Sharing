@@ -3,6 +3,8 @@ import { view } from "./model.js";
 import { contribution } from "./contribution.js";
 
 export const costIssue = "Contribution dispute";
+export const disputeReasons=Object.freeze(["Check the amount","Seat count is wrong","Only travelled part of the route","Payment or refund status","Unexpected fee"])
+export const disputeOutcomes=Object.freeze(["Listed amount confirmed","Amount discrepancy found","Payment status needs separate review","Insufficient information"])
 export const categories = Object.freeze([
   "Safety concern", "Harassment", "Misleading ride", "Privacy concern", "Unsafe pickup", costIssue,
 ]);
@@ -21,6 +23,10 @@ export function incidentsView(s, u, admin = false) {
       const { id, rideId, category, status, createdAt, updatedAt } = f;
       const projected = { id, rideId, category, status, createdAt, updatedAt, mine: f.user === u };
       if (category === costIssue && f.quote) projected.quote = { ...f.quote };
+      if(category===costIssue){
+        if(disputeReasons.includes(f.reason))projected.reason=f.reason
+        if(status==="Resolved"&&disputeOutcomes.includes(f.outcome))projected.outcome=f.outcome
+      }
       if (status === "Reviewing") {
         const reviewer = assignee(f);
         projected.assigned = Boolean(reviewer);
@@ -47,12 +53,13 @@ export function incidentAction(s, u, a, admin = false) {
     const now = Date.now();
     const stored = s.rides.find(r => r.id === ride.id);
     const quote = billing && contribution(stored);
+    if(billing&&a.reason!==undefined&&!disputeReasons.includes(a.reason))throw Error("Select a contribution issue.")
     if (billing && !quote) throw Error("Booking amount unavailable.");
     // Preserve conflicts of interest even after withdrawal or cancellation.
     const excluded = [stored.owner,stored.guest].filter(id=>id && id!==u);
     s.flags.push({
       kind: "ride", excluded, user: u, rideId: ride.id, id: crypto.randomUUID(),
-      ...(billing ? {quote} : {}), category: a.category, status: "Open", createdAt: now, updatedAt: now,
+      ...(billing ? {quote,reason:a.reason??disputeReasons[0]} : {}), category: a.category, status: "Open", createdAt: now, updatedAt: now,
     });
     return;
   }
@@ -82,6 +89,10 @@ export function incidentAction(s, u, a, admin = false) {
     if (legacy) f.legacyClaim = true;
   } else if (action === "resolve") {
     if (mine || current !== u) stale();
+    if(f.category===costIssue&&a.outcome!==undefined){
+      if(!disputeOutcomes.includes(a.outcome))throw Error("Select a review outcome.")
+      f.outcome=a.outcome
+    }
     f.status = "Resolved";
   } else if (action === "escalate") {
     if ((!mine && current !== u) || !["Open", "Reviewing"].includes(f.status)) stale();

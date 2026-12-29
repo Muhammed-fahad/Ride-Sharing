@@ -157,3 +157,13 @@
  .wf-repeat button{flex-basis:110px}
  .wf-repeat{padding:11px}
 }
+
+.wf-journey .wf-quick button.wf-direct-map{grid-column:1/-1;background:#e6f5ed;color:#105541;text-align:left;justify-content:flex-start;padding:8px 14px}
+.wf-direct-map small{display:block;font-size:12px;font-weight:400;line-height:1.5}
+.wf-alert-settings{grid-column:1/-1;text-align:left;min-width:0}
+.wf-alert-settings summary{padding:12px 0;cursor:pointer;color:#124784;font-weight:600}
+.wf-route-watch:not(:empty){display:grid;gap:10px;margin:12px 0;overflow-wrap:anywhere}
+.wf-drive-shortcuts,.wf-quick-updates{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.wf-drive-shortcuts button,.wf-quick-updates button.outline{padding:8px 12px;min-height:44px;white-space:normal;font-size:14px;border-radius:14px;color:#17497f;background:#eff6ff;flex:1 1 135px;justify-content:center}
+.wf-drive-shortcuts button[aria-pressed=true]{background:#134e89;color:white}
+.wf-route-watch button,.wf-alert-settings button{white-space:normal;min-height:44px;max-width:100%}

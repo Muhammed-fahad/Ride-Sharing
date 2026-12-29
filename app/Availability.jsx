@@ -1,5 +1,6 @@
 "use client"
 import React,{useEffect,useRef,useState} from "react"
+import {PushControl} from "./DeviceControls.jsx"
 import {translate} from "./journey.js"
 import {Bell,CalendarDays,MapPin,Clock3} from "lucide-react"
 import {sendBoard} from "./board-client.js"
@@ -7,6 +8,7 @@ import {pickupWindowOpen} from "./schedule.js"
 import {nearbyPickups} from "./availability.js"
 
 export default function Availability({language,query,origin,member,rides,filters,count,request,choose,date,time,requireMobile,paused}){
+  const [settings,setSettings]=useState(false)
   const [options,setOptions]=useState(null)
   const [loading,setLoading]=useState(false)
   const [problem,setProblem]=useState("")
@@ -68,5 +70,10 @@ export default function Availability({language,query,origin,member,rides,filters
       <Bell size={17}/>{translate(language,watch?"Stop watching":"Notify me here")}
     </button>
     <small role="status">{watch?(paused?"Updates paused. Reconnect to continue.":"Watching this search while Explore is visible. Checks about every 30 seconds."):"One in-app alert for this search. Leaving Explore or changing filters stops it."}</small></>}
+    {!count&&!paused&&!filters.price&&!filters.space&&!filters.directOnly&&filters.maxDetourMinutes==null&&filters.vehicle==="Any vehicle"&&
+      <details className="wf-alert-settings" onToggle={e=>setSettings(e.currentTarget.open)}>
+        <summary>Get an alert after leaving Explore</summary>
+        {settings&&<PushControl request={request} query={query}/>}
+      </details>}
   </section>
 }

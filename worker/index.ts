@@ -12,6 +12,7 @@ const worker = {
     try {
       await env.DB.batch([
         env.DB.prepare("DELETE FROM community_records WHERE id GLOB 'trust/*' AND json_extract(payload,'$.kind') IN ('contact','signal','share') AND json_extract(payload,'$.expires')<=?").bind(now),
+        env.DB.prepare("DELETE FROM route_watch WHERE expires<=?").bind(now),
         env.DB.prepare("DELETE FROM trip_push WHERE expires<=?").bind(now),
         env.DB.prepare("DELETE FROM trip_fix WHERE expires<=?").bind(now),
         env.DB.prepare("INSERT INTO trip_cleanup(id,completed) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET completed=max(completed,excluded.completed)").bind(now),

@@ -1,5 +1,9 @@
 # Backend dependency map
 
+## Route alerts and trip recovery
+
+Explore and My rides use the authenticated maps route for routeOn, routeStatus and routeOff. New offer commits call notifyRoutes. The ordinary board projection verifies eligibility. Expiry runs in the scheduled worker and foreground fallback. Erasure and recovery remove watch rows. Apply migration 0012 before the new worker.
+
 ## First visit and repeat journeys
 
 The sign-in and Explore labels use the journey dictionary. The trip shortcuts reuse the existing recent trip projection, search form and board read. No additional storage, telemetry or provider dependency.

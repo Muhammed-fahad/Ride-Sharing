@@ -104,7 +104,7 @@ export function StreetMap(props){
 }
 
 function Planner({points,fields=[],apply,request,centre,driver,watch,onPreview}){
-  const [field,pick]=useState(fields[0]),[focus,move]=useState(null),[route,show]=useState(null)
+  const [field,pick]=useState(()=>fields.find((_,i)=>!points[i])||fields[0]),[focus,move]=useState(null),[route,show]=useState(null)
   const [places,enable]=useState(false),[notice,say]=useState(""),[waiting,wait]=useState(false)
   const generations=useRef({route:0,gps:0})
   const signature=JSON.stringify(points)
@@ -169,7 +169,7 @@ function Planner({points,fields=[],apply,request,centre,driver,watch,onPreview})
   </>
 }
 
-export function PlaceSearch({request,apply,from,to,selectedPins,onPreview}){
+export function PlaceSearch({request,apply,from,to,selectedPins,onPreview,initialMap=false}){
   const [pins,setPins]=useState({})
   const [draft,setDraft]=useState(null)
   function applyStop(side,place){
@@ -181,7 +181,7 @@ export function PlaceSearch({request,apply,from,to,selectedPins,onPreview}){
     choose("")
   }
   const [side,choose]=useState(""),[enabled,enable]=useState(false)
-  const [showMap,setShowMap]=useState(false)
+  const [showMap,setShowMap]=useState(initialMap)
   function changeTool(next){
     setDraft(null)
     setShowMap(next==="map"&&!showMap)

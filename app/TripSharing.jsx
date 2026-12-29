@@ -67,13 +67,14 @@ export default function TripSharing({ride,request}){
         if(closed)return revoke()
         cancel=trackPickup(navigator.geolocation,async(p,time)=>{
           try{
-            await mapsCall(request,{op:"fix",id,session,point:p,sampled:Math.floor(time)})
+            const ack=await mapsCall(request,{op:"fix",id,session,point:p,sampled:Math.floor(time)})
             if(closed)return
-            const remaining=45000-(Date.now()-time)
+            const remaining=Math.min(time+45000,ack.expires)-Date.now()
+            if(!Number.isSafeInteger(ack.expires))return fail()
             if(remaining<=0)return fail()
             mark(p)
             clearTimeout(expiry)
-            expiry=setTimeout(()=>mark(null),remaining)
+            expiry=setTimeout(()=>{mark(null);say("Last update expired. Waiting for GPS.")},remaining)
             say("Sharing approximate location with this passenger.")
           }catch{fail()}
         },fail)

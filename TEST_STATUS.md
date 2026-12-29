@@ -1,5 +1,9 @@
 # Architecture verification · 29 December 2026
 
+## Route alerts and trip recovery
+
+Node 24 passed 286 unit checks, D1 and recovery drills. route-alerts-d1.mjs covers a simulated push subscriber and an account without notifications, isolation, replay suppression, expiry and membership loss. The browser tests exercise the direct map shortcut, alert controls, driver options, replacement search and quick reply. Refer to the matching Dev workflow for the final result.
+
 ## First visit and repeat journeys
 
 Node 24 passed 286 unit tests. Browser checks on the Dev revision cover the translated first-visit guide, invalid and formatted pasted codes, saved destinations, empty results and a return search after completing a trip. Use the workflow status for final evidence.

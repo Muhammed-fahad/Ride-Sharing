@@ -238,7 +238,7 @@ async function writeBatch(db, { state, original, partial }, intent, action, resp
     const deleted=[...original.keys()].find(id=>id.startsWith("users/")&&!next.has(id))
     const account=deleted?.slice(6)??action.deletedAccount
     if(!account)throw Error("Missing account")
-    for(const table of ["trip_push","mobile_verification"])changes.push(db.prepare(
+    for(const table of ["route_watch","trip_push","mobile_verification"])changes.push(db.prepare(
       "DELETE FROM "+table+" WHERE account=? AND "+guard).bind(account,token))
     changes.push(db.prepare("DELETE FROM trip_fix WHERE (driver=? OR rider=?) AND "+guard).bind(account,account,token))
     changes.push(db.prepare("UPDATE board SET data='{}' WHERE id=1 AND "+guard).bind(token))

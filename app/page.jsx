@@ -32,7 +32,7 @@ import {boardSession} from "./board-session.js"
 import { sendBoard } from "./board-client.js"
 
 import {isDriver} from "./booking-status.js"
-import {TripSummary,MyTrips,BookingHeader,PickupUpdates,EndBooking} from "./Bookings.jsx"
+import {ReplacementPreview,TripSummary,MyTrips,BookingHeader,PickupUpdates,EndBooking} from "./Bookings.jsx"
 import MatchCard,{detourText} from "./MatchCard.jsx"
 import {adjacentWindows,comparePickup} from "./match-order.js"
 import {discover} from "./feed.js"
@@ -301,6 +301,7 @@ export default function Page() {
   const groupId=member?.gid, limit=0
   // Only explicit public map selections travel with a stop. Never persist GPS fixes.
   const [toolsOpen,setToolsOpen]=useState(false)
+  const [mapFirst,setMapFirst]=useState(false)
   const [pins,setPins]=useState({})
   // Keep an unfinished search only for the current tab, account and group.
   const drafts=useRef(new Map())
@@ -452,7 +453,7 @@ export default function Page() {
       if(["cancel","leave","noShow"].includes(a.op)&&selected?.id===a.id){
         const r=selected
         setReplacement((r.joined||r.status==="Confirmed")&&!isDriver(r)&&gs.some(g=>g.gid===r.p.gid)?
-          {gid:r.p.gid,start:r.start,end:r.end,date:r.date,time:r.time}:null)
+          {gid:r.p.gid,start:r.start,end:r.end,date:r.date,time:r.time,previous:r.parentRide,seats:r.seats}:null)
       }else if(["join","post","approve"].includes(a.op))setReplacement(null)
       if (a.op === "join") {exitDrive();M(true)}
       if (a.op === "post") {
@@ -564,6 +565,10 @@ export default function Page() {
           d=await res.json()
         }else d=view(demo(),id,id==='0',demoReviewer(id),activeQuery)
         if(disposed||lock.current||session!==generation)return
+        const lost=rides.find(r=>r.parentRide&&r.status==="Confirmed"&&!r.finishedAt&&!r.boardedAt&&!isDriver(r)&&
+          r.p.gid===member?.gid&&groups(d.me).some(g=>g.gid===r.p.gid)&&
+          !d.rides.some(x=>x.id===r.id)&&departure(r)+r.durationMinutes*60000>Date.now())
+        if(lost)setReplacement({gid:lost.p.gid,start:lost.start,end:lost.end,date:lost.date,time:lost.time,previous:lost.parentRide,seats:lost.seats})
         if(watching){
           const trip=d.rides.find(r=>r.id===watching&&["Pending","Confirmed"].includes(r.status))
           if(trip){
@@ -686,6 +691,22 @@ export default function Page() {
       document.getElementById("private-search")?.requestSubmit()
     }
   }
+  const [nextSearch,queueSearch]=useState(null)
+  function reviewRoute(route){
+    const i=list.findIndex(g=>g.gid===route.gid)
+    if(i<0||busy||looking||offline)return
+    const slot=departure(route)>Date.now()?route:soon()
+    choose(i);F(route.start);O(route.end)
+    W(slot.date);setPickupTime(slot.time);setReplacement(null)
+    queueSearch({gid:route.gid,from:route.start,to:route.end,date:slot.date,time:slot.time})
+  }
+  useEffect(()=>{
+    if(!nextSearch)return
+    queueSearch(null)
+    if(mine||directory||drive||entry||modal||query.kind!=="offer"||
+      !Object.keys(nextSearch).every(k=>nextSearch[k]===query[k]))return
+    document.getElementById("private-search")?.requestSubmit()
+  },[nextSearch,query,mine,directory,drive,entry,modal])
   function resetSearch(){setSearch(false);setFilterOpen(false)}
   function selectScope(v){
     if(v==='directory'){showDir(true);return}
@@ -933,9 +954,12 @@ export default function Page() {
                   <button type="button" onClick={()=>leaveSoon()}><CalendarDays size={16}/>{tr("In 15 min")}</button>
                   <button type="button" onClick={()=>leaveSoon(30)}>{tr("In 30 min")}</button>
                   <button type="button" onClick={()=>leaveSoon(60)}>{tr("In 1 hour")}</button>
-                  {live&&<button type="button" aria-controls="wf-location" aria-expanded={toolsOpen} onClick={()=>setToolsOpen(!toolsOpen)}><MapPinned size={16}/>{tr("Map & places")}<ChevronDown size={15}/></button>}
+                  {live&&<button type="button" aria-controls="wf-location" aria-expanded={toolsOpen} onClick={()=>{setMapFirst(false);setToolsOpen(!toolsOpen)}}><MapPinned size={16}/>{tr("Map & places")}<ChevronDown size={15}/></button>}
+                  {live&&!toolsOpen&&<button type="button" className="wf-direct-map" onClick={()=>{setMapFirst(true);setToolsOpen(true)}}>
+                    <MapPin size={16}/><span>Pick stops on map<small>OpenStreetMap receives the map area and IP</small></span>
+                  </button>}
                 </div>
-                {live&&toolsOpen&&<div id="wf-location"><OnlinePlaces enabled={onlinePlaces} setEnabled={setOnlinePlaces}/><PlaceSearch onPreview={(p,r)=>setEstimate(driveQuote(p,r))} key={member.gid} from={from} to={to} request={channel.current} selectedPins={pins} apply={(side,name,point)=>{
+                {live&&toolsOpen&&<div id="wf-location"><OnlinePlaces enabled={onlinePlaces} setEnabled={setOnlinePlaces}/><PlaceSearch initialMap={mapFirst} onPreview={(p,r)=>setEstimate(driveQuote(p,r))} key={member.gid} from={from} to={to} request={channel.current} selectedPins={pins} apply={(side,name,point)=>{
                   const pin=coarsePoint(...point)
                   if(side==="start"){F(name,pin);setExactFrom(false)}else{O(name,pin);setExactTo(false)}
                 }}/></div>}
@@ -1015,6 +1039,9 @@ export default function Page() {
             )}
             {mine&&replacement&&list.some(g=>g.gid===replacement.gid)&&<section className="wf-rebook">
               <b>Need another ride?</b><span>{replacement.start} → {replacement.end}</span>
+              {live&&<ReplacementPreview route={replacement} request={channel.current} offline={offline}/>}
+              <button className="primary" disabled={busy||offline} onClick={()=>reviewRoute(replacement)}>Find replacement rides</button>
+              <small>{departure(replacement)>Date.now()?"Same pickup time":"Search for pickup in 15 minutes"} · All available vehicles</small>
               <button className="outline" onClick={()=>{
                 choose(list.findIndex(g=>g.gid===replacement.gid))
                 F(replacement.start);O(replacement.end)
@@ -1118,7 +1145,7 @@ export default function Page() {
             )}
           </>
         )}
-        {mine&&!directory&&member&&live&&<TripAlerts request={channel.current} activity={me.activity}/>}
+        {mine&&!directory&&member&&live&&<TripAlerts onReview={reviewRoute} request={channel.current} activity={me.activity}/>}
         {(mine||directory||!member)&&me&&<>
           {live&&<SafetyCenter {...{data,act,busy}}/>}
           <Reports {...{data,act,busy}}/>

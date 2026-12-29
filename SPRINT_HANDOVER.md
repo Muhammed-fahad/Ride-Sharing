@@ -1,5 +1,9 @@
 # Engineering handover
 
+## Route alerts and trip recovery
+
+Keep the 0012 table during code rollback. Verify the in-app alert after leaving Explore. Real device notifications require configured push credentials and explicit subscription. Inspect independent scheduled cleanup before enabling location sharing. Do not treat the foreground expiry fallback as scheduler evidence.
+
 ## First visit and repeat journeys
 
 Check the current workflow before private release. On devices, test switching languages before sign-in and searching back from a completed commute. Verify the time shown, keyboard position and compact layouts. No schema change.

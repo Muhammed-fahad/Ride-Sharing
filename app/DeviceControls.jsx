@@ -2,7 +2,7 @@
 import React,{useState,useEffect} from "react"
 import {mapsCall} from "./maps-client.js"
 
-export function PushControl({request}){
+export function PushControl({request,query,onReview}){
   const [key,setKey]=useState("")
   const [enabled,setEnabled]=useState(false)
   const [busy,setBusy]=useState(false)
@@ -11,7 +11,8 @@ export function PushControl({request}){
     let live=true
     async function load(){
       const {pushKey}=await mapsCall(request,{op:"capabilities"})
-      if(!live||!pushKey)return
+      if(!live)return
+      if(!pushKey){if(query)say('Device push is unavailable here. Check My rides when you return.');return}
       if(!navigator.serviceWorker||!window.PushManager){
         say("For closed-app alerts use a supported browser. On iPhone, add Wayfolk to the Home Screen and open it there.")
         return
@@ -51,6 +52,7 @@ export function PushControl({request}){
     {key&&<><button className="outline" type="button" disabled={busy} onClick={toggle}>
       {enabled?"Turn off closed-app alerts":"Enable closed-app alerts"}</button>
     <small>One device for up to 24 hours or until verification expires. Notifications contain no ride details. Use a personal phone.</small></>}
+    <RouteWatch {...{request,query,onReview,enabled}}/>
     {notice&&<small role="status">{notice}</small>}
   </>
 }
@@ -94,4 +96,46 @@ export function PhoneControl({request,id,routeConsent,disconnectOnly=false}){
     <button type="button" disabled={busy} onClick={()=>run("disconnect")}>Disconnect phone</button>
     <small role="status">{message}</small>
   </details>
+}
+
+function RouteWatch({request,query,onReview,enabled}){
+  const [state,setState]=useState(null)
+  const [pending,setPending]=useState(false)
+  const [problem,setProblem]=useState("")
+  useEffect(()=>{
+    let active=true
+    async function load(){
+      if(document.hidden)return
+      try{
+        const data=await mapsCall(request,{op:"routeStatus"})
+        if(active)setState(data)
+      }catch{if(active)setProblem("Couldn’t check your route alert. Reopen My rides to retry.")}
+    }
+    load()
+    const refresh=onReview?setInterval(load,30000):null
+    document.addEventListener("visibilitychange",load)
+    return ()=>{active=false;clearInterval(refresh);document.removeEventListener("visibilitychange",load)}
+  },[request])
+  async function save(op){
+    setPending(true);setProblem("")
+    try{setState(await mapsCall(request,{op,query:op==="routeOn"?query:undefined}))}
+    catch{setProblem("Couldn’t change the alert. Check your connection, community and pickup time.")}
+    finally{setPending(false)}
+  }
+  if(!state&&!problem)return null
+  return <div className="wf-route-watch">
+    {(query||state?.active)&&<small>{enabled?"Device alerts are enabled.":"Check My rides for results. This watch works without device notifications."}</small>}
+    {state?.active&&<small role="status">Watching one route until {new Date(state.until).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST.</small>}
+    {state?.match&&onReview&&<>
+      <b>New offer · {state.match.start} → {state.match.end}</b>
+      <button className="outline" onClick={()=>onReview(state.match)}>Check current availability</button>
+    </>}
+    {state?.gone&&<small>That offer is no longer available.</small>}
+    {query&&state&&<>
+      <small>One alert for a new offer with these exact endpoints within 30 minutes of pickup. Up to 24 hours. This replaces your previous alert. Delivery can be delayed.</small>
+      <button type="button" className="outline" disabled={pending} onClick={()=>save("routeOn")}>{state.active?"Replace route alert":"Alert me after I leave"}</button>
+    </>}
+    {(state?.active||state?.match||state?.gone)&&<button type="button" className="outline" disabled={pending} onClick={()=>save("routeOff")}>{state.active?"Stop route alert":"Dismiss route alert"}</button>}
+    {problem&&<small role="alert">{problem}</small>}
+  </div>
 }

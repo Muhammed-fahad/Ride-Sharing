@@ -21,6 +21,12 @@ try{
   await page.route("**/api/maps",route=>{
     if(route.request().postDataJSON().op==="capabilities")return route.fulfill({json:{places:true}})
     const input=route.request().postDataJSON()
+    if(input.op==="routeStatus"||input.op==="routeOff")return route.fulfill({json:{active:false}})
+    if(input.op==="routeOn"){
+      assert.equal(input.query.gid,group.gid)
+      assert.equal(input.query.kind,"offer")
+      return route.fulfill({json:{active:true,until:Date.now()+60000}})
+    }
     if(input.op==="route"){
       assert.deepEqual(input.points,[[12.98,77.7],[12.91,77.64]])
       return route.fulfill({json:{legs:[input.points],km:"12.3",minutes:28}})
@@ -132,6 +138,11 @@ try{
   await click("Explore")
   assert.deepEqual((await resumed).postDataJSON().query,rejected)
   await page.getByText("No matches yet",{exact:true}).waitFor()
+  await page.getByText("Get an alert after leaving Explore").click()
+  await click("Alert me after I leave")
+  await page.getByText(/Watching one route until/).waitFor()
+  await click("Stop route alert")
+  await page.getByText(/Watching one route until/).waitFor({state:"hidden"})
   await click("Notify me here")
   await page.getByText(/Watching this search/).waitFor()
   const match={id:"mock-ride",kind:"offer",p:group,limit:0,vehicle:"Car",cost:25,available:1,
@@ -217,6 +228,12 @@ try{
   await mode.waitFor()
   await page.locator(".wf-copy-route").click()
   assert.equal(await page.getByLabel("Route destination").inputValue(),"HSR Layout")
+  await click("Reverse stops")
+  assert.equal(await page.getByLabel("Route start").inputValue(),"HSR Layout")
+  await click("Reverse stops")
+  await click("Drive without a destination")
+  assert.equal(await mode.inputValue(),"nearby")
+  await click("Use a planned route")
   await page.getByLabel("Via (optional)").fill("Museum")
   await page.getByLabel("Vehicle",{exact:true}).selectOption("Bike")
   await mode.selectOption("road")
@@ -263,9 +280,8 @@ try{
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Language overflow "+lang)
   }
   await page.route("**/api/maps",route=>route.fulfill({status:503,json:{}}))
-  await click("Map & places")
   await page.route("https://*.openstreetmap.org/**",route=>route.abort())
-  await click("Open street map")
+  await page.locator(".wf-direct-map").click()
   await page.getByText(/Address lookup and road estimates are unavailable/).waitFor()
   for(const fix of [{age:20000},{accuracy:600},{latitude:91},{age:-5000}]){
     await page.evaluate(({age=0,accuracy=10,latitude=12.9})=>{

@@ -1,5 +1,9 @@
 # Release risks
 
+## Route alerts and trip recovery
+
+Route alerts cover new full-route offers in one community with exact normalized endpoints and a 30-minute tolerance. One watch lasts until the earliest of the pickup window end, verification expiry and 24 hours. The current best-effort worker checks up to ten accounts per occurrence. A match may be missed under high demand or after a worker interruption. The hosted project had no push credentials or GPS cleanup heartbeat at preflight. Verify actual device delivery, expiry while idle and locked-screen use independently.
+
 ## First visit and repeat journeys
 
 Repeat searches use stop names. A passenger who wants an exact map pin must select it again. Availability alerts remain limited to Explore. Full translation, signed-in phone testing and real rider feedback remain open.

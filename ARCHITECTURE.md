@@ -1,5 +1,9 @@
 # Wayfolk architecture · Dev
 
+## Route alerts and trip recovery
+
+Migration 0012 adds route_watch. One opt-in row stores the account, a digest of community and normalized public endpoints, target pickup time, expiry and an optional matched offer ID. The digest is pseudonymous and should be treated as sensitive. An after-commit task for new offers checks up to ten eligible watch candidates per occurrence against the ordinary scoped passenger projection before claiming each match once. My rides rechecks current visibility before displaying it. Push uses the existing payload-free channel only if configured and subscribed. There is no automatic seat reservation. An interrupted after-commit task can lose an alert.
+
 ## First visit and repeat journeys
 
 The welcome guide requires no data request. Repeat and return shortcuts use the last completed, boarded ride in the active group and send the normal read query. They reuse the selected date and time, clear prior pins and never post a ride. Saved destination buttons change only the local form.

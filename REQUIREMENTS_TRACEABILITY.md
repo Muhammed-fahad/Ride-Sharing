@@ -1,5 +1,16 @@
 # Wayfolk acceptance matrix
 
+## Route alerts and trip recovery
+
+| Request | Implementation | Evidence or remaining gate |
+| --- | --- | --- |
+| Map | Direct entry and first missing stop selection | ride-planner.browser.mjs |
+| Availability after leaving Explore | Persistent route watch and optional payload-free push | route-alerts-d1.mjs, live push pending configuration |
+| Driver workflow | Reverse stops and select destination-free mode without going online | ride-planner.browser.mjs |
+| Pickup coordination | One-tap status and acknowledgement | community-booking.browser.mjs, preset messages only |
+| Cancellation | Preview another eligible ride in My rides, then run a fresh search | community-booking.browser.mjs |
+| Tracking | Respect the server deadline for a driver update | Live scheduler and physical devices outstanding |
+
 ## First visit and repeat journeys
 
 | Need | Implementation | Browser coverage |

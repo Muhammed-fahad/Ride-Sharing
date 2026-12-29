@@ -1,3 +1,4 @@
+import {routeAlert} from "../board/route-alerts.js"
 import {viewerFor} from "../session.js"
 import {manageDevice} from "../tracker/session.js"
 import {pushConfig,subscription} from "../board/push.js"
@@ -40,6 +41,11 @@ export async function POST(req){
       return ok({places:!!env.WAYFOLK_GEOAPIFY_KEY,
         tracking:healthy&&env.WAYFOLK_TRIP_SHARING==="enabled",
         ...(phone?{phone:true}:{}),...(push?{pushKey:push.publicKey}:{})})
+    }
+    if(["routeOn","routeOff","routeStatus"].includes(input.op)){
+      if(input.op==="routeOn"&&!await allowSearch(env.DB,uid,"routeAlert"))return fail(403)
+      const result=await routeAlert(env.DB,uid,input)
+      return result?ok(result):fail(400)
     }
     if(["pushOn","pushOff","pushStatus"].includes(input.op)){
       if(!push&&input.op!=="pushOff")return fail(503)

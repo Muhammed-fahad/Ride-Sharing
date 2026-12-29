@@ -1,5 +1,9 @@
 # Wayfolk · 29 December 2026
 
+## Route alerts and trip recovery
+
+This owner-only Dev change adds direct map selection, driver shortcuts, pickup replies, replacement suggestions, server-confirmed location expiry and one persistent route alert per verified account. The in-app alert works independently of device push. Live GPS remains gated on a healthy scheduler and runtime settings.
+
 ## First visit and repeat journeys
 
 The first visit now explains verification, community membership and approval in three languages. Explore offers scoped repeat and reverse searches, saved destinations and a route-specific recovery panel. The current target remains owner-only Dev.

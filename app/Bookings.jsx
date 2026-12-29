@@ -1,4 +1,6 @@
 "use client"
+import {sendBoard} from "./board-client.js"
+import {soon} from "./schedule.js"
 import React,{useEffect,useState} from "react"
 import {ChevronRight,ShieldCheck,UserRound,MapPin} from "lucide-react"
 import {bookingState,dashboard,isDriver,otherMember} from "./booking-status.js"
@@ -118,6 +120,11 @@ export function PickupUpdates({r,data,busy,act}){
     </div>}
     {latest&&<p role="status">{otherMember(r).name} · {clock(latest.at)} IST<br/><b>{latest.message}</b></p>}
     {previous.length>0&&<details><summary>Earlier updates</summary>{previous.map(item=><p key={item.id}>{clock(item.at)} IST · {item.message}</p>)}</details>}
+    {!r.boardedAt&&<div className="wf-quick-updates" aria-label="Quick pickup messages">
+      {["I’m at the meeting point","Running five minutes late",...(latest?["Got it, thank you"]:[])].map(text=>
+        <button key={text} type="button" className="outline" disabled={busy||wait>0}
+          aria-label={"Send · "+text} onClick={()=>act({op:"signal",id:r.id,message:text},"Update sent")}>{text}</button>)}
+    </div>}
     <details><summary>{r.boardedAt?"Send a private update":"Coordinate pickup"}</summary>
       <label>Private update<select aria-label="Private update" value={message} onChange={e=>setMessage(e.target.value)}>
         <option disabled value="">Choose an update</option>
@@ -143,4 +150,26 @@ export function EndBooking({r,busy,run}){
     <button className="outline" disabled={busy} onClick={()=>setReview(false)}>{listing?"Keep listing":r.status==="Pending"?"Keep response":"Keep booking"}</button>
     <button className="outline danger" disabled={busy} onClick={()=>run(leave?"leave":"cancel")}>Confirm cancellation</button>
   </section>
+}
+
+// A cancellation never reserves another seat. Preview the first other
+// eligible offer and search again on selection to recheck availability.
+export function ReplacementPreview({route,request,offline}){
+  const [message,say]=useState("")
+  useEffect(()=>{
+    if(offline)return
+    let active=true
+    const slot=departure(route)>Date.now()?route:soon()
+    const query={kind:"offer",gid:route.gid,from:route.start,to:route.end,date:slot.date,time:slot.time}
+    say("Checking other rides…")
+    sendBoard({op:"read",query},request).then(board=>{
+      if(!active)return
+      const option=board.rides.find(r=>r.kind==="offer"&&r.p.gid===route.gid&&!r.mine&&!r.joined&&
+        r.id!==route.previous&&r.available>=(route.seats||1)&&departure(r)>Date.now())
+      say(option?"Another option when checked · "+option.vehicle+" · "+clock(departure(option))+" IST · "+
+        (option.cost?"₹"+option.cost+" per seat":"Free"):"No other ride found for your party at this time. Try adjusting your search.")
+    }).catch(()=>{if(active)say("Couldn’t check other rides. Try searching again.")})
+    return ()=>{active=false}
+  },[route,request,offline])
+  return <small role="status">{offline?"Reconnect to check other rides.":message}</small>
 }

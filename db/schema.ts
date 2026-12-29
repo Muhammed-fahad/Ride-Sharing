@@ -50,6 +50,14 @@ export const tripPush = sqliteTable("trip_push", {
   retry: integer("retry").notNull().default(0),
 }, table => [index("push_due").on(table.retry,table.pending)]);
 
+export const routeWatch = sqliteTable("route_watch", {
+  account: text("account").primaryKey(),
+  watchRoute: text("watch_route").notNull(),
+  watchAt: integer("watch_at").notNull(),
+  watchHit: text("watch_hit"),
+  expires: integer("expires").notNull(),
+}, table => [index("route_alerts").on(table.watchRoute,table.watchAt),index("route_expiry").on(table.expires)]);
+
 // Anonymous operational events are committed with domain writes.
 export const eventOutbox = sqliteTable("event_outbox", {
   id: text("id").primaryKey(),

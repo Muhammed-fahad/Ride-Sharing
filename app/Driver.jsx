@@ -204,6 +204,12 @@ export default function Driver({draft,saveDraft,language,live,request,alerts,set
         </div>:<>
         <fieldset>
           <legend className="sr-journey">Driving preferences</legend>
+          {live&&<div className="wf-drive-shortcuts">
+            <button type="button" aria-pressed={near} onClick={()=>{setMode(near?"route":"nearby");setMessage("")}}>
+              {near?"Use a planned route":"Drive without a destination"}
+            </button>
+            {!near&&!road&&<button type="button" disabled={!planned[0]&&!planned[2]} onClick={()=>{setPlanned([...planned].reverse());setMessage("")}}>Reverse stops</button>}
+          </div>}
           {live&&<label>Matching mode<select value={mode} onChange={e=>{setMode(e.target.value);setMessage("")}}>
             <option value="route">Planned route</option><option value="road">Car route with detours</option><option value="nearby">Nearby · no destination</option></select></label>}
           {near?<><p>Wayfolk uses GPS to send your rounded area (about 1 km precision) to the server while Drive is visible. Go offline or leave Drive to stop. Only opted-in requests in {context} for the next hour are shown. Riders never receive your search location.</p>

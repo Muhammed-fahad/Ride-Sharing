@@ -30,3 +30,10 @@
 .wf-steps{grid-template-columns:1fr 1.18fr .88fr 1fr 1.17fr}
 .wf-steps li{font-size:clamp(10px,2.75vw,11px);letter-spacing:-.2px}
 @media(max-width:405px){.wf-steps{grid-template-columns:1fr}.wf-steps li{font-size:13px}}
+.wf-trip-help,.wf-trip-sync{display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;padding:10px 14px;border-radius:14px;margin:10px 0}
+.wf-trip-help{background:#fff4f3;color:#74313c}
+.wf-trip-help a{display:inline-flex;align-items:center;min-height:44px;color:#971b2b;font-weight:700}
+.wf-trip-help small{flex:1 1 180px;line-height:1.45}
+.wf-trip-sync{background:#e9f7f1;color:#155641;font-size:.88rem}
+.wf-trip-sync span{font-weight:600}
+.wf-trip-sync[data-stale=true]{background:#fff2dc;color:#76430d}

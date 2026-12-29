@@ -63,6 +63,13 @@ export function SafetyCenter({data:{trust={}},act,busy}){
   </details>
 }
 
+export function TripHelp(){
+  return <div className="wf-trip-help">
+    <a href="tel:112">SOS · Dial 112 in India</a>
+    <small>Opens your dialler. Wayfolk does not monitor emergencies.</small>
+  </div>
+}
+
 export function SafetyRide({r,data,busy,act}){
   const confirmed=r.parentRide&&r.status==="Confirmed"&&(r.mine||r.joined)
   const share=data.trust?.sharing.find(t=>t.rideId===r.id)
@@ -70,8 +77,7 @@ export function SafetyRide({r,data,busy,act}){
   return <section className="wf-safety">
 
     {confirmed&&!r.finishedAt&&<>
-      <a href="tel:112">SOS · Dial 112 in India</a>
-      <p>Opens your dialler. Wayfolk does not monitor emergencies.</p>
+      <b>Trusted contact</b>
       {share?<button disabled={busy} className="outline" onClick={()=>act({op:"stopShare",ref:share.id},"Sharing stopped")}>Stop sharing trip</button>:
         <details><summary>Share with a trusted contact</summary>
           <p>Ask them for a code from My rides → Safety. They’ll see stops, time and status until the trip ends or for up to 24 hours. GPS and member details stay private.</p>

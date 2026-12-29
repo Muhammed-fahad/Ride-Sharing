@@ -8,7 +8,7 @@ const live=(s,r,now)=>r?.parentRide&&r.status==="Confirmed"&&!r.archived&&!r.fin
 const requireOk=(value,message="This action is unavailable.")=>{if(!value)throw Error(message)}
 const uuid=()=>crypto.randomUUID()
 const paired=(r,u,v)=>r.owner===u&&r.guest===v||r.owner===v&&r.guest===u
-export const signals=["I’m at the meeting point","Running five minutes late","Please wait in a public place","I can’t find the pickup point"]
+export const signals=["I’m at the meeting point","Running five minutes late","Please wait in a public place","I can’t find the pickup point","Got it, thank you","Please stop at the next safe place"]
 export const safetyOps=["applyDriver","reviewDriver","rateTrip","blockMember","unblock","signal","contactCode","shareTrip","stopShare","deleteAccount"]
 export const blocked=(s,u,v)=>(s.trust||[]).some(t=>t.kind==="block"&&
   ((t.user===u&&t.target===v)||(t.user===v&&t.target===u)))
@@ -72,7 +72,7 @@ export function trustIndex(s,u,now){
 export function trustView(s,u,safety,now){
   if(!s.trust?.length)return {}
   const reviews=[],blocks=[],sharing=[],following=[]
-  let contactCode
+  let contactCode,signalUntil
   for(const t of s.trust){
     if(t.kind==="driver"&&(t.user===u||safety)){
       const mine=t.user===u
@@ -81,6 +81,7 @@ export function trustView(s,u,safety,now){
         ...(!mine?{name:s.users[t.user]?.name}:{})})
     }
     if(t.kind==="block"&&t.user===u)blocks.push({id:t.id,created:t.created})
+    if(t.kind==="signal"&&t.user===u&&t.expires>now)signalUntil=t.expires
     if(t.kind==="contact"&&t.user===u&&t.expires>now)contactCode={code:t.code,expires:t.expires}
     if(t.kind!=="share"||t.expires<=now||![t.user,t.target].includes(u))continue
     const r=s.rides.find(x=>x.id===t.rideId)
@@ -89,7 +90,7 @@ export function trustView(s,u,safety,now){
     else following.push({id:t.id,start:r.start,end:r.end,date:r.date,time:r.time,expires:t.expires,
       stage:r.boardedAt?"In progress":r.arrivedAt?"At pickup":"Confirmed"})
   }
-  return {trust:{reviews,blocks,sharing,following,contactCode}}
+  return {trust:{reviews,blocks,sharing,following,contactCode,...(signalUntil?{signalUntil}:{})}}
 }
 
 function closeBookings(s,predicate){

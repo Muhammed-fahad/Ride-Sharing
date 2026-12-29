@@ -67,20 +67,34 @@ export function BookingHeader({r,now}){
 }
 
 export function PickupUpdates({r,data,busy,act}){
-  const latest=data.me?.activity?.find(a=>a.bookingId===r.id&&signals.includes(a.message))
+  const updates=(data.me?.activity||[]).filter(a=>a.bookingId===r.id&&signals.includes(a.message)).slice(0,3)
+  const [latest,...previous]=updates
+  const [now,tick]=useState(Date.now)
+  const until=data.trust?.signalUntil||0
+  useEffect(()=>{
+    if(!until)return
+    tick(Date.now())
+    const timer=setInterval(()=>{
+      tick(Date.now())
+      if(Date.now()>=until)clearInterval(timer)
+    },1000)
+    return ()=>clearInterval(timer)
+  },[until])
+  const wait=Math.max(0,Math.ceil((until-now)/1000))
   const [message,setMessage]=useState("")
   if(!otherMember(r)||r.finishedAt||Date.now()>=departure(r)+r.durationMinutes*60000)return null
   return <section className="wf-pickup">
     {latest&&<p role="status">{otherMember(r).name} · {clock(latest.at)} IST<br/><b>{latest.message}</b></p>}
+    {previous.length>0&&<details><summary>Earlier updates</summary>{previous.map(item=><p key={item.id}>{clock(item.at)} IST · {item.message}</p>)}</details>}
     <details><summary>{r.boardedAt?"Send a private update":"Coordinate pickup"}</summary>
       <label>Private update<select aria-label="Private update" value={message} onChange={e=>setMessage(e.target.value)}>
         <option disabled value="">Choose an update</option>
         {signals.map(m=><option key={m}>{m}</option>)}
       </select></label>
-      <button type="button" className="outline" disabled={busy||!message} onClick={async()=>{
+      <button type="button" className="outline" disabled={busy||!message||wait>0} onClick={async()=>{
         if(await act({op:"signal",id:r.id,message},"Update sent"))setMessage("")
       }}>Send update</button>
-      <small>Shared only with the other member. Wait 30 seconds between updates.</small>
+      <small>{wait?"Next update in "+wait+" s":"Only the other member receives this update. Wait 30 seconds between messages."}</small>
     </details>
   </section>
 }

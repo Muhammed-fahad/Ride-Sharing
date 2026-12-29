@@ -10,7 +10,7 @@ import {departure} from "./model.js"
 export default function TripSharing({ride,request}){
   const driver=ride.kind==="offer"?ride.mine:ride.joined
   const [phone,setPhone]=useState(false)
-  const [enabled,allow]=useState(false),[active,set]=useState(false)
+  const [enabled,allow]=useState(null),[active,set]=useState(false)
   const [message,say]=useState(""),[point,mark]=useState(null)
   const [routeConsent,consent]=useState(false)
   const [canRoute,permit]=useState(false)
@@ -18,7 +18,7 @@ export default function TripSharing({ride,request}){
   const start=departure(ride),end=start+ride.durationMinutes*60000
   useEffect(()=>{
     let mounted=true
-    mapsCall(request,{op:"capabilities"}).then(c=>{if(mounted){allow(c.tracking);setPhone(c.phone===true)}}).catch(()=>{})
+    mapsCall(request,{op:"capabilities"}).then(c=>{if(mounted){allow(c.tracking===true);setPhone(c.phone===true)}}).catch(()=>{if(mounted)allow(false)})
     return ()=>{mounted=false}
   },[request])
   useEffect(()=>{
@@ -34,6 +34,7 @@ export default function TripSharing({ride,request}){
       revoke()
       document.removeEventListener("visibilitychange",hidden)
       window.removeEventListener("pagehide",stop)
+      window.removeEventListener("offline",fail)
     }
     function stop(){
       finish();mark(null);set(false);consent(false)
@@ -77,15 +78,19 @@ export default function TripSharing({ride,request}){
         },fail)
       }catch{fail()}
     }
-    if(document.hidden||Date.now()<start-900000||Date.now()>=end){fail();return}
+    if(!navigator.onLine||document.hidden||Date.now()<start-900000||Date.now()>=end){fail();return}
     document.addEventListener("visibilitychange",hidden)
     window.addEventListener("pagehide",stop)
+    window.addEventListener("offline",fail)
     deadline=setTimeout(stop,end-Date.now())
     if(driver)begin()
     else watch()
     return finish
   },[active,driver,end,id,request,start,routeConsent])
-  if(!enabled)return null
+  if(!enabled)return <div className="wf-share">
+    <small role="status">{enabled===null?"Checking live location availability…":"Live location unavailable. Use private updates to coordinate."}</small>
+    {driver&&phone&&<PhoneControl request={request} id={id} disconnectOnly/>}
+  </div>
   return <div className="wf-share">
     <small>{driver?"Share rounded GPS with this confirmed passenger. Wayfolk stores the latest fix for up to 45 seconds of viewing. Map tiles can reveal the area to OpenStreetMap. Start while parked.":"With driver consent, watching sends rounded locations and stop pins to Geoapify for car ETA and route checks."} Available from 15 minutes before pickup until scheduled arrival. Leaving this view stops browser updates.</small>
     {driver&&!active&&ride.vehicle==="Car"&&ride.pins?.some(Boolean)&&<label><input type="checkbox" checked={routeConsent} onChange={e=>consent(e.target.checked)}/> Allow passenger ETA and route checks for this session. Geoapify receives rounded locations and stop pins while the passenger watches.</label>}

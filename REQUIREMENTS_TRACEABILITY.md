@@ -213,3 +213,11 @@ These items remain open. Each row identifies the milestone responsible for exten
 | Plan a drive | Selected pickup window and vehicle filter. Full and intermediate routes identified. | sprint14.test.mjs covers tomorrow, vehicle mismatch and pickup window. | Named stops require travel order. |
 | Find nearby riders | Rank opted-in requests by 1, 2 or 5 km band before limiting results. Hide expired responses. | sprint14.test.mjs covers ranking, scope, expiry and privacy. community-booking.browser.mjs checks dashboard, ignore, restore and alerts. | Rounded area only. Foreground sessions end after 30 minutes. |
 | Assess a car detour | Estimated first leg from route start and additional minutes. | maps.test.mjs and sprint14.test.mjs exercise leg validation, rounding and consent. | Optional provider metrics. No live ETA. Real-device two-person verification and scheduled cleanup remain open. |
+
+## Sprint 25 · Trip coordination and safety
+
+| Journey | Implementation | Verification | Boundary |
+|---|---|---|---|
+| Recover booking updates | Foreground polling every six seconds, last successful check, retry without resubmission. Stale pickup codes hidden and progress paused on refresh failure. | community-booking.browser.mjs simulates a 503 and retry. | No delivery guarantee in the background. |
+| Coordinate privately | Three recent incoming presets per booking, acknowledgement, stop request and sender cooldown. | sprint15.test.mjs checks scope and throttling. Browser flow checks two-way updates. | Presets only. An acknowledgement is manually sent. |
+| Get help and stop GPS | Dialler link above progress, explicit unavailable state, stop browser sharing on disconnect. | Browser scenarios check the link during failure, simulated GPS, offline event and revocation. | No automatic emergency dispatch. Failed revocations rely on server expiry. Hosted cleanup heartbeat absent, sharing stays disabled. Two-person physical trial pending. |

@@ -1,7 +1,7 @@
 "use client";
 import {soon} from "./schedule.js"
 import {coarsePoint} from "./geo.js"
-import {SafetyCenter,SafetyRide,DeleteAccount} from "./Safety.jsx"
+import {SafetyCenter,SafetyRide,TripHelp,DeleteAccount} from "./Safety.jsx"
 import {restoreDemoPins} from "./demo-pins.js"
 import {routeSuggestion} from "./stop-input.js"
 import {pickupLandmarks} from "./landmarks.js"
@@ -450,6 +450,8 @@ export default function Page() {
       return () => clearTimeout(t);
     }
   }, [msg]);
+  const [syncState,setSyncState]=useState(null)
+  const refreshTrip=useRef(null)
   const watching=modal==="ride"&&selected&&!selected.finishedAt&&(selected.status==="Pending"||selected.parentRide&&selected.status==="Confirmed")?selected.id:null
   const authLost=React.useEffectEvent(requireMobile)
   const leaveDrive=React.useEffectEvent(exitDrive)
@@ -477,6 +479,7 @@ export default function Page() {
       offlineTimer=setTimeout(endOutage,30000)
     }
     function reconnect(){
+      if(watching&&!online){refresh();return}
       if(!networkPaused||document.hidden||!navigator.onLine)return
       clearTimeout(offlineTimer)
       if(Date.now()>=resumeBy)return endOutage()
@@ -506,7 +509,10 @@ export default function Page() {
         if(disposed||lock.current||session!==generation)return
         if(watching){
           const trip=d.rides.find(r=>r.id===watching&&["Pending","Confirmed"].includes(r.status))
-          if(trip)R(trip)
+          if(trip){
+            R(trip)
+            setSyncState({id:watching,at:Date.now()})
+          }
           else {R(null);B("");N("This booking is no longer available.")}
         }
         const next=groups(d.me).findIndex(g=>g.gid===member?.gid)
@@ -518,6 +524,10 @@ export default function Page() {
         }
       }catch{
         if(!disposed&&session===generation){
+          if(watching&&selected.status==="Confirmed"){
+            setSyncState(old=>({id:watching,failed:true,at:old?.id===watching?old.at:null}))
+            return
+          }
           if(online){
             const delay=retryDelay(++attempt,failure)
             if(delay!==null){
@@ -537,6 +547,7 @@ export default function Page() {
     const expiry=Number.isFinite(deadline) && deadline>Date.now() && setTimeout(refresh,Math.min(2147483647,Math.max(100,deadline-Date.now()+100)))
     window.addEventListener("offline",disconnect)
     window.addEventListener("online",reconnect)
+    if(watching)refreshTrip.current=refresh
     if(online&&firstRead.current){firstRead.current=false;refresh()}
     const immediate=rides.some(r=>r.mine&&r.instant&&!r.past&&!r.fullyBooked)
     const interval=setInterval(refresh,watching?6000:activeQuery?.mode==="road"?30000:online||immediate?5000:30000)
@@ -546,6 +557,7 @@ export default function Page() {
     window.addEventListener('storage',refresh)
     return ()=>{
       disposed=true
+      if(refreshTrip.current===refresh)refreshTrip.current=null
       clearTimeout(offlineTimer)
       clearTimeout(retryTimer)
       clearTimeout(expiry)
@@ -575,6 +587,7 @@ export default function Page() {
  const hiddenMatches=search&&!mine&&!active.length&&!choices.length&&rides.some(r=>!r.mine&&!r.joined&&r.kind===tab&&departure(r)>Date.now())
  const calendarDay=when?new Date(when+'T12:00:00Z').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}):'Choose date'
   function details(r) {
+    setSyncState(null)
     R({...r,query:activeQuery});
     open("ride");
   }
@@ -1058,7 +1071,7 @@ export default function Page() {
             {live&&me&&modal==="profile"&&<DeleteAccount {...{act,busy}}/>}
             {modal==="ride"&&networkNotice}
             {modal === "ride" && selected && (
-              <Ride key={selected.id} request={live?channel.current:null} {...{data,live,language}} busy={busy||!!networkNotice} r={selected} act={act} from={selected.pickup||selected.start} to={selected.drop||selected.end} />
+              <Ride key={selected.id} sync={live&&watching&&syncState?.id===watching?syncState:null} retry={()=>refreshTrip.current?.()} offline={offline} request={live?channel.current:null} {...{data,live,language}} busy={busy||!!networkNotice} r={selected} act={act} from={selected.pickup||selected.start} to={selected.drop||selected.end} />
             )}
             {modal==="ride"&&recovery}
             {error && <p role="alert">{error}</p>}
@@ -1083,7 +1096,7 @@ function StopNote({ride:r}) {
     {r.detourMinutes==null?"Detour unknown":r.detourMinutes===0?"No detour":r.detourMinutes+" extra min included"}
   </small>
 }
-function Ride({ request, r, act, from, to, data, live, busy, language }) {
+function Ride({ request, r, sync, retry, offline, act, from, to, data, live, busy, language }) {
 
   const [now,setNow]=useState(Date.now)
   const [responseVehicle,setResponseVehicle]=useState(r.query?.vehicle==="Bike"?"Bike":"Car")
@@ -1126,18 +1139,26 @@ function Ride({ request, r, act, from, to, data, live, busy, language }) {
   return (
     <>
       <BookingHeader r={r} now={now}/>
+      {live&&phase&&!r.finishedAt&&<>
+        <TripHelp/>
+        <section className="wf-trip-sync" data-stale={!!sync?.failed||offline} aria-label="Booking connection">
+          <span role="status">{offline?"Offline · Booking updates paused":sync?.failed?"Booking may be out of date":"Checking booking every 6 seconds"}</span>
+          {sync?.at&&<small>Last checked at {new Date(sync.at).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})} IST</small>}
+          {sync?.failed&&!offline&&<button className="outline" disabled={busy} onClick={retry}>Retry update</button>}
+        </section>
+      </>}
       <StopNote ride={r}/>
       {phase&&<section className="wf-progress" aria-label="Trip progress">
         <strong lang={language} role="status">{translate(language,phase.label)}</strong>
         {phase.hint&&<p>{phase.hint}</p>}
-        {driver&&phase.label==="At pickup"&&r.pickupCode&&<p>Pickup code <strong data-testid="pickup-code">{r.pickupCode}</strong> · valid until {new Date(pickupDeadline(r,departure(r))).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})} IST</p>}
+        {driver&&!sync?.failed&&(!live||!offline)&&phase.label==="At pickup"&&r.pickupCode&&<p>Pickup code <strong data-testid="pickup-code">{r.pickupCode}</strong> · valid until {new Date(pickupDeadline(r,departure(r))).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})} IST</p>}
         {phase.op==="board"&&<label>Pickup code<input inputMode="numeric" autoComplete="off" maxLength={6} value={pickupCode} onChange={e=>setPickupCode(e.target.value.replace(/\D/g,""))}/></label>}
         {phase.op==="board"&&r.codeAttempts>0&&<p role="alert">Code did not match. {maxAttempts-r.codeAttempts} attempts left.</p>}
         {canReportAbsence(r,driver,now,departure(r))&&<button type="button" className="outline" disabled={busy} onClick={()=>{if(window.confirm("End this booking because the other member did not arrive?"))run("noShow")}}>Report missed pickup</button>}
-        {phase.op&&<button type="button" className="primary" disabled={busy||(phase.op==="board"&&pickupCode.length!==6)} onClick={()=>run(phase.op)}>{phase.button}</button>}
+        {phase.op&&<button type="button" className="primary" disabled={busy||sync?.failed||(phase.op==="board"&&pickupCode.length!==6)} onClick={()=>run(phase.op)}>{phase.button}</button>}
         {r.finishedAt&&!r.noShowAt&&<p>Completed at {new Date(r.finishedAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</p>}
       </section>}
-      {live&&<PickupUpdates {...{r,data,busy,act}}/>}
+      {live&&<PickupUpdates {...{r,data,act}} busy={busy||sync?.failed}/>}
       <JourneySummary ride={r} from={r.from||from} to={r.to||to}/>
       {r.via&&<details><summary>Intermediate stops</summary>
         {[r.via,r.via2].filter(Boolean).map(stop=><p key={stop}>{stop} · {stopTime(r,stop)||"Time unconfirmed"}</p>)}

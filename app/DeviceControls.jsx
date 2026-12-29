@@ -55,7 +55,7 @@ export function PushControl({request}){
   </>
 }
 
-export function PhoneControl({request,id,routeConsent}){
+export function PhoneControl({request,id,routeConsent,disconnectOnly=false}){
   const [code,setCode]=useState("")
   const [message,say]=useState("")
   const [busy,setBusy]=useState(false)
@@ -86,9 +86,10 @@ export function PhoneControl({request,id,routeConsent}){
     finally{setBusy(false)}
   }
   return <details>
-    <summary>Share while the phone is locked</summary>
+    <summary>{disconnectOnly?"Manage companion connection":"Share while the phone is locked"}</summary>
+    {!disconnectOnly&&<>
     <small>Use the Wayfolk companion while parked. A new code replaces the previous session. This keeps sharing with this passenger after leaving this page. Stop here or in the companion.</small>
-    <button type="button" disabled={busy} onClick={()=>run("pair")}>Pair phone</button>
+    <button type="button" disabled={busy} onClick={()=>run("pair")}>Pair phone</button></>}
     {code&&<p>Enter in your companion within two minutes. Never send this to another person. <strong>{code.match(/.{4}/g).join(" ")}</strong></p>}
     <button type="button" disabled={busy} onClick={()=>run("disconnect")}>Disconnect phone</button>
     <small role="status">{message}</small>

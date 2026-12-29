@@ -191,7 +191,7 @@ export function safetyAction(s,u,a,r,safety,visible,now=Date.now()){
       requireOk(!rows.some(t=>t.kind==="signal"&&own(t)&&t.expires>now),"Wait 30 seconds before sending another update.")
       add({kind:"signal",expires:now+30000})
       const person=s.users[peer]
-      person.activity=[{id:uuid(),message:a.message,at:now,route:r.start+" → "+r.end,date:r.date,time:r.time},...(person.activity||[])].slice(0,30)
+      person.activity=[{id:uuid(),bookingId:r.id,message:a.message,at:now,route:r.start+" → "+r.end,date:r.date,time:r.time},...(person.activity||[])].slice(0,30)
       break
     }
     case "contactCode":

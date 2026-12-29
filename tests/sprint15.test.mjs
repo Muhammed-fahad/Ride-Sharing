@@ -89,6 +89,7 @@ test("preset updates throttle, a block closes both sides and releases occupancy"
   assert.throws(()=>run("guest",{...a,message:"contact me"}))
   run("guest",a)
   assert.equal(s.users.driver.activity[0].message,signals[0])
+  assert.equal(s.users.driver.activity[0].bookingId,"trip")
   assert.throws(()=>run("guest",a))
   assert.throws(()=>run("friend",{op:"blockMember",id:"trip"}))
   run("guest",{op:"blockMember",id:"trip"})

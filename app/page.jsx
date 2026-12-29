@@ -27,6 +27,8 @@ import { stopTime } from "./timetable.js"
 import {boardSession} from "./board-session.js"
 import { sendBoard } from "./board-client.js"
 
+import {isDriver} from "./booking-status.js"
+import {MyTrips,BookingHeader,PickupUpdates,EndBooking} from "./Bookings.jsx"
 import MatchCard,{detourText} from "./MatchCard.jsx"
 import {adjacentWindows,comparePickup} from "./match-order.js"
 import {discover} from "./feed.js"
@@ -59,7 +61,6 @@ import {
   places,
   groups,
   current,
-  area,
   examples,
 
 
@@ -174,6 +175,7 @@ function demo() {
 }
 export default function Page() {
   const [pending,setPending]=useState([])
+  const [replacement,setReplacement]=useState(null)
   const [notice,setNotice]=useState("")
   const [drive,setDrive]=useState(false)
   const [online,setAvailable]=useState(false)
@@ -318,6 +320,7 @@ export default function Page() {
     open("profile");
   }
   function requireMobile(){
+    setReplacement(null)
     setAlertGroups(new Set())
     exitDrive();setPending([]);setNotice("")
     R(null);N("");L(false);I("0");D({me:null,rides:[]})
@@ -360,12 +363,12 @@ export default function Page() {
         d = view(s, user, user === "0",demoReviewer(user),a.query);
       }
       if(switching)try{sessionStorage.setItem('wayfolk-board',real?'live':'demo')}catch{}
-      if(switching){leaveSoon();setAlertGroups(new Set());setEntry(false);setRecheck(false)}
+      if(switching){setReplacement(null);leaveSoon();setAlertGroups(new Set());setEntry(false);setRecheck(false)}
       L(real);
       I(user);
       if(explicitSearch)searchOutcome(d.rides)
       D(d);
-      const updated=progressOps.includes(a.op)&&d.rides.find(r=>r.id===a.id)
+      const updated=(progressOps.includes(a.op)||a.op==="signal")&&d.rides.find(r=>r.id===a.id)
       if(updated)R(updated)
       else {R(null);B("")}
       const gs = groups(d.me);
@@ -390,6 +393,11 @@ export default function Page() {
 
       }
       }
+      if(["cancel","leave"].includes(a.op)&&selected?.id===a.id){
+        const r=selected
+        setReplacement((r.joined||r.status==="Confirmed")&&!isDriver(r)&&gs.some(g=>g.gid===r.p.gid)?
+          {gid:r.p.gid,start:r.start,end:r.end,date:r.date,time:r.time}:null)
+      }else if(["join","post","approve"].includes(a.op))setReplacement(null)
       if (a.op === "join") {exitDrive();M(true)}
       if (a.op === "post") {
         const index=gs.findIndex(g=>g.gid===a.activeId);
@@ -442,7 +450,7 @@ export default function Page() {
       return () => clearTimeout(t);
     }
   }, [msg]);
-  const watching=modal==="ride"&&selected?.parentRide&&selected.status==="Confirmed"&&!selected.finishedAt?selected.id:null
+  const watching=modal==="ride"&&selected&&!selected.finishedAt&&(selected.status==="Pending"||selected.parentRide&&selected.status==="Confirmed")?selected.id:null
   const authLost=React.useEffectEvent(requireMobile)
   const leaveDrive=React.useEffectEvent(exitDrive)
   const endSession=React.useEffectEvent(()=>setOnline(false))
@@ -497,7 +505,7 @@ export default function Page() {
         }else d=view(demo(),id,id==='0',demoReviewer(id),activeQuery)
         if(disposed||lock.current||session!==generation)return
         if(watching){
-          const trip=d.rides.find(r=>r.id===watching&&r.status==="Confirmed")
+          const trip=d.rides.find(r=>r.id===watching&&["Pending","Confirmed"].includes(r.status))
           if(trip)R(trip)
           else {R(null);B("");N("This booking is no longer available.")}
         }
@@ -871,6 +879,17 @@ export default function Page() {
                 </button>
               </div>
             )}
+            {mine&&replacement&&list.some(g=>g.gid===replacement.gid)&&<section className="wf-rebook">
+              <b>Need another ride?</b><span>{replacement.start} → {replacement.end}</span>
+              <button className="outline" onClick={()=>{
+                choose(list.findIndex(g=>g.gid===replacement.gid))
+                F(replacement.start);O(replacement.end)
+                const slot=departure(replacement)>Date.now()?replacement:soon()
+                W(slot.date);setPickupTime(slot.time);setReplacement(null);window.scrollTo(0,0)
+              }}>Review another search</button>
+              <button onClick={()=>setReplacement(null)}>Dismiss</button>
+            </section>}
+            {mine&&<MyTrips rides={active} details={details} date={date} time={time}/>}
             {mine&&live&&<TripAlerts request={channel.current} activity={me.activity}/>}
             {mine&&me.activity?.length>0&&<section className="activity" aria-label="Ride updates">
               <div className="row"><b>Ride updates</b><button onClick={()=>act({op:"clearActivity",ids:me.activity.map(x=>x.id)})}>Dismiss updates</button></div>
@@ -896,27 +915,9 @@ export default function Page() {
                 {tab==="offer"&&<option value="price">Lowest share</option>}
               </select></label>}
             </div>}
-            <section className="grid rides"  aria-label={mine?"My rides":tab==="offer"?"Available rides":"Ride requests"}>
-              {active.map((r,i)=>{
-                if(!mine)return <MatchCard key={r.id} ride={r} query={query} time={time} onOpen={()=>details(r)}/>
-                const phase=progress(r,r.kind==="offer"?r.mine:r.joined,Date.now(),departure(r))
-                const status=phase?.label??(r.past?(r.status==="Expired"?"Expired":"Departed"):r.status||(r.fullyBooked?"Booked":r.partlyBooked?"Partly booked":"Open"))
-                return <button className="trip" key={r.id} onClick={()=>details(r)}>
-                  <div className="trip-time"><b>{time(r.time)}</b><span>{date(r.date)} · {r.durationMinutes} min</span><b>{r.cost?"₹"+r.cost:"Free"}</b></div>
-                  {r.pickupMetres!=null&&<small className="stop-note">About {Math.round(r.pickupMetres/100)*100 || "<100"} m to pickup</small>}
-                  <StopNote ride={r}/>
-                  <div className="path">
-                    <div>{r.from||r.pickup||r.start}</div>
-                    <div>{r.to||r.drop||r.end}</div>
-                  </div>
-                  <div className="person">
-                    <span className={"avatar a"+(i%4)}>{initials(r.p)}</span>
-                    <div><b>{r.p.name}</b><small>{r.p.co} · {r.vehicle}{r.available>1?" · "+r.available+" seats":""}{r.instant?" · Ready now":""}{r.foldingSpace?" · Driver reports room for a folded wheelchair":""}</small></div>
-                    <span className="relation">{mine?(r.mine?(r.kind==="offer"?"Offer":"Request"):"Response")+" · ":""}{status}</span>
-                  </div>
-                </button>
-              })}
-            </section>
+            {!mine&&<section className="grid rides" aria-label={tab==="offer"?"Available rides":"Ride requests"}>
+              {active.map(r=><MatchCard key={r.id} ride={r} query={query} time={time} onOpen={()=>details(r)}/>)}
+            </section>}
             {(mine||search) && !looking && !active.length && !choices.length && (
               <section className="empty">
                 <MapPinned />
@@ -1057,7 +1058,7 @@ export default function Page() {
             {live&&me&&modal==="profile"&&<DeleteAccount {...{act,busy}}/>}
             {modal==="ride"&&networkNotice}
             {modal === "ride" && selected && (
-              <Ride request={live?channel.current:null} {...{data,live,language}} busy={busy||!!networkNotice} r={selected} act={act} from={selected.pickup||selected.start} to={selected.drop||selected.end} />
+              <Ride key={selected.id} request={live?channel.current:null} {...{data,live,language}} busy={busy||!!networkNotice} r={selected} act={act} from={selected.pickup||selected.start} to={selected.drop||selected.end} />
             )}
             {modal==="ride"&&recovery}
             {error && <p role="alert">{error}</p>}
@@ -1083,12 +1084,12 @@ function StopNote({ride:r}) {
   </small>
 }
 function Ride({ request, r, act, from, to, data, live, busy, language }) {
-  const [cancel, C] = useState(false);
+
   const [now,setNow]=useState(Date.now)
   const [responseVehicle,setResponseVehicle]=useState("Car")
   const [seats,setSeats]=useState(1)
   const [pickupCode,setPickupCode]=useState("")
-  const driver=r.kind==="offer"?r.mine:r.joined
+  const driver=isDriver(r)
   const phase=progress(r,driver,now,departure(r))
   const needsTimer=!!phase&&!r.finishedAt
   useEffect(()=>{
@@ -1099,7 +1100,8 @@ function Ride({ request, r, act, from, to, data, live, busy, language }) {
   const [elapsed, setElapsed] = useState(false)
   useEffect(() => {
     if (r.past) return
-    const deadline = r.pendingUntil ?? departure(r)
+    const deadline = r.status==="Pending"?r.pendingUntil:departure(r)
+    setElapsed(false)
     function checkTime() {
       if (Date.now() >= deadline) setElapsed(true)
     }
@@ -1116,22 +1118,13 @@ function Ride({ request, r, act, from, to, data, live, busy, language }) {
     if(op==="board")setPickupCode("")
     act(
       { op, id: r.id, from, to, revision:r.revision, ...(op==="join"?{seats,vehicle:responseVehicle}:{}), ...(op==="board"?{pickupCode}:{}) },
-      op === "join" ? "Sent for approval · Check My rides" : op==="approve"?"Booking approved · Check My rides":"Ride updated",
+      op === "join" ? "Sent for approval · Check My rides" : op==="approve"?"Booking approved · Check My rides":op==="leave"?(r.joined?"Withdrawal recorded":"Response declined"):op==="cancel"?(r.parentRide?"Booking cancelled":"Listing closed"):"Ride updated",
     );
   }
   return (
     <>
-      <h2>{r.kind === "offer" ? "Ride offer" : "Ride request"}</h2>
-      <div className="person"><span className="avatar">{initials(r.p)}</span><div><b>{r.p.name}</b><small>{r.p.co} · {r.vehicle}{r.available>1?" · "+r.available+" seats":""}{r.instant?" · Ready now":""}{r.foldingSpace?" · Driver reports room for a folded wheelchair":""}</small></div><span className="relation">{r.reviewed?"Driver documents reviewed":"Membership only · Identity unverified"}</span></div>
+      <BookingHeader r={r} now={now}/>
       <StopNote ride={r}/>
-                  <div className="path">
-        <div>{r.start}</div>
-        {r.via && <div>{r.via} <small>{stopTime(r,r.via)}</small></div>}
-        {r.via2 && <div>{r.via2} <small>{stopTime(r,r.via2)}</small></div>}
-        <div>{r.end}</div>
-      </div>
-      <StopMap ride={r}/>
-      {live&&r.pins?.some(Boolean)&&(r.mine||r.status==="Confirmed")&&<StreetMap key={r.id} points={r.pins} request={request}/>}
       {phase&&<section className="wf-progress" aria-label="Trip progress">
         <strong lang={language} role="status">{translate(language,phase.label)}</strong>
         {phase.hint&&<p>{phase.hint}</p>}
@@ -1142,6 +1135,13 @@ function Ride({ request, r, act, from, to, data, live, busy, language }) {
         {phase.op&&<button type="button" className="primary" disabled={busy||(phase.op==="board"&&pickupCode.length!==6)} onClick={()=>run(phase.op)}>{phase.button}</button>}
         {r.finishedAt&&!r.noShowAt&&<p>Completed at {new Date(r.finishedAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</p>}
       </section>}
+      {live&&<PickupUpdates {...{r,data,busy,act}}/>}
+      <JourneySummary ride={r} from={r.from||from} to={r.to||to}/>
+      {r.via&&<details><summary>Intermediate stops</summary>
+        {[r.via,r.via2].filter(Boolean).map(stop=><p key={stop}>{stop} · {stopTime(r,stop)||"Time unconfirmed"}</p>)}
+      </details>}
+      <StopMap ride={r}/>
+      {live&&r.pins?.some(Boolean)&&(r.mine||r.status==="Confirmed")&&<StreetMap key={r.id} points={r.pins} request={request}/>}
       {live&&!r.finishedAt&&r.status==="Confirmed"&&r.parentRide&&(r.mine||r.joined)&&<TripSharing key={"sharing-"+r.id} ride={r} request={request}/>}
       {live&&!r.finishedAt&&r.status==="Confirmed"&&(r.mine||r.joined)&&r.pins?.some(Boolean)&&
         <div className="wf-share"><small>Open directions while parked. Google Maps receives the selected public pin.</small>
@@ -1149,27 +1149,15 @@ function Ride({ request, r, act, from, to, data, live, busy, language }) {
             onClick={()=>window.open(navigationUrl(pin,r.vehicle),"_blank","noopener,noreferrer")}>
             Directions to {i===0?"pickup":i===r.pins.length-1?"destination":"stop "+i}</button>)}
         </div>}
-      <JourneySummary ride={r} from={r.from||from} to={r.to||to}/>
       {r.kind==="offer" && <RoadEstimate ride={r} live={live}/>}
       <dl className="facts">
-        <div><dt>Meet at origin</dt><dd>{r.point||"Shared after approval"}</dd></div>
+        {r.mine&&!r.parentRide&&<div><dt>Meeting point</dt><dd>{r.point}</dd></div>}
         <div><dt>Visible to</dt><dd>{r.p.co} only</dd></div>
       </dl>
       {r.seats&&r.kind==="offer"&&<p>{r.seats} passenger seat{r.seats>1?"s":""} · ₹{r.cost*r.seats} total</p>}
       {!r.mine&&!r.joined&&<small>Wayfolk charges no fees or cancellation penalty. Agree on any shared cost before travelling.</small>}
       {r.capacity>1&&<p>{r.capacity} passenger seats per leg</p>}
       {r.status==="Pending" && <p role="status">Awaiting approval until {new Date(r.pendingUntil).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})} IST. No seat is reserved until approval.</p>}
-      {r.peer && (
-        <p>
-          <b>
-            {phase?.label||(r.past && r.status==="Pending"?"Expired":r.status)} · {r.peer.name}
-          </b>
-          <br />
-          {r.peer.co} · {area(r.peer)}
-          <br />
-          {r.from} to {r.to}
-        </p>
-      )}
       {r.boardedAt?null:r.past||elapsed?(phase?null:<p>Departure time has passed. This record is read-only.</p>):<>
       {!r.mine && !r.joined && (
         <>
@@ -1198,20 +1186,7 @@ function Ride({ request, r, act, from, to, data, live, busy, language }) {
           Accept response
         </button>
       )}
-      {(r.joined || (r.mine && r.status === "Pending")) && (
-        <button className="outline" onClick={() => run("leave")}>
-          {r.joined ? "Withdraw from ride" : "Decline response"}
-        </button>
-      )}
-      {r.mine && !r.parentRide && (r.partlyBooked||r.fullyBooked) && <p>Closing this listing stops new requests. Manage confirmed bookings separately in My rides.</p>}
-      {r.mine && !(r.parentRide&&r.status==="Pending") && (
-        <button
-          className="outline danger"
-          onClick={() => (cancel ? run("cancel") : C(true))}
-        >
-          {cancel ? "Confirm cancellation" : r.parentRide?"Cancel booking":"Close listing"}
-        </button>
-      )}
+      {(r.joined||r.mine)&&<EndBooking key={r.status+"-"+r.revision} {...{r,run,busy}}/>}
       </>}
       {live&&<SafetyRide {...{data,r,act,busy}}/>}
       <ReportRide key={"report-"+r.id} ride={r} {...{data,act,live,busy,request}}/>

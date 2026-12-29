@@ -1,0 +1,100 @@
+"use client"
+import React,{useEffect,useState} from "react"
+import {ChevronRight,ShieldCheck,UserRound,MapPin} from "lucide-react"
+import {bookingState,dashboard,isDriver,otherMember} from "./booking-status.js"
+import {signals} from "./trust.js"
+import {departure} from "./model.js"
+
+const clock=ts=>new Date(ts).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata"})
+export function MyTrips({rides,details,date,time}){
+  const [filter,setFilter]=useState("")
+  const [now,tick]=useState(Date.now)
+  useEffect(()=>{
+    const timer=setInterval(()=>tick(Date.now()),15000)
+    return ()=>clearInterval(timer)
+  },[])
+  const groups=dashboard(rides,now)
+  const active=groups.some(g=>g.title===filter)?filter:""
+  if(!groups.length)return null
+  return <section className="wf-trips" aria-label="My rides">
+    {groups.length>1&&<div className="wf-tabs" role="group" aria-label="Filter my rides">
+      <button aria-pressed={!active} onClick={()=>setFilter("")}>All · {rides.length}</button>
+      {groups.map(g=><button key={g.title} aria-pressed={active===g.title} onClick={()=>setFilter(g.title)}>{g.title} · {g.rows.length}</button>)}
+    </div>}
+    {groups.filter(g=>!active||active===g.title).map(g=><section key={g.title}>
+      <h2>{g.title}</h2>
+      <div className="grid rides">{g.rows.map(({ride:r,status})=>{
+        const person=otherMember(r)
+        const total=r.kind==="offer"?(r.seats||1)*r.cost:r.cost
+        return <button key={r.id} className="trip wf-booking" onClick={()=>details(r)}>
+          <span className="wf-line"><span className="wf-badge" data-group={g.title}>{status}</span><ChevronRight size={18}/></span>
+          <b>{date(r.date)} · {time(r.time)} IST</b>
+          <span className="wf-itinerary">{r.from||r.start} → {r.to||r.end}</span>
+          <span>{r.vehicle} · {r.durationMinutes} min · {r.kind==="request"?"₹"+total+" budget":total?"₹"+total+(r.seats?" total":" per seat"):"Free"}</span>
+          {g.title==="Pending"&&<small>Approval by {clock(r.pendingUntil)} IST · Seat unreserved</small>}
+          <span className="wf-who">{person?person.role+" · "+person.name:g.title==="Listings"?r.kind==="offer"?"Your offer":"Your request":isDriver(r)?"You drive":"You ride"}<small>{r.p.co}</small></span>
+        </button>
+      })}</div>
+    </section>)}
+  </section>
+}
+export function BookingHeader({r,now}){
+  const {step,status}=bookingState(r,now)
+  const person=otherMember(r)
+  const pending=r.status==="Pending"
+  const listed=r.mine&&!r.parentRide&&!r.status
+  const role=r.kind==="offer"?"Driver":"Passenger"
+  return <>
+    <h2>{person?"Ride with "+person.name:pending?"Review booking":r.kind==="offer"?"Ride offer":"Ride request"}</h2>
+    {step!=null?<ol className="wf-steps" aria-label="Booking timeline">
+      {["Pending","Confirmed","Pickup","On board","Completed"].map((label,i)=>
+        <li key={label} aria-current={i===step?"step":undefined} data-reached={i<=step}>{label}</li>)}
+    </ol>:r.status==="Expired"?<p>{status}</p>:null}
+    <div className="wf-counterpart">
+      <UserRound size={24}/>
+      <div><b>{person?person.role+" · "+person.name:listed?"Your listing":pending||r.status==="Expired"?"Community member":role+" · "+r.p.name}</b>
+        <small>{r.p.co} · {r.vehicle}{r.available?" · "+r.available+(r.available===1?" seat":" seats"):""}{r.instant?" · Ready now":""}</small>
+        {r.reviewed&&<small><ShieldCheck size={15}/> Driver documents reviewed</small>}
+        {!person&&!listed&&<small>Names stay private until approval.</small>}
+        {person&&r.rating&&<small>Member rating · {r.rating} / 5 from at least three people</small>}
+        {r.foldingSpace&&<small>Driver reports room for a folded wheelchair</small>}
+      </div>
+    </div>
+    {person&&!r.finishedAt&&!r.boardedAt&&<div className="wf-meet"><MapPin size={20}/><div>
+      <b>{r.point||r.start}</b><small>Meeting point · {clock(departure(r))} IST</small>
+    </div></div>}
+  </>
+}
+
+export function PickupUpdates({r,data,busy,act}){
+  const latest=data.me?.activity?.find(a=>a.bookingId===r.id&&signals.includes(a.message))
+  const [message,setMessage]=useState("")
+  if(!otherMember(r)||r.finishedAt||Date.now()>=departure(r)+r.durationMinutes*60000)return null
+  return <section className="wf-pickup">
+    {latest&&<p role="status">{otherMember(r).name} · {clock(latest.at)} IST<br/><b>{latest.message}</b></p>}
+    <details><summary>{r.boardedAt?"Send a private update":"Coordinate pickup"}</summary>
+      <label>Private update<select value={message} onChange={e=>setMessage(e.target.value)}>
+        <option disabled value="">Choose an update</option>
+        {signals.map(m=><option key={m}>{m}</option>)}
+      </select></label>
+      <button type="button" className="outline" disabled={busy||!message} onClick={async()=>{
+        if(await act({op:"signal",id:r.id,message},"Update sent"))setMessage("")
+      }}>Send update</button>
+      <small>Shared only with the other member. Wait 30 seconds between updates.</small>
+    </details>
+  </section>
+}
+
+export function EndBooking({r,busy,run}){
+  const [review,setReview]=useState(false)
+  const leave=r.joined||r.status==="Pending"
+  const listing=!leave&&!r.parentRide
+  const label=r.joined?"Withdraw from ride":leave?"Decline response":listing?"Close listing":"Cancel booking"
+  if(!review)return <button className="outline danger" disabled={busy} onClick={()=>setReview(true)}>{label}</button>
+  return <section className="wf-end" aria-label="Review cancellation">
+    <b>{label}?</b>
+    <p>{listing?"Pending responses will close. Confirmed bookings stay active.":r.status==="Pending"?"This response will close and the other member will be notified.":"This ends the booking for both people. The other member will be notified."}</p>
+    <button className="outline" disabled={busy} onClick={()=>setReview(false)}>{listing?"Keep listing":r.status==="Pending"?"Keep response":"Keep booking"}</button>
+    <button className="outline danger" disabled={busy} onClick={()=>run(leave?"leave":"cancel")}>Confirm cancellation</button>
+  </section>
+}

@@ -196,3 +196,12 @@ These items remain open. Each row identifies the milestone responsible for exten
 | Compare results | Cards show planned pickup and arrival, time difference, seat share or passenger budget, and driver document review when supplied. | community-booking.browser.mjs checks document label and redaction before approval. Synthetic card review at narrow widths. | A document review is not a safety guarantee. No live traffic. A detour on the full route can extend beyond the displayed leg. |
 | Recover from no matches | Clear filters or explicitly search an adjacent hour with the same stops. | ranking.test.mjs checks date rollover. ride-planner.browser.mjs exercises a retry and pin handoff. | No background expansion or invented availability. |
 | Confirm a booking | The review shows party cost and required approver. Pending and confirmed states remain separate. | community-booking.browser.mjs covers two seats, lost-response recovery, approval and cancellation. | Hosted handset trials pending. Sharing stays disabled until reliable cleanup is proven. |
+
+## Sprint 23 · Bookings and pickup
+
+| Journey | Implementation | Verification | Boundary |
+|---|---|---|---|
+| Find a trip | My rides groups active pickups, pending approvals, upcoming trips, listings and history. Pending requests sort by deadline. | journey-summary.test.mjs checks roles, ordering, missed pickups and expired requests. | The active group follows scheduled times and booking events. No GPS is implied. |
+| Know who is coming | Both booking roles see the other member after approval. The meeting point, timeline and progress actions appear together. | community-booking.browser.mjs covers private pending views, confirmed roles and pickup code ownership. | No new access to identity, ratings or coordinates. |
+| Coordinate pickup | Preset updates are tied to the booking ID in the recipient's activity. Open pending and confirmed details refresh. | sprint15.test.mjs checks throttling and scope. Browser scenario exercises message delivery. | Requires network access. Notifications remain generic. |
+| Change plans | Review before withdrawal, decline or cancellation. Passengers can reuse public stop names after a successful withdrawal without resending a booking. | Browser scenario checks keep, withdraw, recovery control and released availability. | No automatic booking. Hosted two-person and handset trials are pending. |

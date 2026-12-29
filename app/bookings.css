@@ -1,0 +1,32 @@
+.wf-trips{margin:18px 0 30px}
+.wf-trips h2{font-size:19px;letter-spacing:-.4px;margin:22px 0 10px}
+.wf-tabs,.wf-line,.wf-rebook,.wf-meet,.wf-counterpart{display:flex;gap:10px;align-items:center}
+.wf-tabs,.wf-rebook{flex-wrap:wrap}
+.wf-tabs button,.wf-rebook button{background:white;color:#20436d;border:1px solid #d7e2ed;border-radius:24px;padding:8px 14px;min-height:44px;font-size:14px}
+.wf-tabs button[aria-pressed=true]{background:#13355b;color:white;border-color:#13355b}
+.trip.wf-booking{gap:9px;font-size:14px;font-weight:450;color:#415776;line-height:1.4}
+.wf-booking>b{font-size:15px;color:#203c5a}
+.wf-line{justify-content:space-between}
+.wf-badge{font-weight:600;background:#edf4ff;color:#184da1;padding:5px 10px;border-radius:10px;font-size:13px}
+.wf-badge[data-group="Pending"]{background:#fff2d7;color:#7a4802}
+.wf-badge[data-group="Active trips"],.wf-badge[data-group="Upcoming"]{background:#dff6ee;color:#095643}
+.wf-badge[data-group="History"]{background:#edf0f4;color:#41526a}
+.wf-itinerary{font-size:18px;letter-spacing:-.35px;color:#112f50;font-weight:650}
+.wf-who{border-top:1px solid #e1eaf3;padding-top:12px;margin-top:auto;font-weight:600}
+.wf-who small,.wf-counterpart small,.wf-meet small{display:block;font-weight:400;color:#425873;font-size:14px}
+.wf-counterpart,.wf-meet,.wf-end,.wf-pickup,.wf-rebook{border-radius:16px;background:#eff5fc;margin:14px 0;padding:14px;color:#15375c;overflow-wrap:anywhere}
+.wf-counterpart>svg,.wf-meet>svg,.wf-line svg{flex:none}
+.wf-counterpart small svg{vertical-align:middle;color:#096450}
+.wf-meet,.wf-rebook{background:#e9f8f2}
+.wf-end{background:#fff2ed;color:#792b19}
+.wf-pickup summary{cursor:pointer;font-weight:600;padding:8px 0}
+.wf-pickup select{width:100%;min-width:0}
+.wf-steps{list-style:none;display:grid;grid-template-columns:repeat(5,1fr);padding:0;margin:20px 0;gap:3px}
+.wf-steps li{border-top:4px solid #dce5f0;font-size:12px;padding:7px 0 0;color:#50647d;text-align:center;overflow-wrap:anywhere}
+.wf-steps li[data-reached=true]{border-color:#118165;color:#125d4b}
+.wf-steps li[aria-current=step]{color:#124ba8;border-color:#1268d5;font-weight:700}
+@media(max-width:405px){.wf-steps{grid-template-columns:1fr;gap:0}.wf-steps li{text-align:left;border:0;border-left:3px solid #dce5f0;padding:2px 10px;font-size:13px}.wf-steps li[aria-current=step]{background:#eff5ff}}
+.wf-trips .grid.rides{grid-template-columns:repeat(auto-fill,minmax(min(100%,295px),1fr))}
+.wf-steps{grid-template-columns:1fr 1.18fr .88fr 1fr 1.17fr}
+.wf-steps li{font-size:clamp(10px,2.75vw,11px);letter-spacing:-.2px}
+@media(max-width:405px){.wf-steps{grid-template-columns:1fr}.wf-steps li{font-size:13px}}

@@ -1,6 +1,6 @@
 "use client"
 import React from "react"
-import {signals} from "./trust.js"
+
 import "./safety.css"
 
 const date=value=>new Date(value).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" IST"
@@ -68,16 +68,10 @@ export function SafetyRide({r,data,busy,act}){
   const share=data.trust?.sharing.find(t=>t.rideId===r.id)
   if(r.mine&&!r.parentRide)return null
   return <section className="wf-safety">
-    {confirmed&&r.rating&&<p>Other member · {r.rating} / 5 from at least three people</p>}
+
     {confirmed&&!r.finishedAt&&<>
       <a href="tel:112">SOS · Dial 112 in India</a>
       <p>Opens your dialler. Wayfolk does not monitor emergencies.</p>
-      <details><summary>Send a private update</summary>
-        <form onSubmit={submit(({message})=>act({op:"signal",id:r.id,message},"Update sent"))}>
-          <label>Message<select name="message">{signals.map(m=><option key={m}>{m}</option>)}</select></label>
-          <button className="outline" disabled={busy}>Send without phone number</button>
-        </form>
-      </details>
       {share?<button disabled={busy} className="outline" onClick={()=>act({op:"stopShare",ref:share.id},"Sharing stopped")}>Stop sharing trip</button>:
         <details><summary>Share with a trusted contact</summary>
           <p>Ask them for a code from My rides → Safety. They’ll see stops, time and status until the trip ends or for up to 24 hours. GPS and member details stay private.</p>

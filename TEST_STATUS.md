@@ -21,3 +21,11 @@ Node 24, synthetic accounts and local Miniflare D1. No live personal records, SM
 | Replay | 36 | 720 | 12 | 3379 |
 
 All listed attempts completed without conflicts. The larger scenario used 36 fixtures and a single mixed burst of 12 reads and 12 writes. The p95 of 12 samples is the maximum. Results include emulator and response decoding overhead. They establish neither a production SLO nor a before-and-after speedup. Profile full-board hydration, write contention and response projections before expanding traffic. Repeat on comparable hardware with multiple sustained windows.
+
+## Architecture continuation · local results
+
+278 application unit tests and four cloud contract tests passed. Database suites exercised rollback, simultaneous driver responses, account-bound retry, pickup expiry, access revocation and simulated settlement transitions. The 36-account, 720-ride local workload produced 150 ms search p95, 84 ms alert p95, 1562 ms burst read p95, 4177 ms burst write p95 and 1527 ms post replay p95. The mixed burst contained 12 reads and 12 writes. All completed. The write result remains above the proposed two-second target. Emulator timing varies substantially between runs.
+
+The standalone regional experiment used node tests/regional-load.mjs. Of 10,000 synthetic requests in one group, the regional query returned 81 records and kept all 69 exact matches inside five kilometres. The upper middle time of ten SQLite and distance-check passes was 244.56 ms for the baseline and 40.90 ms for the indexed path. The experiment excludes transport, real GPS, scheduling, provider availability and physical-device latency.
+
+The Google provider downloaded successfully. Local Terraform formatting passed. The sandbox denied provider startup on a Unix socket, so verify the Dev workflow for provider validation and mock plans. No live cloud project has been configured.

@@ -11,7 +11,7 @@ export function withBackground(ctx, run) {
 // A failed provider or a lost response must never replay a booking.
 export async function afterCommit(deliver) {
   const task = Promise.resolve().then(deliver).catch(() => {
-    console.warn("Wayfolk notification dispatch unavailable")
+    console.warn("Wayfolk background delivery unavailable")
   })
   const ctx = scope.getStore()
   if (ctx?.waitUntil) {

@@ -33,6 +33,16 @@ public final class MainActivity extends Activity {
         title.setText("Wayfolk Trips");
         title.setTextSize(28);
         panel.addView(title);
+        if(!BuildConfig.ORIGIN.endsWith(".invalid")) {
+            Button board=new Button(this);
+            board.setText("Open Wayfolk in browser");
+            board.setOnClickListener(v->{
+                Intent open=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(BuildConfig.ORIGIN));
+                try { startActivity(open); }
+                catch(ActivityNotFoundException e) { Toast.makeText(this,"Browser unavailable",Toast.LENGTH_SHORT).show(); }
+            });
+            panel.addView(board);
+        }
         TextView info=new TextView(this);
         info.setText("While parked, pair from your confirmed trip. Share rounded GPS with the passenger even when locked. The trip’s ETA permission applies. Stop below or from the notification.");
         info.setTextSize(17);
@@ -42,7 +52,9 @@ public final class MainActivity extends Activity {
         code.setHint("16-character phone code");
         code.setSingleLine();
         code.setSaveEnabled(false);
-        code.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        code.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        code.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
+        code.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(19)});
         panel.addView(code);
         start=new Button(this);
         start.setText("Start trip sharing");

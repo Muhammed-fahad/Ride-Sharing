@@ -87,3 +87,15 @@ Assign named on-call coverage, verify alert delivery, define recovery time and d
 ## Release and reversal
 
 Run Node 24 with npm run verify and the browser jobs in the Dev workflow. Require comparison against the pinned parent and explicit review of privacy and contention failures. No migration or new secret is needed here. To reverse, redeploy the preceding verified Dev revision without resetting D1. Inspect pending signals, receipt replay and membership revocations. Keep Test and production unchanged.
+
+## Dev implementation update · live trips, indexed dispatch and operational events
+
+The active Pending or Confirmed trip screen now starts a cancellable authenticated long poll in addition to periodic refresh. It checks at most four times over approximately 4.2 seconds. The app aborts the wait on screen exit and requests the normal authorized projection after an invalidation. The watch response carries no trip contents. Changing account, losing access or finishing a ride never grants access to the underlying record. There is no permanent WebSocket connection. The foreground driver request feed and the confirmed trip watcher have different refresh paths.
+
+For a nearby request, the database selects a conservative latitude band in the requested community, accounts for longitude wrap and poles, and retains participant and reservation records. The exact distance, consent, driver eligibility, time, blocking and seat checks remain authoritative. The index contains only user-supplied public stop pins. A new index does not authorize passive collection of driver coordinates.
+
+Hosted duplicate joins first look up the account-bound receipt. A hit rechecks the intent digest and reads a fresh authorized view. A miss proceeds through the guarded snapshot and commit. The performance suite's bulk post replay is a different path and cannot measure the speedup of a duplicate join.
+
+Migration 0010 adds transactional operational events for pending and changed reservations and sandbox settlement transitions. The one-minute consumer and selected foreground completions lease batches of at most 50. Counters and acknowledgements commit in one guarded database batch. Five unsuccessful claims put an item into quarantine after the final lease expires. The scheduled job retains quarantined rows for seven days and daily totals for roughly 30 days. A stopped scheduler can delay retention and alert processing. The trip sharing heartbeat is written only by scheduled cleanup.
+
+The scheduled review reports delayed events, quarantined work, expired notification hints and suspicious or stale sandbox settlement state. These signals require operator review. They never authorize a payment, identify a person or certify an emergency response. The [Google Cloud package](cloud/google/README.md) is a separate deployment target. No Google infrastructure or billing is enabled by this change.

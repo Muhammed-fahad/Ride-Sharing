@@ -268,3 +268,13 @@ Hosted location cleanup, physical two-person verification and live payment verif
 | A02 | Notification delivery uses request lifetime extension after durable pending state. Guard stale lease invalidation. | privacy-d1.mjs, architecture.test.mjs | Hosted retry, slow provider and closed-app checks |
 | A03 | Fixed matching, query and command spans and aggregate reporting | telemetry.test.mjs, architecture.test.mjs, TEST_STATUS.md | Hosted timing, incident routing and sustained capacity |
 | A04 | Target service ownership, data handling, overload and recovery design | ARCHITECTURE.md and DEPENDENCY_MAP.md | Distributed dispatch, regional recovery and production operations remain open |
+
+## Architecture continuation
+
+| ID | Implemented | Verification | Remaining boundary |
+| --- | --- | --- | --- |
+| A05 | Bounded account-scoped trip watch and fresh receipt projection | platform.test.mjs, privacy-d1.mjs | Cross-device latency and large persistent fan-out |
+| A06 | Server-side geographic filtering with indexed latitude and final exact eligibility | platform.test.mjs, driver-d1.mjs | Fleet-scale presence and cross-region matching |
+| A07 | Transactional operational outbox, guarded drain, retry quarantine and settlement review | platform.test.mjs, scheduled-drill.mjs, settlement-d1.mjs | Hosted scheduler, alert delivery, real provider reconciliation |
+| A08 | Internal Google Cloud event consumer, Terraform, IAM, dead letters, monitoring and recovery configuration | consumer.test.mjs and credential-free Terraform checks | No project apply, cross-cloud bridge or production traffic |
+| A09 | Companion access to the configured browser and masked Android pairing | Android and iOS build jobs | Full native rider and driver journeys, signing, physical lock and reconnect checks |

@@ -1,8 +1,9 @@
+import {drain} from "../events.js"
 import {flushPush} from "./push.js"
 import {pickupDeadline} from "../../trip-progress.js"
 import {privateUpdate} from "../../private-board.js"
 import {departure, view, update} from "../../model.js"
-import {readView, readState, readForAction, writeBatch, viewQuery, hydrate} from "./repository.js"
+import {activeReceipt,readView, readState, readForAction, writeBatch, viewQuery, hydrate} from "./repository.js"
 import {result, digest, requestKey} from "./protocol.js"
 import {afterCommit} from "../background.js"
 
@@ -26,6 +27,13 @@ export async function executeBoard({db,userId,admin,safety,policy,action,key}) {
       digest([userId, key]), digest([userId, key, action]),
     ]);
     intent = { id: "receipt/" + id, digest: fingerprint };
+  }
+  if(policy && intent && action.op==="join"){
+    const receipt=await activeReceipt(db,intent.id)
+    if(receipt){
+      const response=await replay(db,{receipt,partial:true},intent,userId,admin,safety)
+      if(response)return response
+    }
   }
   const snapshot = policy && action.op==="join"
     ? await readState(db,intent?.id) : await readForAction(db,userId,action,intent?.id);
@@ -77,7 +85,13 @@ export async function executeBoard({db,userId,admin,safety,policy,action,key}) {
       409,
     );
   }
-  if(recipients?.length) await afterCommit(()=>flushPush(db,policy.push))
+  // A successful foreground write can also make progress during scheduler
+  // interruptions. Never update the independent location cleanup heartbeat.
+  if(policy&&(recipients?.length||["join","approve","cancel","leave","decline"].includes(action.op)))
+    await afterCommit(()=>Promise.all([
+      recipients?.length?flushPush(db,policy.push):null,
+      drain(db)
+    ]))
   // Some SQLite adapters expose only change counts for batched statements.
   if (fresh) {
     if (!records?.length) return result(await readView(db,userId,admin,safety));

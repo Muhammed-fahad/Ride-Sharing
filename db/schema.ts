@@ -49,3 +49,17 @@ export const tripPush = sqliteTable("trip_push", {
   pending: integer("pending").notNull().default(0),
   retry: integer("retry").notNull().default(0),
 }, table => [index("push_due").on(table.retry,table.pending)]);
+
+// Anonymous operational events are committed with domain writes.
+export const eventOutbox = sqliteTable("event_outbox", {
+  id: text("id").primaryKey(),
+  kind: text("kind").notNull(),
+  created: integer("created").notNull(),
+  due: integer("due").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  lease: text("lease"),
+},table=>[index("wf_event_due").on(table.due,table.created)])
+export const eventTotals = sqliteTable("event_totals", {
+  bucket: text("bucket").primaryKey(),
+  count: integer("count").notNull(),
+})

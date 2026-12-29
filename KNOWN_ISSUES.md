@@ -6,3 +6,5 @@
 - Commands including private joins can still load the full board. Load and profile each command before introducing narrower snapshots. Never use a partial read that misses blocks, conflicts or revocations.
 - No distributed dispatch, managed event relay, independent regional failover, full mobile client or production settlement was provisioned. No public capacity or availability claim is warranted.
 - See REQUIREMENTS_TRACEABILITY.md for outstanding accessibility, independent QA, incident response and operational release evidence.
+
+The Google Cloud deployment is intentionally disconnected. The event consumer requires a future authorized identity and separate project. Cloud configuration validation cannot prove IAM behavior in a live account. A cancelled iPhone job on the preceding revision supplied no build evidence. Check the current workflow. The geographic experiment measures SQLite and distance checks only. It cannot establish a city-scale availability or latency guarantee.

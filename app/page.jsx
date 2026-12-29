@@ -25,6 +25,7 @@ import StopMap from "./StopMap.jsx"
 import {privateView as view, privateUpdate as update} from "./private-board.js"
 import { ReportRide, Reports } from "./Reports.jsx"
 import { stopTime } from "./timetable.js"
+import {watchTrip} from "./trip-watch.js"
 import {boardSession} from "./board-session.js"
 import { sendBoard } from "./board-client.js"
 
@@ -592,6 +593,8 @@ export default function Page() {
     window.addEventListener("offline",disconnect)
     window.addEventListener("online",reconnect)
     if(watching)refreshTrip.current=refresh
+    if(live&&watching&&channel.current&&!document.hidden&&navigator.onLine)
+      void watchTrip(channel.current,selected,ctrl.signal,refresh)
     if(online&&firstRead.current){firstRead.current=false;refresh()}
     const immediate=rides.some(r=>r.mine&&r.instant&&!r.past&&!r.fullyBooked)
     const interval=setInterval(refresh,watching?6000:activeQuery?.mode==="road"?30000:online||immediate?5000:30000)

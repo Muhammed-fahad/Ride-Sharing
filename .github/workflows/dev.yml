@@ -24,6 +24,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: node --test cloud/google/consumer/consumer.test.mjs
+      - run: node tests/regional-load.mjs
       - run: npm run verify
       - name: Exercise booking, planning and sign-in with synthetic accounts
         run: |
@@ -39,6 +41,17 @@ jobs:
           node tests/ride-planner.browser.mjs
           node tests/mobile.browser.mjs
           WAYFOLK_BROWSER=webkit node tests/mobile.browser.mjs
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.11.4
+          terraform_wrapper: false
+      - name: Check isolated cloud configuration without credentials
+        working-directory: cloud/google
+        run: |
+          terraform fmt -check
+          terraform init -backend=false -input=false -lockfile=readonly
+          terraform validate
+          terraform test
   dependency-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -13,3 +13,13 @@
 | telemetry.js | Fixed stage names consumed by scripts/metrics.mjs and dashboard.mjs | telemetry.test.mjs, architecture.test.mjs |
 
 Board filenames are relative to app/api/board. The store exports legacy test and migration interfaces. Hosted routes must use serveBoard for projection. Matching and query code must never commit booking changes. Only the worker owns request lifetime extension.
+
+## New paths
+
+| Entry | Authority or dependency | Verification |
+| --- | --- | --- |
+| app/trip-watch.js | Existing authenticated board session, waitForTrip and periodic read fallback | platform.test.mjs |
+| app/api/board/region.js | Community-scoped partial index, exact nearby filter and original authorization | platform.test.mjs, privacy-d1.mjs |
+| app/api/events.js | Booking and ledger triggers, guarded lease, daily totals and scheduled review | platform.test.mjs, scheduled-drill.mjs, restore-drill.mjs |
+| cloud/google/publish.mjs | Optional short-lived token source and Pub/Sub | consumer/consumer.test.mjs |
+| cloud/google/consumer/server.mjs | IAM-gated push endpoint and create-only Firestore access | consumer/consumer.test.mjs, controls.tftest.hcl |

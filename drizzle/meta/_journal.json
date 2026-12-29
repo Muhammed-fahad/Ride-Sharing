@@ -71,6 +71,13 @@
       "when": 1798460635494,
       "tag": "0009_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798538521285,
+      "tag": "0010_dispatch",
+      "breakpoints": true
     }
   ]
 }

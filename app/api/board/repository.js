@@ -1,3 +1,4 @@
+import {bounds,geographicCandidates} from "./region.js"
 import {commandRows} from "./commands.js";
 import {independentChange,reserveHead,appendNotice} from "./parallel.js";
 import {day, view} from "../../model.js"
@@ -13,7 +14,7 @@ const readSQL = "SELECT id,payload FROM community_records WHERE id NOT GLOB 'rec
 // ?1 = authenticated user, ?2 = trusted admin bit, ?3 = today's date in IST.
 // ?5 limits discovery only. Always include owned, joined and trusted-contact trips.
 // Keep the table's original order (including first-match duplicate links).
-const scopedSQL = `WITH
+const scopedSQL = (region=false)=>`WITH
   mine AS (SELECT payload FROM community_records WHERE id='users/'||?1),
   memberships AS (
     SELECT json_extract(value,'$.gid') AS gid FROM mine,
@@ -44,6 +45,7 @@ const scopedSQL = `WITH
       AND json_extract(payload,'$.guest')=?1
     UNION ALL SELECT rowid FROM community_records WHERE id GLOB 'rides/*'
       AND json_extract(payload,'$.limit')=0 AND json_extract(payload,'$.p.gid') IN memberships
+      ${region?geographicCandidates:''}
     UNION ALL SELECT rowid FROM community_records WHERE id GLOB 'rides/*'
       AND json_extract(payload,'$.limit') IS NOT 0
   ),
@@ -91,13 +93,14 @@ WHERE rowid IN (
 END ORDER BY rowid`;
 
 // Scoped data cannot be committed. Return only the final authorized projection.
-function viewQuery(db, userId, admin, safety, discovery=null) {
-  const query = "SELECT id,payload FROM (" + scopedSQL + ")" + legacySQL;
-  return db.prepare(query).bind(userId, admin ? 1 : 0, day(), safety ? 1 : 0,discovery);
+function viewQuery(db, userId, admin, safety, discovery=null,queryArea) {
+  const box=bounds(queryArea)
+  const query = "SELECT id,payload FROM (" + scopedSQL(!!box) + ")" + legacySQL;
+  return db.prepare(query).bind(userId, admin ? 1 : 0, day(), safety ? 1 : 0,discovery,...(box??[]));
 }
 
-export async function readView(db, userId, admin, safety, discovery=null) {
-  const {results} = await viewQuery(db,userId,admin,safety,discovery).all();
+export async function readView(db, userId, admin, safety, discovery=null,queryArea) {
+  const {results} = await viewQuery(db,userId,admin,safety,discovery,queryArea).all();
   return view(hydrate(results).state, userId, admin, safety);
 }
 
@@ -292,3 +295,12 @@ export async function hasReceipt(db,id){
 }
 
 export {readForAction, writeBatch, hydrate, viewQuery}
+
+// Narrow receipt lookup for hosted retries. The domain writer still rechecks
+// inside its guarded snapshot whenever this optimization misses.
+export async function activeReceipt(db,id,now=Date.now()){
+  const row=await db.prepare("SELECT payload FROM community_records WHERE id=?").bind(id).first()
+  if(!row)return null
+  const receipt=JSON.parse(row.payload)
+  return receipt.until>now?receipt:null
+}

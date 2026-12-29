@@ -11,6 +11,9 @@ struct WayfolkTrips: App {
         WindowGroup {
             NavigationStack {
                 Form {
+                    if let board = trip.boardURL {
+                        Link("Open Wayfolk in browser", destination: board)
+                    }
                     Section("Confirmed driver trip") {
                         Text("Pair while parked. Share rounded location with the passenger even when locked. Your trip’s ETA permission applies.")
                         SecureField("16-character phone code", text: $code)
@@ -54,6 +57,9 @@ final class Trip: NSObject, ObservableObject, CLLocationManagerDelegate {
     private var sending = false
     private var last = Date.distantPast
     private var started = Date.distantFuture
+    var boardURL: URL? {
+        endpoint?.deletingLastPathComponent().deletingLastPathComponent()
+    }
     private var endpoint: URL? {
         guard let host = Bundle.main.object(forInfoDictionaryKey: "WayfolkHost") as? String,
               !host.hasSuffix(".invalid"),

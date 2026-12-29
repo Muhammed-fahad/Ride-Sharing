@@ -15,7 +15,7 @@ export async function queryBoard({db,userId,admin,safety,policy,action}) {
         return result({events:(board.me?.activity||[]).map(x=>x.id)})
       }
       const discovery=typeof policy.query?.gid==="string"?policy.query.gid:""
-      const board=await readView(db,userId,admin,safety,discovery)
+      const board=await readView(db,userId,admin,safety,discovery,action.alternatives?undefined:policy.query)
       if(action.alternatives===true)return result({options:alternatives(board,policy.query,action.pickupNames,action.filters)})
       return result(privateBoard(board,policy.query,true))
     }

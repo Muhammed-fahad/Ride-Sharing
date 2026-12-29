@@ -1,3 +1,5 @@
+import {waitForTrip} from "./watch.js"
+import {readAction} from "./input.js"
 import {viewerFor} from "../session.js"
 import {settle} from "./settlement.js"
 import {pushConfig} from "./push.js"
@@ -24,6 +26,15 @@ async function serve(req,span) {
   const viewer=nonce?await viewerFor(nonce,user.userId):undefined
   if(nonce&&!viewer)return new Response(null,{status:401})
   if(previous&&previous!==viewer)return new Response(null,{status:401})
+  if(req.headers.get("X-Wayfolk-Watch")==="1"){
+    if(!viewer||!previous)return new Response(null,{status:403})
+    if(!await allowSearch(env.DB,user.userId,"watch"))return new Response(null,{status:429})
+    let input
+    try{input=await readAction(req)}catch{return new Response(null,{status:400})}
+    const status=await waitForTrip(env.DB,user.userId,input,req.signal)
+    return new Response(null,{status,headers:{"Cache-Control":"private, no-store",
+      "X-Wayfolk-Viewer":viewer,...(status===200?{"X-Wayfolk-Changed":"1"}:{})}})
+  }
   if(req.headers.get("X-Wayfolk-Test-Settlement")==="1"){
     if(!previous||!viewer||Number(req.headers.get("Content-Length"))>512)return new Response(null,{status:403})
     try{

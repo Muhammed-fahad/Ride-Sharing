@@ -41,7 +41,7 @@ export function Preferences({prefs,update,language,request}){
   return <>
     <details className="wf-extra">
       <summary>{t("Display and preferences")}</summary>
-      <label>{t("Theme")}<select value={prefs.theme} onChange={e=>update({theme:e.target.value})}>
+      <label>{t("Theme")}<select aria-label={t("Theme")} value={prefs.theme} onChange={e=>update({theme:e.target.value})}>
         {["System","Light","Dark"].map(x=><option key={x} value={x}>{t(x)}</option>)}
       </select></label>
       {Object.entries({suggest:"Suggest repeat journeys",save:"Reduce idle refreshes",...("vibrate" in navigator?{touch:"Tap vibration"}:{})}).map(([k,v])=>
@@ -127,7 +127,7 @@ export function Favourites({query,points,request,rides,go,language,disabled,sugg
       <p>{t("Private to you in this community. Tap a route to search without booking.")}</p>
       {routes.map(r=><button type="button" key={r.slot} disabled={disabled||pending} onClick={()=>change(r.slot,true)}>{t("Remove")} · {r.label} · {r.start} → {r.end}</button>)}
       {ready&&free!==undefined&&<>
-        <label>{t("Route name")}<input maxLength={24} value={label} placeholder="Home → Office" onChange={e=>name(e.target.value)}/></label>
+        <label>{t("Route name")}<input aria-label={t("Route name")} maxLength={24} value={label} placeholder="Home → Office" onChange={e=>name(e.target.value)}/></label>
         <p>{query.from||"…"} → {query.to||"…"}</p>
         <button type="button" disabled={disabled||pending||!query.from.trim()||!query.to.trim()||query.from.trim().toLowerCase()===query.to.trim().toLowerCase()} onClick={()=>change(free,false)}>{t("Save route")}</button>
       </>}

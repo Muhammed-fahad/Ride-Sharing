@@ -1048,8 +1048,8 @@ export default function Page() {
                 }}/></div>}
                 {live&&onlinePlaces&&!toolsOpen&&<OnlinePlaces enabled={onlinePlaces} setEnabled={setOnlinePlaces}/>}
                 {live&&<RouteGuide key={JSON.stringify(points)} points={points} request={channel.current} quote={quote} onQuote={setEstimate}/>}
-                {live&&tab==="offer"&&<Favourites key={groupId} {...{query,points,language,rides}} suggest={prefs.suggest} request={channel.current} go={findFavourite} disabled={busy||looking||!!networkNotice||offline}/>}
-                {live&&<SearchDraft key={groupId} {...{query,points,language}} request={channel.current} restore={restoreDraft} disabled={busy||looking||offline}/>}
+                {live&&tab==="offer"&&<Favourites key={"favourites-"+groupId} {...{query,points,language,rides}} suggest={prefs.suggest} request={channel.current} go={findFavourite} disabled={busy||looking||!!networkNotice||offline}/>}
+                {live&&<SearchDraft key={"draft-"+groupId} {...{query,points,language}} request={channel.current} restore={restoreDraft} disabled={busy||looking||offline}/>}
                 {!!recent.length&&<details className="saved-stops">
                   <summary>{tr("Recent trips in this community")}</summary>
                   {recent.map(r=><button type="button" key={r.id} onClick={()=>{restoreStops(r)}}>{r.start} → {r.end}</button>)}

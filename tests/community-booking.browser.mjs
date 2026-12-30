@@ -548,7 +548,7 @@ try{
   await rider.getByText("Route saved",{exact:true}).waitFor()
   await rider.reload()
   await rider.getByLabel("Browse community").selectOption("a")
-  await rider.locator(".wf-commutes button").filter({hasText:"Morning commute"}).first().waitFor()
+  await rider.locator(".wf-commutes .wf-actions button").filter({hasText:"Morning commute"}).waitFor()
   const returnSearch=rider.waitForRequest(req=>req.url().endsWith("/api/board")&&req.postDataJSON().query?.from===query.to)
   await click(rider,"Find return ride")
   const reverse=(await returnSearch).postDataJSON()

@@ -1,5 +1,9 @@
 # Release risks
 
+## Customer interface · 30 December 2026
+
+The visual checks cover selected solid surfaces in simulated browsers. They do not certify every state, map, device, text scaling or screen reader.
+
 ## Customer P2 · 30 December 2026
 
 Native apps are location companions with browser shortcuts. No standalone native booking or store distribution. Device checks, accessibility and linguistic review remain open. Cost history covers available completed bookings only. No live payment receipts, automated punctuality score, measured battery savings or representative satisfaction data.

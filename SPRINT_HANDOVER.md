@@ -1,5 +1,9 @@
 # Engineering handover
 
+## Customer interface · 30 December 2026
+
+Check large text, native date and time pickers, on-screen keyboards, notification permission states and sticky navigation on both phones. Keep the primary search above optional map and saved-route controls.
+
 ## Customer P2 · 30 December 2026
 
 Verify dark mode, large type, vibration, downloads and translated support on both phones. Check favourite reversal with public pins and delete a saved route. Test native browser handoff with a configured build. Keep location heartbeat, payment and release gates. For feedback trend review use only grouped results with a sufficient sample, for example SELECT topic,COUNT(*),AVG(score) FROM app_feedback GROUP BY topic HAVING COUNT(*) >= 5. Counts reflect current responses, not a historical time series.

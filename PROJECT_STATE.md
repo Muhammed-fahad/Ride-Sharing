@@ -1,5 +1,9 @@
 # Wayfolk · 29 December 2026
 
+## Customer interface · 30 December 2026
+
+UI pass for Explore, My rides, shared navigation, forms, ride cards and settings. Booking operations and permissions are unchanged.
+
 ## Customer P2 · 30 December 2026
 
 Explore supports private favourites, reverse searches and optional repeat suggestions. Profile includes device preferences and editable app feedback. My rides offers downloadable cost summaries. Native companions still hand booking to the web.

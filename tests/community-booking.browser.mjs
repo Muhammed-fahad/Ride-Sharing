@@ -1,3 +1,4 @@
+import {checkContrast} from "./visual-checks.mjs"
 import {voice} from "../app/api/maps/voice.js"
 import {personal} from "../app/api/maps/personal.js"
 import {searchDraft} from "../app/api/maps/draft.js"
@@ -136,6 +137,14 @@ try{
   await click(driver,"Publish offer")
   await driver.locator(".trip").first().waitFor()
   console.log("Posted through offer editor")
+  await driver.getByRole("button",{name:"Enable closed-app alerts"}).waitFor()
+  for(const colorScheme of ["dark","light"]){
+    await driver.emulateMedia({colorScheme})
+    await driver.locator('html[data-theme="'+colorScheme+'"]').waitFor()
+    await checkContrast(driver,[".wf-push-settings small",".wf-push-settings button",".wf-tab-settings label span",".wf-tab-settings small"])
+    const box=await driver.locator(".wf-tab-settings input").boundingBox()
+    assert(box.width>=18&&box.width<=24&&box.height===box.width)
+  }
   await click(driver,"Enable closed-app alerts")
   await driver.getByText("Closed-app alerts on for this device.").waitFor()
   assert.equal(await db.prepare("SELECT COUNT(*) n FROM trip_push").first("n"),1)

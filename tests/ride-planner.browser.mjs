@@ -1,3 +1,4 @@
+import {checkContrast} from "./visual-checks.mjs"
 // Optional browser regression. Run against a fresh local dev server only.
 // Playwright is supplied by the browser test environment, outside the app bundle.
 import assert from "node:assert/strict"
@@ -71,6 +72,20 @@ try{
     await checkNavigation()
   }
   assert.equal(await page.locator(".empty").count(),0)
+  for(const colorScheme of ["dark","light"]){
+    await page.emulateMedia({colorScheme})
+    await page.locator('html[data-theme="'+colorScheme+'"]').waitFor()
+    await checkContrast(page,[".loc label>span",".loc input",".wf-time input",".wf-submit .primary",".wf-rule"])
+    const layout=await page.evaluate(()=>{
+      const field=document.querySelector(".loc"),input=field.querySelector("input")
+      return {
+        inset:input.getBoundingClientRect().left-field.getBoundingClientRect().left,
+        surface:getComputedStyle(input).backgroundColor,
+        visible:document.querySelector(".wf-submit").getBoundingClientRect().bottom<document.querySelector(".wf-nav").getBoundingClientRect().top
+      }
+    })
+    assert(layout.visible&&layout.inset>=24&&layout.surface==="rgba(0, 0, 0, 0)",JSON.stringify(layout))
+  }
   const timeValue=await page.getByLabel("Pickup time (IST)").inputValue()
   const dateValue=await page.getByLabel("Departure date").inputValue()
   const minutes=(Date.parse(dateValue+"T"+timeValue+":00+05:30")-Date.now())/60000

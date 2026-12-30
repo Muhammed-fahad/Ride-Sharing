@@ -882,7 +882,7 @@ export default function Page() {
           </button>
         </div>
       </header>
-      <main className="wrap" inert={!!modal}>
+      <main className="wrap" data-screen={currentScreen} inert={!!modal}>
         {networkNotice}
         <datalist id="stops">{opts(suggestions)}</datalist>
         <datalist id="areas">
@@ -1032,38 +1032,11 @@ export default function Page() {
                   </label>
                   </div>
                 </form>
-                  <div className="wf-map-tools">
                 <div className="wf-quick">
                   <button type="button" onClick={()=>leaveSoon()}><CalendarDays size={16}/>{tr("In 15 min")}</button>
                   <button type="button" onClick={()=>leaveSoon(30)}>{tr("In 30 min")}</button>
                   <button type="button" onClick={()=>leaveSoon(60)}>{tr("In 1 hour")}</button>
-                  {live&&<button type="button" aria-controls="wf-location" aria-expanded={toolsOpen} onClick={()=>{setMapFirst(false);setToolsOpen(!toolsOpen)}}><MapPinned size={16}/>{tr("Map & places")}<ChevronDown size={15}/></button>}
-                  {live&&!toolsOpen&&<button type="button" className="wf-direct-map" onClick={()=>{setMapFirst(true);setToolsOpen(true)}}>
-                    <MapPin size={16}/><span>Pick stops on map<small>OpenStreetMap receives the map area and IP</small></span>
-                  </button>}
                 </div>
-                {live&&toolsOpen&&<div id="wf-location"><OnlinePlaces enabled={onlinePlaces} setEnabled={setOnlinePlaces}/><PlaceSearch initialMap={mapFirst} onPreview={(p,r)=>setEstimate(driveQuote(p,r))} key={member.gid} from={from} to={to} request={channel.current} selectedPins={pins} apply={(side,name,point)=>{
-                  const pin=coarsePoint(...point)
-                  if(side==="start"){F(name,pin);setExactFrom(false)}else{O(name,pin);setExactTo(false)}
-                }}/></div>}
-                {live&&onlinePlaces&&!toolsOpen&&<OnlinePlaces enabled={onlinePlaces} setEnabled={setOnlinePlaces}/>}
-                {live&&<RouteGuide key={JSON.stringify(points)} points={points} request={channel.current} quote={quote} onQuote={setEstimate}/>}
-                {live&&tab==="offer"&&<Favourites key={"favourites-"+groupId} {...{query,points,language,rides}} suggest={prefs.suggest} request={channel.current} go={findFavourite} disabled={busy||looking||!!networkNotice||offline}/>}
-                {live&&<SearchDraft key={"draft-"+groupId} {...{query,points,language}} request={channel.current} restore={restoreDraft} disabled={busy||looking||offline}/>}
-                {!!recent.length&&<details className="saved-stops">
-                  <summary>{tr("Recent trips in this community")}</summary>
-                  {recent.map(r=><button type="button" key={r.id} onClick={()=>{restoreStops(r)}}>{r.start} → {r.end}</button>)}
-                </details>}
-                {!!me.savedPlaces?.length&&<details className="saved-stops">
-                  <summary>Saved places ({me.savedPlaces.length})</summary>
-                  <p>{live?"Only your profile sees this list.":"Demo places stay in this browser."} Choosing a place fills a search field. Only post public stops.</p>
-                  {me.savedPlaces.map(label=><div key={label}><b>{label}</b>
-                    <button onClick={()=>{F(label);setExactFrom(false)}}>From</button>
-                    <button onClick={()=>{O(label);setExactTo(false)}}>To</button>
-                    <button disabled={busy} aria-label={"Remove "+label} onClick={()=>saveActions.onRemove(label)}>Remove</button>
-                  </div>)}
-                </details>}
-                  </div>
                   {routeError&&<p className="wf-validation" role="alert">{routeError}</p>}
                   {retrySearch&&<p className="wf-validation" role="alert">{failedSearch.message}</p>}
                   <div className="wf-submit">
@@ -1101,7 +1074,36 @@ export default function Page() {
                   </div>
                   <p className="wf-rule">{tr("Exact stops within 30 minutes of pickup")}</p>
                   <p className="wf-rule">{tr("Names and meeting points stay private until approval.")}</p>
-                  </div>
+                </div>
+                <div className="wf-map-tools">
+                <div className="wf-quick wf-map-choices">
+                  {live&&<button type="button" aria-controls="wf-location" aria-expanded={toolsOpen} onClick={()=>{setMapFirst(false);setToolsOpen(!toolsOpen)}}><MapPinned size={16}/>{tr("Map & places")}<ChevronDown size={15}/></button>}
+                  {live&&!toolsOpen&&<button type="button" className="wf-direct-map" onClick={()=>{setMapFirst(true);setToolsOpen(true)}}>
+                    <MapPin size={16}/><span>Pick stops on map<small>OpenStreetMap receives the map area and IP</small></span>
+                  </button>}
+                </div>
+                {live&&toolsOpen&&<div id="wf-location"><OnlinePlaces enabled={onlinePlaces} setEnabled={setOnlinePlaces}/><PlaceSearch initialMap={mapFirst} onPreview={(p,r)=>setEstimate(driveQuote(p,r))} key={member.gid} from={from} to={to} request={channel.current} selectedPins={pins} apply={(side,name,point)=>{
+                  const pin=coarsePoint(...point)
+                  if(side==="start"){F(name,pin);setExactFrom(false)}else{O(name,pin);setExactTo(false)}
+                }}/></div>}
+                {live&&onlinePlaces&&!toolsOpen&&<OnlinePlaces enabled={onlinePlaces} setEnabled={setOnlinePlaces}/>}
+                {live&&<RouteGuide key={JSON.stringify(points)} points={points} request={channel.current} quote={quote} onQuote={setEstimate}/>}
+                {live&&tab==="offer"&&<Favourites key={"favourites-"+groupId} {...{query,points,language,rides}} suggest={prefs.suggest} request={channel.current} go={findFavourite} disabled={busy||looking||!!networkNotice||offline}/>}
+                {live&&<SearchDraft key={"draft-"+groupId} {...{query,points,language}} request={channel.current} restore={restoreDraft} disabled={busy||looking||offline}/>}
+                {!!recent.length&&<details className="saved-stops">
+                  <summary>{tr("Recent trips in this community")}</summary>
+                  {recent.map(r=><button type="button" key={r.id} onClick={()=>{restoreStops(r)}}>{r.start} → {r.end}</button>)}
+                </details>}
+                {!!me.savedPlaces?.length&&<details className="saved-stops">
+                  <summary>Saved places ({me.savedPlaces.length})</summary>
+                  <p>{live?"Only your profile sees this list.":"Demo places stay in this browser."} Choosing a place fills a search field. Only post public stops.</p>
+                  {me.savedPlaces.map(label=><div key={label}><b>{label}</b>
+                    <button onClick={()=>{F(label);setExactFrom(false)}}>From</button>
+                    <button onClick={()=>{O(label);setExactTo(false)}}>To</button>
+                    <button disabled={busy} aria-label={"Remove "+label} onClick={()=>saveActions.onRemove(label)}>Remove</button>
+                  </div>)}
+                </details>}
+                </div>
                 </section>
                 <div ref={resultsRef} className="wf-results" role="status" aria-atomic="true">
                   {looking?tr(slowSearch?"Still searching. Your stops are saved on this screen.":"Checking availability…"):search&&<>
@@ -1193,7 +1195,7 @@ export default function Page() {
             {(mine||(search&&!error)) && !looking && !active.length && !choices.length && (
               <section className={mine?"empty":"empty wf-other-times"}>
                 {mine&&<>
-                  <MapPinned />
+                  <MapPinned className="wf-empty-symbol" />
                   <h2>{tr("No rides yet")}</h2>
                   <p>Your posts and responses will appear here.</p>
                 </>}
@@ -1231,7 +1233,7 @@ export default function Page() {
             )}
           </>
         )}
-        {mine&&!directory&&member&&live&&<TripAlerts onReview={reviewRoute} request={channel.current} activity={me.activity}/>}
+        {mine&&!directory&&member&&live&&<TripAlerts language={language} onReview={reviewRoute} request={channel.current} activity={me.activity}/>}
         {(mine||directory||!member)&&me&&<>
           {live&&<SafetyCenter {...{data,act,busy}}/>}
           <Reports {...{data,act,busy,language}} details={details}/>

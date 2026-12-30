@@ -1,9 +1,11 @@
 "use client"
+import {Bell} from "lucide-react"
+import {translate} from "./journey.js"
 import {PushControl} from "./DeviceControls.jsx"
 import React,{useEffect,useState} from "react"
 import {allowAlerts} from "./dispatch-health.js"
 
-export default function TripAlerts({request,activity,onReview}){
+export default function TripAlerts({request,activity,onReview,language}){
   const [enabled,set]=useState(false)
   const [message,say]=useState("")
   useEffect(()=>{
@@ -40,13 +42,18 @@ export default function TripAlerts({request,activity,onReview}){
     document.addEventListener("visibilitychange",poll)
     return ()=>{ctrl.abort();clearInterval(timer);close();document.removeEventListener("visibilitychange",poll)}
   },[enabled,activity,request])
-  return <div className="activity">
+  return <section className="activity wf-notifications">
+    <h2><Bell size={19} aria-hidden="true"/>{translate(language,"Trip alerts")}</h2>
+    <div className="wf-push-settings">
     <PushControl request={request} onReview={onReview}/>
+    </div>
+    <div className="wf-tab-settings">
     <label><input type="checkbox" checked={enabled} onChange={async e=>{
       if(!e.target.checked){set(false);say("");return}
       const granted=await allowAlerts(window.Notification)
       set(granted);say(granted?"":"Allow notifications in a supported browser or check updates here.")
-    }}/> Trip alerts while this tab is in the background</label>
-    <small>{message||"Leave My rides open. Browser suspension can delay alerts. Location sharing stops when hidden."}</small>
-  </div>
+    }}/> <span>{translate(language,"Trip alerts while this tab is in the background")}</span></label>
+    <small>{message||translate(language,"Leave My rides open. Browser suspension can delay alerts. Location sharing stops when hidden.")}</small>
+    </div>
+  </section>
 }

@@ -1,5 +1,9 @@
 # Backend dependency map
 
+## Customer interface · 30 December 2026
+
+layout.tsx loads theme.css after component styles. Premium sets data-theme on the root. TripAlerts groups push and background controls separately. Shared contrast assertions live in tests/visual-checks.mjs.
+
 ## Customer P2 · 30 December 2026
 
 Premium.jsx consumes commute.js, journey.js and the session-bound maps client. Maps personal operations use migration 0017, existing membership predicates and mobile verification. Repository removes favourites on membership loss and both personal tables on account erasure. Restore drills strip both tables. Native shortcuts use the existing My rides URL fragment.

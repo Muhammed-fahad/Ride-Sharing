@@ -1,5 +1,9 @@
 # Wayfolk architecture · Dev
 
+## Customer interface · 30 December 2026
+
+Customer surfaces use paired text and background variables for light and dark themes. Native form controls inherit the active color scheme. Map imagery keeps its source palette.
+
 ## Customer P2 · 30 December 2026
 
 The client derives one recurring passenger route per selected community from available completed segments on distinct days during the past eight weeks. A suggestion uses an hour bucket and never writes a booking. Authenticated maps operations store up to three explicitly named routes with rounded stop pins per member and community. Feedback keeps the latest score and topic per verified account. Device appearance preferences contain no routes or identity. Monthly summaries use the current authorized board in memory.

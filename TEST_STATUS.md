@@ -1,5 +1,9 @@
 # Architecture verification · 29 December 2026
 
+## Customer interface · 30 December 2026
+
+UI regression coverage includes both themes, contrast of trip alert copy and route controls, checkbox dimensions, text inset and primary button visibility. Inspected synthetic layouts from 320 to 1280 CSS pixels. At 390 pixels wide the search button ends at 604 pixels instead of 852.
+
 ## Customer P2 · 30 December 2026
 
 P2 verification adds distinct-date recurrence, group isolation, role-separated expense totals, private favourite CRUD, rounded pins, feedback replacement and deletion, plus restore sanitization. Browser coverage includes theme switching and favourite reload and search. CI builds unsigned native companions. Physical checks remain separate.

@@ -1,11 +1,11 @@
 .wf-extra,.wf-commutes{min-width:0;overflow-wrap:anywhere;font-size:15px}
 .wf-extra{margin-block:8px;border-block-start:1px solid var(--line)}
-.wf-extra summary,.wf-intro details summary{cursor:pointer;min-height:44px;padding-block:11px;color:#2156b0;font-weight:600}
+.wf-extra summary,.wf-intro details summary{cursor:pointer;min-height:44px;padding-block:11px;color:var(--link);font-weight:600}
 .wf-extra label{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}
 .wf-extra input[type=checkbox]{width:22px;height:22px;margin:0}
-.wf-extra select,.wf-extra input:not([type=checkbox]){padding:10px;min-height:44px;border-radius:12px;border:1px solid #9eacc1;min-width:0;max-width:100%}
+.wf-extra select,.wf-extra input:not([type=checkbox]){padding:10px;min-height:44px;border-radius:12px;border:1px solid var(--edge);min-width:0;max-width:100%}
 .wf-actions{display:flex;flex-wrap:wrap;gap:6px}
-.wf-extra button,.wf-commutes button{display:block;border:1px solid #c9dafa;border-radius:14px;background:#eff5ff;color:#174998;padding:10px;margin:4px 0;min-height:44px;max-width:100%;white-space:normal;text-align:start;overflow-wrap:anywhere}
+.wf-extra button,.wf-commutes button{display:block;border:1px solid var(--line);border-radius:14px;background:var(--well);color:var(--link);padding:10px;margin:4px 0;min-height:44px;max-width:100%;white-space:normal;text-align:start;overflow-wrap:anywhere}
 .wf-extra button[aria-pressed=true]{background:#2053bf;color:white}
 .wf-actions button{flex:1 1 auto;min-width:35px;text-align:center}
 .wf-commutes .wf-actions button{flex:1 1 108px}
@@ -19,19 +19,3 @@ html[data-saver=true] .wf-scene{display:none}
 }
 @keyframes wf-arrival{from{opacity:.35;transform:translateY(5px)}}
 @keyframes wf-loading{to{box-shadow:0 2px 0 #689bfe}}
-html[data-theme=dark]{color-scheme:dark;background:#0d1726}
-html[data-theme=dark] body{background:#0d1726;--blue:#97bfff;--line:#435370;color:#edf3ff}
-html[data-theme=dark] :is(header,nav,footer,main,article,section,aside,details,form,dialog,.panel,.dialog,.trip,.bar,.search,.finder,.ride-editor,.trip-summary,.actions,.switcher,.when,.loc,.directory,.ride-tools,.sheet,.saved-stops,.wf-plan,.wf-route,.wf-journey,.wf-heading,.wf-submit,.wf-entry,.wf-sheet-bar,.wf-inbox,.wf-welcome,.wf-booking,.wf-street,.wf-quick,.wf-extra,.wf-trips,.wf-results,.wf-tabs,.wf-nav,.wf-repeat,.wf-counterpart,.wf-meet,.wf-map-tools,.wf-steps,.wf-recovery,.wf-validation,.wf-alternatives,.wf-case,.ride-report,.wf-safety,.wf-chat,.wf-offline,.wf-summary,.wf-badge,.wf-commutes,.wf-tool-row,.wf-actions,.wf-match,.ticket-body,.ticket-head,.demo,.badge,.toast,.group-picker,.wf-intro,.wf-stop-list,[role=listbox],[role=option],[role=alert],[role=status]){
- background:#18263a!important;color:#eef5ff!important;border-color:#3f536f!important
-}
-html[data-theme=dark] :is(h1,h2,h3,h4,p,small,b,strong,time,li,label,dt,dd,summary,code,legend,span,a):not(.leaflet-container *){
- color:#dceaff!important;border-color:#526985!important;background-color:transparent!important
-}
-html[data-theme=dark] :is(a,summary):not(.leaflet-container *){color:#a9cfff!important}
-html[data-theme=dark] :is(input,select,textarea,option,button):not(.leaflet-container *){
- background:#233853!important;color:#f3f7ff!important;border-color:#506782!important
-}
-html[data-theme=dark] :is(button.primary,button[aria-selected=true],button[aria-pressed=true],button[aria-current=page],.switcher .active){background:#2358c6!important;color:white!important}
-html[data-theme=dark] :is(button.danger,[role=alert]){color:#ffb8bc!important}
-html[data-theme=dark] input::placeholder{color:#b4c6dd}
-html[data-theme=dark] :focus-visible{outline:3px solid #fbd172;outline-offset:2px}

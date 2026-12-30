@@ -1,5 +1,13 @@
 # Wayfolk acceptance matrix
 
+## Customer interface · 30 December 2026
+
+| Customer UI | Implementation | Evidence |
+| --- | --- | --- |
+| Route field spacing and discoverability | Unified stop surfaces, earlier primary action, separate map and saved controls | ride-planner.browser and synthetic mobile layouts |
+| Notification readability | Paired surfaces and text, compact native checkboxes, separated alert controls | community-booking.browser and visual-checks |
+| Shared navigation and forms | Component color roles across both themes | Chromium review of Directory, Drive and Profile. Physical sign-off outstanding |
+
 ## Customer P2 · 30 December 2026
 
 | P2 | Change and coverage | Remaining validation |

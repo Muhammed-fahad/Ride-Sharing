@@ -1,3 +1,4 @@
+import {chat} from "../app/api/maps/chat.js"
 import {manageDevice,submitDevice} from "../app/api/tracker/session.js"
 import assert from "node:assert/strict"
 import {Miniflare} from "miniflare"
@@ -22,6 +23,19 @@ try{
   }
   const call=(user,op,args={},ms=0)=>position(db,user,{op,id,...args},now+ms)
   await put("rides/"+id,ride)
+  const msg={op:"chatSend",id,body:"West gate",token:crypto.randomUUID()}
+  const read={op:"chatRead",id}
+  assert.equal(await chat(db,"outsider",msg,now),null)
+  assert.equal(await chat(db,"b",{...msg,body:"123456"},now),null)
+  for(let i=0;i<2;i++)assert.ok((await chat(db,"a",msg,now)).sent)
+  assert.equal((await chat(db,"a",{...msg,token:crypto.randomUUID()},now)).sent,false)
+  assert.deepEqual((await chat(db,"b",read,now)).messages,[{body:"West gate",mine:0,remaining:900000}])
+  assert.equal(await chat(db,"outsider",read,now),null)
+  assert.equal(await chat(db,"b",read,now+1800000),null)
+  assert.deepEqual(await chat(db,"b",read,now+900000),{messages:[]})
+  await put("trust/test",{kind:"block",user:"b",target:"a"})
+  assert.equal(await chat(db,"a",read,now),null)
+  await db.prepare("DELETE FROM community_records WHERE id='trust/test'").run()
   const env={DB:db,WAYFOLK_PHONE_TRACKING:"enabled",WAYFOLK_TRIP_SHARING:"enabled"}
   await db.prepare("INSERT INTO trip_cleanup VALUES(1,?)").bind(now).run()
   const pair=(user="a")=>manageDevice(db,user,{op:"pair",id,routeConsent:true},now)

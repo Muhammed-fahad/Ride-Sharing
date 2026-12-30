@@ -1,8 +1,12 @@
 # Wayfolk architecture · Dev
 
+## Trip chat and route matching · 30 December 2026
+
+Migration 0013 adds trip_message, separate from the board and notifications. Each read and send checks the confirmed segment, both verified memberships, blocks and the server clock from 15 minutes before pickup through scheduled arrival. Chat requires no GPS. The API returns the last 30 unexpired messages with relative expiry and authorship. The sender supplies a random retry token. Messages are stored as plain text. Guarded board writes purge revoked trips. Scheduled and foreground maintenance remove expired rows.
+
 ## Route alerts and trip recovery
 
-Migration 0012 adds route_watch. One opt-in row stores the account, a digest of community and normalized public endpoints, target pickup time, expiry and an optional matched offer ID. The digest is pseudonymous and should be treated as sensitive. An after-commit task for new offers checks up to ten eligible watch candidates per occurrence against the ordinary scoped passenger projection before claiming each match once. My rides rechecks current visibility before displaying it. Push uses the existing payload-free channel only if configured and subscribed. There is no automatic seat reservation. An interrupted after-commit task can lose an alert.
+Migration 0012 adds route_watch. One opt-in row stores the account, a digest of community and normalized public endpoints, target pickup time, expiry and an optional matched offer ID. The digest is pseudonymous and should be treated as sensitive. An after-commit task for new offers claims eligible route watches in one conditional update per occurrence. My rides rechecks current visibility before displaying it. Push uses the existing payload-free channel only if configured and subscribed. There is no automatic seat reservation. An interrupted after-commit task can lose an alert.
 
 ## First visit and repeat journeys
 

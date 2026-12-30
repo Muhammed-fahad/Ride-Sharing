@@ -1,5 +1,13 @@
 # Wayfolk acceptance matrix
 
+## Trip chat and route matching · 30 December 2026
+
+| Request | Implementation | Evidence or remaining gate |
+| --- | --- | --- |
+| Private messages | Confirmed segment chat with expiry and retry protection | location-d1.mjs, community-booking.browser.mjs, scheduled-drill.mjs, restore-drill.mjs |
+| Remove ten-person cutoff | Set-based route matching with a fresh visibility check on read | route-alerts-d1.mjs, push delivery needs credentials and device checks |
+| Mask phone numbers | Personal numbers remain hidden | Voice relay unavailable |
+
 ## Route alerts and trip recovery
 
 | Request | Implementation | Evidence or remaining gate |
@@ -7,7 +15,7 @@
 | Map | Direct entry and first missing stop selection | ride-planner.browser.mjs |
 | Availability after leaving Explore | Persistent route watch and optional payload-free push | route-alerts-d1.mjs, live push pending configuration |
 | Driver workflow | Reverse stops and select destination-free mode without going online | ride-planner.browser.mjs |
-| Pickup coordination | One-tap status and acknowledgement | community-booking.browser.mjs, preset messages only |
+| Pickup coordination | One-tap status and acknowledgement | community-booking.browser.mjs |
 | Cancellation | Preview another eligible ride in My rides, then run a fresh search | community-booking.browser.mjs |
 | Tracking | Respect the server deadline for a driver update | Live scheduler and physical devices outstanding |
 

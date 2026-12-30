@@ -1,3 +1,4 @@
+import {chat} from "./chat.js"
 import {routeAlert} from "../board/route-alerts.js"
 import {viewerFor} from "../session.js"
 import {manageDevice} from "../tracker/session.js"
@@ -32,6 +33,10 @@ export async function POST(req){
       if(!input?.op)return fail(400)
     }catch{return fail(400)}
     const ok=data=>Response.json(data,{headers:{"X-Wayfolk-Viewer":viewer,"Cache-Control":"private, no-store"}})
+    if(input.op==="chatRead"||input.op==="chatSend"){
+      const result=await chat(env.DB,uid,input)
+      return result?ok(result):fail(403)
+    }
     const canTrack=async()=>env.WAYFOLK_TRIP_SHARING==="enabled" && await cleanupReady(env.DB)
     const push=pushConfig(env)
     const phone=env.WAYFOLK_PHONE_TRACKING==="enabled"

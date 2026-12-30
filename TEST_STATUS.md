@@ -1,5 +1,9 @@
 # Architecture verification · 29 December 2026
 
+## Trip chat and route matching · 30 December 2026
+
+Node 24 passed 286 unit checks, D1, load, build, restore and cleanup drills. Synthetic D1 coverage includes sender replay, rate limits, outsider and blocked access, expiry and 24 eligible watches plus two exclusions. See Dev CI for browser validation. Local Chromium launcher lacks its executable.
+
 ## Route alerts and trip recovery
 
 Node 24 passed 286 unit checks, D1 and recovery drills. route-alerts-d1.mjs covers a simulated push subscriber and an account without notifications, isolation, replay suppression, expiry and membership loss. The browser tests exercise the direct map shortcut, alert controls, driver options, replacement search and quick reply. Refer to the matching Dev workflow for the final result.

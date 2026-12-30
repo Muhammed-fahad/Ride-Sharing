@@ -16,15 +16,17 @@ try {
    for(const sql of readFileSync("drizzle/"+f,"utf8").split("--> statement-breakpoint"))
      if(sql.trim()) await db.prepare(sql.trim()).run()
  const s={users:{},dir:[],links:[],flags:[],rides:[]}
- for(const id of ['g','h','i','j','k']){
+ const crowd=Array.from({length:26},(_,i)=>"watch"+i)
+ for(const id of ['g' ,'h','i','j','k']){
    s.dir.push({id,co:'Club '+id,type:'Club',area:'Same area',aliases:[],status:'Approved'})
-   for(const user of ['owner','first','second','third','outsider']){
+   for(const user of ['owner','first','second','third','outsider',...crowd]){
      s.users[user]={name:'Private '+user}
      if(user==='outsider'&&id==='g')continue
      s.links.push({id:user+id,user,gid:id,status:'Confirmed'})
    }
  }
  s.trust=Object.keys(s.users).map(user=>({id:"car-"+user,kind:"driver",user,vehicle:"Car",status:"Approved",revision:1,expires:Date.now()+320*86400000}))
+ s.trust.push({id:"block",kind:"block",user:"second",target:"watch0"})
  sync(s)
  await db.prepare('INSERT INTO board VALUES(1,?,1)').bind(JSON.stringify(s)).run()
  const pair=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"])
@@ -55,10 +57,17 @@ try {
  assert.doesNotMatch(JSON.stringify(await db.prepare("SELECT * FROM route_watch").first()),/School|Market|Secret gate/)
  await db.prepare("INSERT INTO mobile_verification(account,verified_until) VALUES(?,?)").bind("third",now+3600000).run()
  assert.ok((await routeAlert(db,"third",on)).active)
+ await db.batch(crowd.flatMap((user,i)=>[
+   db.prepare("INSERT INTO mobile_verification(account,verified_until) VALUES(?,?)").bind(user,i===1?now-1000:now+3600000),
+   db.prepare("INSERT INTO route_watch(account,watch_route,watch_at,expires) SELECT ?,watch_route,watch_at,expires FROM route_watch WHERE account='owner'").bind(user)
+ ]))
  await call("first",{...post,start:"Other"})
  assert.equal(sent.length,0)
  await call("second",post)
  assert.equal(sent.length,1)
+ const hits=await db.prepare("SELECT account FROM route_watch WHERE watch_hit IS NOT NULL AND account GLOB 'watch*'").all()
+ assert.deepEqual(hits.results.map(r=>r.account).sort(),crowd.slice(2).sort())
+ assert.ok((await routeAlert(db,"watch25",status)).match)
  assert.equal(sent[0].options.body.byteLength,0)
  assert.ok((await routeAlert(db,"third",status)).match)
  assert.equal((await routeAlert(db,"third",status,now+3600001)).active,false)

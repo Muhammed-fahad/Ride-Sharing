@@ -32,6 +32,7 @@ import {boardSession} from "./board-session.js"
 import { sendBoard } from "./board-client.js"
 
 import {isDriver} from "./booking-status.js"
+import {TripChat} from "./TripChat.jsx"
 import {ReplacementPreview,TripSummary,MyTrips,BookingHeader,PickupUpdates,EndBooking} from "./Bookings.jsx"
 import MatchCard,{detourText} from "./MatchCard.jsx"
 import {adjacentWindows,comparePickup} from "./match-order.js"
@@ -1338,6 +1339,8 @@ function Ride({ request, r, sync, retry, offline, act, from, to, data, live, bus
         {r.finishedAt&&!r.noShowAt&&<p>Completed at {new Date(r.finishedAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</p>}
       </section>}
       {live&&<PickupUpdates {...{r,data,act}} busy={busy||offline||sync?.failed}/>}
+      {live&&r.status==="Confirmed"&&r.parentRide&&!r.finishedAt&&now>=departure(r)-900000&&now<departure(r)+r.durationMinutes*60000&&
+        <TripChat key={r.id} {...{request,driver}} id={r.id} offline={offline||sync?.failed}/>}
       {r.finishedAt?<TripSummary ride={r}/>:<>
       <JourneySummary ride={r} from={r.from||from} to={r.to||to}/>
       {r.via&&<details><summary>Intermediate stops</summary>

@@ -1,6 +1,7 @@
 // One opt-in, full-route watch per verified account. Retain a fingerprint
 // and the requested pickup time, never a search history, GPS or stop labels.
-import {departure,key} from "../../model.js"
+import {seatsLeft} from "../../capacity.js"
+import {departure,key,stops} from "../../model.js"
 import {privateBoard} from "../../private-board.js"
 import {digest} from "./protocol.js"
 import {readView} from "./repository.js"
@@ -48,26 +49,44 @@ export async function routeAlert(db,user,input,now=Date.now()){
   return {active:false,match:{gid:ride.p.gid,start:ride.start,end:ride.end,date:ride.date,time:ride.time}}
 }
 
-// Only new committed offers can trigger a signal. Recheck the ordinary
-// passenger projection, then claim once even if foreground deliveries race.
+// Claim all eligible watches in one write per new offer. Match the exact
+// committed offer so concurrent edits cannot trigger a stale notification.
+// Status still checks the full passenger projection before returning details.
 export async function notifyRoutes(db,offers,push,now=Date.now()){
   let queued=0
   for(const ride of offers){
-    if(ride.kind!=="offer"||ride.parentRide||departure(ride)<=now)continue
+    const at=departure(ride)
+    if(ride.kind!=="offer"||ride.parentRide||ride.archived||ride.guest||ride.status||at<=now||
+      !seatsLeft(ride,0,stops(ride).length-1))continue
     const route=await fingerprint(ride.p.gid,ride.start,ride.end)
-    const {results}=await db.prepare(`SELECT account,watch_at FROM route_watch WHERE ${verified}
-      AND watch_route=?2 AND watch_hit IS NULL AND watch_at BETWEEN ?3 AND ?4 AND account!=?5
-      ORDER BY watch_at LIMIT 10`).bind(now,route,departure(ride)-windowMs,departure(ride)+windowMs,ride.owner).all()
-    for(const {account,watch_at} of results){
-      if(!await visibleOffer(db,account,ride))continue
-      const hit=await db.prepare(`UPDATE route_watch SET watch_hit=?2 WHERE ${verified}
-        AND account=?3 AND watch_route=?4 AND watch_at=?5 AND watch_hit IS NULL RETURNING watch_hit`)
-        .bind(now,ride.id,account,route,watch_at).first()
-      if(hit&&push){
-        const pending=await db.prepare(`UPDATE trip_push SET pending=?1,retry=0 WHERE account=?2 AND expires>?1
-          AND EXISTS(SELECT 1 FROM route_watch WHERE account=?2 AND watch_hit=?3 AND expires>?1)`).bind(now,account,ride.id).run()
-        queued+=pending.meta.changes
-      }
+    const {results}=await db.prepare(`WITH members AS (
+        SELECT json_extract(payload,'$.user') member FROM community_records WHERE id GLOB 'links/*'
+        AND json_extract(payload,'$.gid')=?6 AND json_extract(payload,'$.status')='Confirmed'
+      ), blocks AS (
+        SELECT json_extract(payload,'$.user') u,json_extract(payload,'$.target') v
+        FROM community_records WHERE id GLOB 'trust/*' AND json_extract(payload,'$.kind')='block'
+      )
+      UPDATE route_watch SET watch_hit=?4 WHERE ${verified}
+      AND watch_route=?2 AND watch_hit IS NULL AND watch_at BETWEEN ?3-1800000 AND ?3+1800000
+      AND account!=?5 AND account IN (SELECT member FROM members) AND ?5 IN (SELECT member FROM members)
+      AND EXISTS(SELECT 1 FROM community_records WHERE id='rides/'||?4 AND payload=?7)
+      AND EXISTS(SELECT 1 FROM community_records WHERE id='dir/'||?6 AND json_extract(payload,'$.status')='Approved')
+      AND EXISTS(SELECT 1 FROM community_records WHERE id GLOB 'trust/*'
+        AND json_extract(payload,'$.kind')='driver' AND json_extract(payload,'$.user')=?5
+        AND json_extract(payload,'$.vehicle')=?8 AND json_extract(payload,'$.status')='Approved'
+        AND json_extract(payload,'$.expires')>?9)
+      AND account NOT IN (SELECT v FROM blocks WHERE u=?5 UNION SELECT u FROM blocks WHERE v=?5)
+      AND account NOT IN (SELECT json_extract(payload,'$.guest') FROM community_records
+        WHERE id GLOB 'rides/*' AND json_extract(payload,'$.parentRide')=?4
+        AND json_extract(payload,'$.status') IN ('Pending','Confirmed') AND NOT coalesce(json_extract(payload,'$.archived'),0))
+      RETURNING account`).bind(now,route,at,ride.id,ride.owner,ride.p.gid,JSON.stringify(ride),
+        ride.vehicle,at+(ride.durationMinutes??60)*60000).all()
+    if(push&&results.length){
+      const pending=await db.prepare(`UPDATE trip_push SET pending=?1,retry=0 WHERE expires>?1
+        AND account IN (SELECT value FROM json_each(?2))
+        AND account IN (SELECT account FROM route_watch WHERE watch_hit=?3 AND expires>?1)`)
+        .bind(now,JSON.stringify(results.map(r=>r.account)),ride.id).run()
+      queued+=pending.meta.changes
     }
   }
   if(queued)await flushPush(db,push,now)

@@ -21,6 +21,7 @@ export async function expireOnAccess(db,now=Date.now()){
   if(!claimed)return false
   await db.batch([
     db.prepare("DELETE FROM trip_fix WHERE expires<=?").bind(now),
+    db.prepare("DELETE FROM trip_message WHERE expires<=?").bind(now),
     db.prepare("DELETE FROM route_watch WHERE expires<=?").bind(now),
     db.prepare("DELETE FROM trip_push WHERE expires<=?").bind(now),
     db.prepare(`DELETE FROM community_records WHERE id GLOB 'trust/*'

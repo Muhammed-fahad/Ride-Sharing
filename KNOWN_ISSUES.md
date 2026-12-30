@@ -1,8 +1,12 @@
 # Release risks
 
+## Trip chat and route matching · 30 December 2026
+
+Chat polls every four seconds only while open and visible. There are no background chat notifications or masked calls. Text screening cannot detect all disclosures. Reads expire within 15 minutes or by trip end. Physical deletion may lag while the scheduler is unavailable. The hosted cleanup heartbeat and push credentials remain absent.
+
 ## Route alerts and trip recovery
 
-Route alerts cover new full-route offers in one community with exact normalized endpoints and a 30-minute tolerance. One watch lasts until the earliest of the pickup window end, verification expiry and 24 hours. The current best-effort worker checks up to ten accounts per occurrence. A match may be missed under high demand or after a worker interruption. The hosted project had no push credentials or GPS cleanup heartbeat at preflight. Verify actual device delivery, expiry while idle and locked-screen use independently.
+Route alerts cover new full-route offers in one community with exact normalized endpoints and a 30-minute tolerance. One watch lasts until the earliest of the pickup window end, verification expiry and 24 hours. A match may be missed after a worker interruption. The hosted project had no push credentials or GPS cleanup heartbeat at preflight. Verify actual device delivery, expiry while idle and locked-screen use independently.
 
 ## First visit and repeat journeys
 

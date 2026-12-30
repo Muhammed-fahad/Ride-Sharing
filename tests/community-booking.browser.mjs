@@ -1,3 +1,4 @@
+import {chat} from "../app/api/maps/chat.js"
 import {waitForTrip} from "../app/api/board/watch.js"
 import {fixture} from "./test-gateway.mjs"
 import {settle} from "../app/api/board/settlement.js"
@@ -60,7 +61,7 @@ try{
     await page.route("**/api/maps",async r=>{
       const input=r.request().postDataJSON()
       if(input.op==="route")return r.fulfill({json:{km:5,minutes:13,legs:[input.points]}})
-      const result=input.op==="capabilities"?{places:false,tracking:true,phone:true,...(userId==="driver"?{pushKey:"simulated"}:{})}:
+      const result=input.op.startsWith("chat")?await chat(db,userId,input):input.op==="capabilities"?{places:false,tracking:true,phone:true,...(userId==="driver"?{pushKey:"simulated"}:{})}:
         input.op.startsWith("push")?await subscription(db,userId,input):
         ["deviceStatus","pair","disconnect"].includes(input.op)?await manageDevice(db,userId,input):await position(db,userId,input)
       await r.fulfill({json:result||{},status:result?200:403})
@@ -333,6 +334,11 @@ try{
   await rider.unroute("**/api/board",failRead)
   await click(rider,"Retry update")
   await rider.getByText(/Last checked at/).waitFor()
+  for(const page of [driver,rider])await page.getByText("Trip chat",{exact:true}).click()
+  await rider.getByLabel("Trip message",{exact:true}).fill("West gate by the kiosk")
+  await click(rider,"Send message")
+  await driver.getByText("West gate by the kiosk",{exact:true}).waitFor()
+  for(const page of [driver,rider])await page.getByText("Trip chat",{exact:true}).click()
   await driver.getByText("Coordinate pickup").click()
   await driver.getByRole("combobox",{name:"Private update",exact:true}).selectOption("Running five minutes late")
   await click(driver,"Send update")

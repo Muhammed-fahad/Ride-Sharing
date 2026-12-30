@@ -71,3 +71,12 @@ export const eventTotals = sqliteTable("event_totals", {
   bucket: text("bucket").primaryKey(),
   count: integer("count").notNull(),
 })
+
+export const tripMessage=sqliteTable("trip_message",{
+  id:text("id").primaryKey(),
+  ride:text("ride").notNull(),
+  sender:text("sender").notNull(),
+  body:text("body").notNull(),
+  created:integer("created").notNull(),
+  expires:integer("expires").notNull()
+},t=>[index("chat_ride").on(t.ride,t.created),index("chat_expiry").on(t.expires)])

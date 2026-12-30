@@ -1,5 +1,9 @@
 # Engineering handover
 
+## Trip chat and route matching · 30 December 2026
+
+Keep migration 0013 in place during rollback. Test Trip chat on both sides of a confirmed booking, then close the trip and verify access loss. Use synthetic participants until a separate device pilot is approved. Validate scheduled cleanup independently of requests.
+
 ## Route alerts and trip recovery
 
 Keep the 0012 table during code rollback. Verify the in-app alert after leaving Explore. Real device notifications require configured push credentials and explicit subscription. Inspect independent scheduled cleanup before enabling location sharing. Do not treat the foreground expiry fallback as scheduler evidence.

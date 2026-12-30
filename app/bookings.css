@@ -74,3 +74,12 @@
  .wf-resume-open{grid-column:2;gap:3px}
  .wf-resume-route b{font-size:15px}
 }
+
+.wf-chat{margin-block:12px;padding:12px;border:1px solid #cadcd7;border-radius:16px}
+.wf-chat summary{cursor:pointer;font-weight:650;line-height:44px}
+.wf-chat [role=log]{max-height:200px;overflow:auto;overscroll-behavior:contain}
+.wf-chat [role=log] p{width:fit-content;max-width:88%;padding:8px 12px;border-radius:14px;background:#eef2f6;color:#172838;overflow-wrap:anywhere}
+.wf-chat [role=log] .mine{margin-left:auto;background:#dcf6ed}
+.wf-chat form{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.wf-chat input{flex:1 1 150px;min-width:0;font-size:16px;min-height:44px}
+.wf-chat button{min-height:44px}

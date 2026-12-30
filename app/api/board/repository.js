@@ -230,8 +230,8 @@ async function writeBatch(db, { state, original, partial }, intent, action, resp
   // Purge in the guarded batch so a losing writer cannot erase a valid fix.
   if (!partial) {
     const revoked = revokedSegments(original,next)
-    if (revoked.length) changes.push(db.prepare(
-      "DELETE FROM trip_fix WHERE ride IN (SELECT value FROM json_each(?)) AND "+guard
+    if (revoked.length) for(const table of ["trip_fix","trip_message"])changes.push(db.prepare(
+      "DELETE FROM "+table+" WHERE ride IN (SELECT value FROM json_each(?)) AND "+guard
     ).bind(JSON.stringify(revoked),token))
   }
   if(action?.op==="deleteAccount"){
@@ -240,6 +240,7 @@ async function writeBatch(db, { state, original, partial }, intent, action, resp
     if(!account)throw Error("Missing account")
     for(const table of ["route_watch","trip_push","mobile_verification"])changes.push(db.prepare(
       "DELETE FROM "+table+" WHERE account=? AND "+guard).bind(account,token))
+    changes.push(db.prepare("DELETE FROM trip_message WHERE sender=? AND "+guard).bind(account,token))
     changes.push(db.prepare("DELETE FROM trip_fix WHERE (driver=? OR rider=?) AND "+guard).bind(account,account,token))
     changes.push(db.prepare("UPDATE board SET data='{}' WHERE id=1 AND "+guard).bind(token))
   }

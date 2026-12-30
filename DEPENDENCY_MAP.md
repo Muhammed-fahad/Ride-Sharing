@@ -1,5 +1,9 @@
 # Backend dependency map
 
+## Trip chat and route matching · 30 December 2026
+
+TripChat → mapsCall → authenticated chatRead/chatSend → shared segment access SQL → trip_message. Both cleanup paths and restore sanitization include this table. Route claims use current records and route_watch, then enqueue existing opt-in subscriptions.
+
 ## Route alerts and trip recovery
 
 Explore and My rides use the authenticated maps route for routeOn, routeStatus and routeOff. New offer commits call notifyRoutes. The ordinary board projection verifies eligibility. Expiry runs in the scheduled worker and foreground fallback. Erasure and recovery remove watch rows. Apply migration 0012 before the new worker.

@@ -1,5 +1,9 @@
 # Wayfolk · 29 December 2026
 
+## Trip chat and route matching · 30 December 2026
+
+Confirmed passengers and drivers can exchange short private messages while their trip is active. New offers now match eligible route watches in one database write. Dev only.
+
 ## Route alerts and trip recovery
 
 This owner-only Dev change adds direct map selection, driver shortcuts, pickup replies, replacement suggestions, server-confirmed location expiry and one persistent route alert per verified account. The in-app alert works independently of device push. Live GPS remains gated on a healthy scheduler and runtime settings.

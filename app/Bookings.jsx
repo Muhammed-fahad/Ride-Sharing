@@ -1,4 +1,5 @@
 "use client"
+import {TripNotice} from "./TripChat.jsx"
 import {sendBoard} from "./board-client.js"
 import {soon} from "./schedule.js"
 import React,{useEffect,useState} from "react"
@@ -9,7 +10,7 @@ import {contribution} from "./contribution.js"
 import {departure} from "./model.js"
 
 const clock=ts=>new Date(ts).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata"})
-export function MyTrips({rides,details,date,time}){
+export function MyTrips({rides,details,date,time,request,seen,language}){
   const [filter,setFilter]=useState("")
   const [now,tick]=useState(Date.now)
   useEffect(()=>{
@@ -31,6 +32,8 @@ export function MyTrips({rides,details,date,time}){
         const total=r.noShowAt?0:r.kind==="offer"?(r.seats||1)*r.cost:r.cost
         return <button key={r.id} className="trip wf-booking" onClick={()=>details(r)}>
           <span className="wf-line"><span className="wf-badge" data-group={g.title}>{status}</span><ChevronRight size={18}/></span>
+          {request&&g.title==="Active trips"&&r.status==="Confirmed"&&r.parentRide&&now<departure(r)+r.durationMinutes*60000&&
+            <TripNotice {...{request,seen,language}} id={r.id}/>}
           <b>{date(r.date)} · {time(r.time)} IST</b>
           <span className="wf-itinerary">{r.from||r.start} → {r.to||r.end}</span>
           <span>{r.vehicle} · {r.finishedAt?"":r.durationMinutes+" min · "}{r.noShowAt?"No charge":r.kind==="request"?"₹"+total+" budget":total?"₹"+total+(r.seats?" total":" per seat"):"Free"}</span>

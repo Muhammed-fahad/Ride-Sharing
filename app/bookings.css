@@ -83,3 +83,6 @@
 .wf-chat form{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .wf-chat input{flex:1 1 150px;min-width:0;font-size:16px;min-height:44px}
 .wf-chat button{min-height:44px}
+.wf-chat summary strong:not(:empty),.wf-trip-notice{display:inline-block;color:#08554a;background:#dcf6ed;border-radius:10px;font-size:.9rem;line-height:1.45;padding:4px 9px;overflow-wrap:anywhere}
+.wf-draft small{display:block;line-height:1.5;margin-top:6px}
+.wf-draft button{max-width:100%;white-space:normal;overflow-wrap:anywhere}

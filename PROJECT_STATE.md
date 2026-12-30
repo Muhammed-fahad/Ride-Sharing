@@ -1,5 +1,9 @@
 # Wayfolk · 29 December 2026
 
+## Search recovery and trip notices · 30 December 2026
+
+Explore can save one private search for 30 minutes and restore its rounded public pins. Recent trips reuse pins in either direction. My rides and booking details show private chat activity. A generic notification opens My rides after verification.
+
 ## Device alerts and voice · 30 December 2026
 
 Dev now supports an opt-in Web Push test and optional, relay-only in-app voice. A missing relay hides voice controls. No phone calls through the SMS provider. Closed-app delivery, live relay audio and locked-screen GPS need physical validation.

@@ -89,3 +89,10 @@ export const tripCall=sqliteTable("trip_call",{
   answer:text("answer"),
   expires:integer("expires").notNull()
 },t=>[index("call_expiry").on(t.expires)])
+
+export const searchDraft=sqliteTable("search_draft",{
+  account:text("account").primaryKey(),
+  gid:text("gid").notNull(),
+  data:text("data").notNull(),
+  expires:integer("expires").notNull()
+},t=>[index("draft_expiry").on(t.expires)])

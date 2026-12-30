@@ -1,5 +1,6 @@
 import {voice} from "../app/api/maps/voice.js"
-import {chat} from "../app/api/maps/chat.js"
+import {searchDraft} from "../app/api/maps/draft.js"
+import {chat,queueTripNotice} from "../app/api/maps/chat.js"
 import {manageDevice,submitDevice} from "../app/api/tracker/session.js"
 import assert from "node:assert/strict"
 import {Miniflare} from "miniflare"
@@ -48,16 +49,42 @@ try{
   assert.ok((await requestVoice("a","voicePoll",120000)).idle)
   assert.ok(await requestVoice("b","voiceEnd"))
   assert.ok((await requestVoice("a","voicePoll")).idle)
+  const draft={op:"draftSave",gid:"g",query:{from:"School",to:"Park",kind:"offer",date:"2026-12-26",time:"13:00",other:"private"},pins:[[12.1234,77.2345],null]}
+  const checkDraft=(user,gid="g",ms=0)=>searchDraft(db,user,{op:"draftRead",gid},now+ms)
+  assert.equal(await searchDraft(db,"a",{...draft,gid:"other"},now),null)
+  assert.equal(await searchDraft(db,"a",{...draft,pins:[[100,0],null]},now),null)
+  assert.ok((await searchDraft(db,"a",draft,now)).saved)
+  assert.equal((await checkDraft("b")).saved,false)
+  assert.equal((await checkDraft("a","other")).saved,false)
+  assert.equal((await checkDraft("a")).draft.other,undefined)
+  assert.equal((await checkDraft("a")).draft.pins[0][0],12.123)
+  assert.equal((await checkDraft("a","g",1800000)).saved,false)
+  await searchDraft(db,"a",{op:"draftClear",gid:"g"},now)
+  assert.equal((await checkDraft("a")).saved,false)
   const msg={op:"chatSend",id,body:"West gate",token:crypto.randomUUID()}
   const read={op:"chatRead",id}
   assert.equal(await chat(db,"outsider",msg,now),null)
   assert.equal(await chat(db,"b",{...msg,body:"123456"},now),null)
-  for(let i=0;i<2;i++)assert.ok((await chat(db,"a",msg,now)).sent)
+  for(const u of ["a","b","outsider"])await db.prepare("INSERT INTO trip_push(account,endpoint,expires) VALUES(?,?,?)").bind(u,"fixture-"+u,now+900000).run()
+  let notified=0
+  for(let i=0;i<2;i++)assert.ok((await chat(db,"a",msg,now,async()=>{
+    notified++
+    assert.equal(await queueTripNotice(db,"a",msg,now),true)
+  })).sent)
+  assert.equal(notified,1)
+  assert.deepEqual((await db.prepare("SELECT account FROM trip_push WHERE pending>0").all()).results,[{account:"b"}])
+  const peek={op:"chatPeek",id}
+  assert.deepEqual(await chat(db,"b",peek,now),{latest:now,ringing:0})
+  assert.equal(await chat(db,"outsider",peek,now),null)
+  assert.equal(await queueTripNotice(db,"outsider",msg,now),false)
   assert.equal((await chat(db,"a",{...msg,token:crypto.randomUUID()},now)).sent,false)
-  assert.deepEqual((await chat(db,"b",read,now)).messages,[{body:"West gate",mine:0,remaining:900000}])
+  assert.deepEqual((await chat(db,"b",read,now)).messages,[{body:"West gate",created:now,mine:0,remaining:900000}])
   assert.equal(await chat(db,"outsider",read,now),null)
   assert.equal(await chat(db,"b",read,now+1800000),null)
   assert.deepEqual(await chat(db,"b",read,now+900000),{messages:[]})
+  const nextMessage={...msg,token:crypto.randomUUID()}
+  assert.ok((await chat(db,"a",nextMessage,now+4000)).sent)
+  assert.equal(await queueTripNotice(db,"a",nextMessage,now+4000),false)
   await put("trust/test",{kind:"block",user:"b",target:"a"})
   assert.equal(await chat(db,"a",read,now),null)
   await db.prepare("DELETE FROM community_records WHERE id='trust/test'").run()

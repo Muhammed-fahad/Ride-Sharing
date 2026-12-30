@@ -1,5 +1,9 @@
 # Wayfolk architecture · Dev
 
+## Search recovery and trip notices · 30 December 2026
+
+Migration 0015 adds search_draft. One explicit save replaces the account’s previous draft. Read and save verify current membership, community approval and mobile verification. Writes that revoke membership and account deletion purge drafts. Expiry is enforced on read, with scheduled, foreground and restore cleanup. Saving excludes location fixes, provider replies and consent flags. Message and voice notices use the current segment access check, existing opt-in push queue and a generic payload. Chat peeks return the newest incoming timestamp and a call flag without message text. Seen timestamps are session memory only.
+
 ## Device alerts and voice · 30 December 2026
 
 Migration 0014 adds trip_call. Voice requests reuse confirmed segment, block, verification and time checks on every poll. Only one offer can ring per segment for 45 seconds. The other participant can answer once for up to two minutes. WebRTC uses relay-only ICE with temporary coturn credentials issued after authorization. The application stores signaling descriptions, never audio. Treat descriptions as sensitive network metadata. The client ends calls on loss of authorization, timeout or leaving chat. Server-side expiry gates signaling, not an independent media cutoff. Expired rows are deleted by maintenance or on foreground cleanup. The device test uses an authenticated, unexpired endpoint with a separate notification topic and one-minute account cooldown.

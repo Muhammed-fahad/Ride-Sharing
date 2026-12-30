@@ -1,5 +1,9 @@
 # Architecture verification · 29 December 2026
 
+## Search recovery and trip notices · 30 December 2026
+
+The location D1 fixture covers draft isolation, invalid pins, deletion, expiry, private peeks, opt-in push recipient selection and duplicate suppression. The browser flow exercises saved stops after reload and collapsed chat alerts. The worker test checks the My rides destination. Device results must be recorded separately.
+
 ## Device alerts and voice · 30 December 2026
 
 privacy-d1 checks Web Push device ownership, expiry, empty payloads and concurrent test requests. location-d1 covers interrupted pairing, relay credentials, caller exclusion, outsiders, expiry and call termination. The booking browser scenario uses synthetic media and push. Refer to the matching Dev workflow for browser and native build results.

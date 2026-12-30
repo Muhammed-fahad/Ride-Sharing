@@ -1,4 +1,5 @@
 import {voice} from "../app/api/maps/voice.js"
+import {searchDraft} from "../app/api/maps/draft.js"
 import {chat} from "../app/api/maps/chat.js"
 import {waitForTrip} from "../app/api/board/watch.js"
 import {fixture} from "./test-gateway.mjs"
@@ -81,7 +82,7 @@ try{
     await page.route("**/api/maps",async r=>{
       const input=r.request().postDataJSON()
       if(input.op==="route")return r.fulfill({json:{km:5,minutes:13,legs:[input.points]}})
-      const result=input.op.startsWith("voice")?await voice(relay,userId,input):input.op.startsWith("chat")?await chat(db,userId,input):input.op==="capabilities"?{voice:true,places:false,tracking:true,phone:true,...(userId==="driver"?{pushKey:"simulated"}:{})}:
+      const result=input.op.startsWith("draft")?await searchDraft(db,userId,input):input.op.startsWith("voice")?await voice(relay,userId,input):input.op.startsWith("chat")?await chat(db,userId,input):input.op==="capabilities"?{voice:true,places:false,tracking:true,phone:true,...(userId==="driver"?{pushKey:"simulated"}:{})}:
         input.op==="pushTest"?{state:"accepted"}:input.op.startsWith("push")?await subscription(db,userId,input):
         ["deviceStatus","pair","disconnect"].includes(input.op)?await manageDevice(db,userId,input):await position(db,userId,input)
       await r.fulfill({json:result||{},status:result?200:403})
@@ -356,9 +357,11 @@ try{
   await rider.unroute("**/api/board",failRead)
   await click(rider,"Retry update")
   await rider.getByText(/Last checked at/).waitFor()
-  for(const page of [driver,rider])await page.getByText("Trip chat",{exact:true}).click()
+  await rider.getByText("Trip chat",{exact:true}).click()
   await rider.getByLabel("Trip message",{exact:true}).fill("West gate by the kiosk")
   await click(rider,"Send message")
+  await driver.locator(".wf-chat summary").getByText("New message",{exact:true}).waitFor()
+  await driver.getByText("Trip chat",{exact:true}).click()
   await driver.getByText("West gate by the kiosk",{exact:true}).waitFor()
   await click(rider,"Call without sharing numbers")
   await driver.getByText("Incoming voice call",{exact:true}).waitFor()
@@ -485,6 +488,19 @@ try{
   await rider.getByText("Recent trips in this community").click()
   await rider.locator(".saved-stops button").filter({hasText:query.from}).first().click()
   assert.equal(await rider.getByPlaceholder("Pickup location").inputValue(),query.from)
+  await rider.getByRole("button",{name:"Estimate by car",exact:true}).waitFor()
+  await rider.getByText("Save search for later",{exact:true}).click()
+  await click(rider,"Save draft")
+  await rider.getByText("Draft saved",{exact:true}).waitFor()
+  await rider.reload()
+  await rider.getByLabel("Browse community").selectOption("a")
+  await rider.getByText("Resume saved search",{exact:true}).click()
+  await click(rider,"Restore search")
+  await rider.getByRole("button",{name:"Estimate by car",exact:true}).waitFor()
+  assert.equal(await rider.getByPlaceholder("Pickup location").inputValue(),query.from)
+  await click(rider,"Delete draft")
+  await rider.getByText("Draft deleted",{exact:true}).waitFor()
+  console.log("Private draft reload, pins and deletion passed")
   const returnSearch=rider.waitForRequest(req=>req.url().endsWith("/api/board")&&req.postDataJSON().query?.from===query.to)
   await click(rider,"Find return ride")
   const reverse=(await returnSearch).postDataJSON()

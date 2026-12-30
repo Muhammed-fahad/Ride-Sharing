@@ -1,5 +1,9 @@
 # Engineering handover
 
+## Search recovery and trip notices · 30 December 2026
+
+Keep 0015 on rollback. Check saving in one group, refreshing, restoring and deleting. Check a return trip with pins. With physical phones, verify generic alerts open My rides after sign-in, permission revocation prevents delivery and active trip indicators clear on read. Maintain owner-only access and independent cleanup gating.
+
 ## Device alerts and voice · 30 December 2026
 
 Keep migration 0014 during a code rollback. Store WAYFOLK_PUSH_JWK and WAYFOLK_PUSH_CONTACT outside source. Use a P-256 private JWK and an HTTPS contact URL or mailto URI. For voice, provision a reviewed coturn service with TLS, access limits, private network exclusions and a shared secret of at least 32 characters. Set WAYFOLK_TURN_URL (turns:hostname:port?transport=tcp) and WAYFOLK_TURN_SECRET only after review.

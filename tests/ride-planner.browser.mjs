@@ -21,6 +21,7 @@ try{
   await page.route("**/api/maps",route=>{
     if(route.request().postDataJSON().op==="capabilities")return route.fulfill({json:{places:true}})
     const input=route.request().postDataJSON()
+    if(input.op==="draftRead")return route.fulfill({json:{saved:false}})
     if(input.op==="routeStatus"||input.op==="routeOff")return route.fulfill({json:{active:false}})
     if(input.op==="routeOn"){
       assert.equal(input.query.gid,group.gid)

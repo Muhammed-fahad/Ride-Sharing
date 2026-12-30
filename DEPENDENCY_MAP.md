@@ -1,5 +1,9 @@
 # Backend dependency map
 
+## Search recovery and trip notices · 30 December 2026
+
+SearchDraft → draftRead, draftSave, draftClear → search_draft. Repeat and return reuse the passenger segment endpoints. TripNotice and TripChat → chatPeek. Accepted messages and call invitations → queueTripNotice → trip_push. The notification link contains only a generic My rides fragment.
+
 ## Device alerts and voice · 30 December 2026
 
 TripVoice → authenticated maps route → voice → trip_call and a configured TURN relay. DeviceControls → pushTest → trip_push and mobile_verification → Web Push. A stale cleanup check revokes the presenting native session or pairing code.

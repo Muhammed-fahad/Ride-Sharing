@@ -32,6 +32,7 @@ import {boardSession} from "./board-session.js"
 import { sendBoard } from "./board-client.js"
 
 import {isDriver} from "./booking-status.js"
+import {SearchDraft} from "./SearchDraft.jsx"
 import {TripChat} from "./TripChat.jsx"
 import {ReplacementPreview,TripSummary,MyTrips,BookingHeader,PickupUpdates,EndBooking} from "./Bookings.jsx"
 import MatchCard,{detourText} from "./MatchCard.jsx"
@@ -306,8 +307,9 @@ export default function Page() {
   const [pins,setPins]=useState({})
   // Keep an unfinished search only for the current tab, account and group.
   const drafts=useRef(new Map())
+  const seenMessages=useRef(new Map())
   const restorePins=useRef(null)
-  useEffect(()=>{drafts.current.clear();restorePins.current=null},[id,live,entry])
+  useEffect(()=>{drafts.current.clear();seenMessages.current.clear();restorePins.current=null},[id,live,entry])
   const [onlinePlaces,setOnlinePlaces]=useState(false)
   const [estimate,setEstimate]=useState(null)
   const points=[pins.start,pins.end]
@@ -464,6 +466,10 @@ export default function Page() {
           T(a.kind); F(a.start); O(a.end); W(a.date);setPickupTime(a.time);M(true);
           window.scrollTo(0,0);
         } else M(true);
+      }
+      if(switching&&real&&gs.length&&window.location.hash==="#my-rides"){
+        M(true);showDir(false)
+        window.history.replaceState(null,"",window.location.pathname+window.location.search)
       }
       if(switching)setNotice("")
       if(a.checkBooking){
@@ -679,13 +685,27 @@ export default function Page() {
   const context=member?.co
   const recent=rides.filter(r=>r.p.gid===groupId&&r.finishedAt&&r.boardedAt&&(r.mine||r.joined)).sort((a,b)=>b.finishedAt-a.finishedAt).slice(0,3)
   const dirty=(tab==="offer"&&(price!==""||space))||directOnly||maxDetourMinutes!=null||vehicle!=='Any vehicle'
+  function restoreStops(ride,reverse=false){
+    const a=ride.pins?.[0],b=ride.pins?.at(-1)
+    F(reverse?ride.end:ride.start,reverse?b:a)
+    O(reverse?ride.start:ride.end,reverse?a:b)
+    setExactFrom(false);setExactTo(false);setToolsOpen(false);setOnlinePlaces(false)
+    resetSearch()
+  }
+  function restoreDraft(draft){
+    restoreStops({...draft,start:draft.from,end:draft.to})
+    T(draft.kind);clearFilters();setInvalidQuery(null)
+    const valid=pickupWindowOpen(draft.date,draft.time)
+    if(valid){W(draft.date);setPickupTime(draft.time)}
+    else leaveSoon()
+    return valid
+  }
   function repeatTrip(reverse){
     const ride=recent[0]
     if(!ride||busy||looking||lock.current||offline)return
     const start=reverse?ride.end:ride.start,end=reverse?ride.start:ride.end
     retryRoute.current={gid:groupId,from:start,to:end,date:when,time:pickupTime}
-    F(start);O(end);setExactFrom(false);setExactTo(false)
-    setToolsOpen(false)
+    restoreStops(ride,reverse)
     // Same values may already be on screen. React skips effects in that case.
     if(from===start&&to===end){
       retryRoute.current=null
@@ -966,9 +986,10 @@ export default function Page() {
                 }}/></div>}
                 {live&&onlinePlaces&&!toolsOpen&&<OnlinePlaces enabled={onlinePlaces} setEnabled={setOnlinePlaces}/>}
                 {live&&<RouteGuide key={JSON.stringify(points)} points={points} request={channel.current} quote={quote} onQuote={setEstimate}/>}
+                {live&&<SearchDraft key={groupId} {...{query,points,language}} request={channel.current} restore={restoreDraft} disabled={busy||looking||offline}/>}
                 {!!recent.length&&<details className="saved-stops">
-                  <summary>Recent trips in this community</summary>
-                  {recent.map(r=><button type="button" key={r.id} onClick={()=>{F(r.start);O(r.end);setExactFrom(false);setExactTo(false);resetSearch()}}>{r.start} → {r.end}</button>)}
+                  <summary>{tr("Recent trips in this community")}</summary>
+                  {recent.map(r=><button type="button" key={r.id} onClick={()=>{restoreStops(r)}}>{r.start} → {r.end}</button>)}
                 </details>}
                 {!!me.savedPlaces?.length&&<details className="saved-stops">
                   <summary>Saved places ({me.savedPlaces.length})</summary>
@@ -1062,7 +1083,7 @@ export default function Page() {
               })}
               <button disabled={busy} onClick={()=>act({op:"clearActivity",ids:me.activity.map(x=>x.id)})}>Dismiss updates</button>
             </details>}
-            {mine&&<MyTrips rides={active} details={details} date={date} time={time}/>}
+            {mine&&<MyTrips request={live&&!offline&&!modal?channel.current:null} seen={seenMessages} language={language} rides={active} details={details} date={date} time={time}/>}
             {!mine&&search&&<p className="route-summary">{from} → {to||'Any drop-off'} · {calendarDay} · {vehicle}</p>}
             {choices.length>0&&<section className="stop-choice" aria-live="polite">
               <h2>Which {side==='pickup'?'pickup':'drop-off'} did you mean?</h2>
@@ -1250,7 +1271,7 @@ export default function Page() {
             {live&&me&&modal==="profile"&&<DeleteAccount {...{act,busy}}/>}
             {modal==="ride"&&networkNotice}
             {modal === "ride" && selected && (
-              <Ride key={selected.id} sync={live&&watching&&syncState?.id===watching?syncState:null} retry={()=>refreshTrip.current?.()} offline={offline} request={live?channel.current:null} {...{data,live,language}} busy={busy||!!networkNotice} r={selected} act={act} from={selected.pickup||selected.start} to={selected.drop||selected.end} />
+              <Ride seen={seenMessages} key={selected.id} sync={live&&watching&&syncState?.id===watching?syncState:null} retry={()=>refreshTrip.current?.()} offline={offline} request={live?channel.current:null} {...{data,live,language}} busy={busy||!!networkNotice} r={selected} act={act} from={selected.pickup||selected.start} to={selected.drop||selected.end} />
             )}
             {modal==="ride"&&recovery}
             {error && <p role="alert">{error}</p>}
@@ -1276,7 +1297,7 @@ function StopNote({ride:r}) {
     {r.detourMinutes==null?"Detour unknown":r.detourMinutes===0?"No detour":r.detourMinutes+" extra min included"}
   </small>
 }
-function Ride({ request, r, sync, retry, offline, act, from, to, data, live, busy, language }) {
+function Ride({ seen, request, r, sync, retry, offline, act, from, to, data, live, busy, language }) {
 
   const [now,setNow]=useState(Date.now)
   const [responseVehicle,setResponseVehicle]=useState(r.query?.vehicle==="Bike"?"Bike":"Car")
@@ -1340,7 +1361,7 @@ function Ride({ request, r, sync, retry, offline, act, from, to, data, live, bus
       </section>}
       {live&&<PickupUpdates {...{r,data,act}} busy={busy||offline||sync?.failed}/>}
       {live&&r.status==="Confirmed"&&r.parentRide&&!r.finishedAt&&now>=departure(r)-900000&&now<departure(r)+r.durationMinutes*60000&&
-        <TripChat key={r.id} {...{request,driver}} id={r.id} offline={offline||sync?.failed}/>}
+        <TripChat key={r.id} {...{request,driver,language,seen}} id={r.id} offline={offline||sync?.failed}/>}
       {r.finishedAt?<TripSummary ride={r}/>:<>
       <JourneySummary ride={r} from={r.from||from} to={r.to||to}/>
       {r.via&&<details><summary>Intermediate stops</summary>

@@ -1,5 +1,14 @@
 # Wayfolk acceptance matrix
 
+## Search recovery and trip notices · 30 December 2026
+
+| Customer issue | Change | Evidence |
+| --- | --- | --- |
+| Lost search | Save and restore one private draft including rounded stops | location-d1, community-booking browser |
+| Re-entering map pins | Repeat and return preserve ordered endpoints | community-booking browser |
+| Missed pickup conversation | Closed chat indicator, My rides badge and generic opt-in push | location-d1, push.test, community-booking browser. Physical push pending |
+| Language gaps | Tamil and Kannada labels for drafts, chat and voice | journey.test. Native speaker review pending |
+
 ## Device alerts and voice · 30 December 2026
 
 | Requirement | Implementation | Evidence and remaining check |
@@ -14,7 +23,7 @@
 | Request | Implementation | Evidence or remaining gate |
 | --- | --- | --- |
 | Private messages | Confirmed segment chat with expiry and retry protection | location-d1.mjs, community-booking.browser.mjs, scheduled-drill.mjs, restore-drill.mjs |
-| Remove ten-person cutoff | Set-based route matching with a fresh visibility check on read | route-alerts-d1.mjs, push delivery needs credentials and device checks |
+| Remove ten-person cutoff | Set-based route matching with a fresh visibility check on read | route-alerts-d1.mjs, physical push delivery checks pending |
 | Mask phone numbers | Personal numbers remain hidden | Voice relay unavailable |
 
 ## Route alerts and trip recovery
@@ -22,7 +31,7 @@
 | Request | Implementation | Evidence or remaining gate |
 | --- | --- | --- |
 | Map | Direct entry and first missing stop selection | ride-planner.browser.mjs |
-| Availability after leaving Explore | Persistent route watch and optional payload-free push | route-alerts-d1.mjs, live push pending configuration |
+| Availability after leaving Explore | Persistent route watch and optional payload-free push | route-alerts-d1.mjs, physical device delivery pending |
 | Driver workflow | Reverse stops and select destination-free mode without going online | ride-planner.browser.mjs |
 | Pickup coordination | One-tap status and acknowledgement | community-booking.browser.mjs |
 | Cancellation | Preview another eligible ride in My rides, then run a fresh search | community-booking.browser.mjs |

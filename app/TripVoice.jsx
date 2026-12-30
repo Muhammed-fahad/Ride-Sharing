@@ -14,7 +14,7 @@ async function description(pc,local){
   return sdp
 }
 
-export function TripVoice({id,request}){
+export function TripVoice({id,request,t}){
   const [available,setAvailable]=useState(false)
   const [incoming,ring]=useState(null)
   const [active,setActive]=useState(false)
@@ -115,13 +115,13 @@ export function TripVoice({id,request}){
   }
   if(!available)return null
   return <div>
-    <small>Voice only, up to two minutes. Keep Trip chat open on both phones. Closing chat or switching apps ends the call. Use only while stopped.</small>
-    {active?<button type="button" onClick={()=>end("Call ended.")}>End call</button>:
-      incoming?<><strong role="status">Incoming voice call</strong>
-        <button type="button" onClick={()=>start(incoming)}>Answer call</button>
-        <button type="button" onClick={()=>{version.current++;call("voiceEnd",{token:incoming.token}).catch(()=>{});ring(null)}}>Decline call</button></>:
-      <button type="button" onClick={()=>start()}>Call without sharing numbers</button>}
+    <small>{t("Voice only, up to two minutes. Keep Trip chat open on both phones. Closing chat or switching apps ends the call. Use only while stopped.")}</small>
+    {active?<button type="button" onClick={()=>end("Call ended.")}>{t("End call")}</button>:
+      incoming?<><strong role="status">{t("Incoming voice call")}</strong>
+        <button type="button" onClick={()=>start(incoming)}>{t("Answer call")}</button>
+        <button type="button" onClick={()=>{version.current++;call("voiceEnd",{token:incoming.token}).catch(()=>{});ring(null)}}>{t("Decline call")}</button></>:
+      <button type="button" onClick={()=>start()}>{t("Call without sharing numbers")}</button>}
     <audio ref={audio} autoPlay controls={active} style={{maxWidth:"100%"}}/>
-    <small role="status">{status}</small>
+    <small role="status">{t(status)}</small>
   </div>
 }

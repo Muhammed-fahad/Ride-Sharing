@@ -1,9 +1,10 @@
+import {searchDraft} from "./draft.js"
 import {voice,voiceAvailable} from "./voice.js"
-import {chat} from "./chat.js"
+import {chat,queueTripNotice} from "./chat.js"
 import {routeAlert} from "../board/route-alerts.js"
 import {viewerFor} from "../session.js"
 import {manageDevice} from "../tracker/session.js"
-import {pushConfig,subscription,testPush} from "../board/push.js"
+import {flushPush,pushConfig,subscription,testPush} from "../board/push.js"
 import {afterCommit} from "../background.js"
 import {cleanupReady,expireOnAccess} from "./cleanup.js"
 import {getChatGPTUser} from "../../chatgpt-auth"
@@ -35,13 +36,23 @@ export async function POST(req){
       if(raw.length>1024&&!["voiceOffer","voiceAnswer"].includes(input.op))return fail(413)
     }catch{return fail(400)}
     const ok=data=>Response.json(data,{headers:{"X-Wayfolk-Viewer":viewer,"Cache-Control":"private, no-store"}})
+    if(["draftRead","draftSave","draftClear"].includes(input.op)){
+      if(input.op==="draftSave"&&!await allowSearch(env.DB,uid,"draft"))return fail(429)
+      const result=await searchDraft(env.DB,uid,input)
+      return result?ok(result):fail(400)
+    }
+    const notify=()=>afterCommit(async()=>{
+      const config=pushConfig(env)
+      if(config&&await queueTripNotice(env.DB,uid,input))await flushPush(env.DB,config)
+    })
     if(["voiceRelay","voiceOffer","voiceAnswer","voicePoll","voiceEnd"].includes(input.op)){
       if(["voiceRelay","voiceOffer"].includes(input.op)&&!await allowSearch(env.DB,uid,"voice"))return fail(429)
       const result=await voice(env,uid,input)
+      if(result&&input.op==="voiceOffer")await notify()
       return result?ok(result):fail(403)
     }
-    if(input.op==="chatRead"||input.op==="chatSend"){
-      const result=await chat(env.DB,uid,input)
+    if(["chatRead","chatPeek","chatSend"].includes(input.op)){
+      const result=await chat(env.DB,uid,input,Date.now(),notify)
       return result?ok(result):fail(403)
     }
     const canTrack=async()=>env.WAYFOLK_TRIP_SHARING==="enabled" && await cleanupReady(env.DB)

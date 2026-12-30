@@ -1,29 +1,25 @@
+import {translate} from "./journey.js"
 import {TripVoice} from "./TripVoice.jsx"
 import {useState,useEffect,useRef} from "react"
 import {mapsCall} from "./maps-client.js"
 import {chatText} from "./chat-text.js"
 
-export function TripChat({request,id,offline,driver}){
+export function TripChat({request,id,offline,driver,language,seen}){
+  const t=s=>translate(language,s)
   const [open,setOpen]=useState(false)
-  const [visible,setVisible]=useState(true)
-  useEffect(()=>{
-    const change=()=>setVisible(!document.hidden)
-    change()
-    document.addEventListener("visibilitychange",change)
-    return ()=>document.removeEventListener("visibilitychange",change)
-  },[])
-  return <details className="wf-chat" onToggle={e=>setOpen(e.currentTarget.open)}>
-    <summary>Trip chat</summary>
-    {offline?<p>Reconnect and refresh your booking to chat.</p>:
-      open&&visible&&<Conversation {...{id,request,driver}}/>}
+  const [visible,badge]=useChatBadge(request,id,seen,!offline&&!open)
+  return <details lang={language} className="wf-chat" onToggle={e=>setOpen(e.currentTarget.open)}>
+    <summary><span>{t("Trip chat")}</span> <strong role="status">{t(badge)}</strong></summary>
+    {offline?<p>{t("Reconnect and refresh your booking to chat.")}</p>:
+      open&&visible&&<Conversation {...{id,request,driver,seen,t}}/>}
   </details>
 }
 
-function Conversation({request,id,driver}){
+function Conversation({request,id,driver,seen,t}){
   const [messages,setMessages]=useState([])
   const [draft,setDraft]=useState("")
   const [error,setError]=useState("")
-  const [ready,setReady]=useState(false)
+  const [ready,setReady]=useState(null)
   const [busy,setBusy]=useState(false)
   const [revision,refresh]=useState(0)
   const retry=useRef(null),log=useRef(null)
@@ -36,6 +32,7 @@ function Conversation({request,id,driver}){
         const data=await mapsCall(request,{op:"chatRead",id},controller.signal)
         if(controller.signal.aborted)return
         const current=data.messages.map(m=>({...m,until:start+m.remaining})).filter(m=>m.until>Date.now())
+        for(const m of current)if(!m.mine)seen.current.set(id,Math.max(seen.current.get(id)||0,m.created))
         clearTimeout(expiry)
         function prune(){
           const next=current.filter(m=>m.until>Date.now())
@@ -77,16 +74,48 @@ function Conversation({request,id,driver}){
     finally{setBusy(false)}
   }
   return <>
-    <TripVoice {...{request,id}}/>
-    <small>Only you and your {driver?"passenger":"driver"} can read this chat. Messages disappear from chat after 15 minutes or when the trip ends, whichever comes first. Keep codes and contact details private.</small>
+    <TripVoice {...{request,id,t}}/>
+    <small>{t("Private trip chat. Messages disappear after 15 minutes or at trip end, whichever comes first. Keep codes and contact details private.")}</small>
     <div ref={log} role="log" aria-label="Trip messages">
-      {messages.map((m,i)=><p key={i} className={m.mine?"mine":""}><b>{m.mine?"You":driver?"Passenger":"Driver"}</b> <bdi>{m.body}</bdi></p>)}
+      {messages.map((m,i)=><p key={i} className={m.mine?"mine":""}><b>{t(m.mine?"You":driver?"Passenger":"Driver")}</b> <bdi>{m.body}</bdi></p>)}
     </div>
-    {!ready&&<small role="status">Waiting for a chat connection…</small>}
+    {ready===null&&<small role="status">{t("Connecting…")}</small>}
+    {ready===false&&<small role="status">{t("Chat unavailable. Retrying…")} <button type="button" onClick={()=>refresh(n=>n+1)}>{t("Retry now")}</button></small>}
     <form onSubmit={send}>
-      <input aria-label="Trip message" autoComplete="off" placeholder="Message about pickup" maxLength={160} value={draft} disabled={busy} onChange={e=>{setDraft(e.target.value);setError("")}}/>
-      <button disabled={!ready||busy||!draft.trim()} type="submit">{busy?"Sending…":"Send message"}</button>
+      <input aria-label={t("Trip message")} autoComplete="off" placeholder={t("Message about pickup")} maxLength={160} value={draft} disabled={busy} onChange={e=>{setDraft(e.target.value);setError("")}}/>
+      <button disabled={!ready||busy||!draft.trim()} type="submit">{t(busy?"Sending…":"Send message")}</button>
     </form>
-    {error&&<small role="alert">{error}</small>}
+    {error&&<small role="alert">{t(error)}</small>}
   </>
+}
+
+function useChatBadge(request,id,seen,enabled){
+  const [badge,setBadge]=useState("")
+  const [visible,setVisible]=useState(false)
+  useEffect(()=>{
+    const change=()=>setVisible(!document.hidden)
+    change()
+    document.addEventListener("visibilitychange",change)
+    return ()=>document.removeEventListener("visibilitychange",change)
+  },[])
+  useEffect(()=>{
+    if(!enabled||!visible){setBadge("");return}
+    const ctrl=new AbortController()
+    let timer
+    async function check(){
+      try{
+        const {latest,ringing}=await mapsCall(request,{op:"chatPeek",id},ctrl.signal)
+        if(!ctrl.signal.aborted)setBadge(ringing?"Incoming voice call":latest>(seen.current.get(id)||0)?"New message":"")
+      }catch{if(!ctrl.signal.aborted)setBadge("")}
+      if(!ctrl.signal.aborted)timer=setTimeout(check,6000)
+    }
+    check()
+    return ()=>{ctrl.abort();clearTimeout(timer)}
+  },[enabled,visible,request,id,seen])
+  return [visible,badge]
+}
+
+export function TripNotice({request,id,seen,language}){
+  const [visible,badge]=useChatBadge(request,id,seen,true)
+  return visible&&badge?<strong className="wf-trip-notice" lang={language}>{translate(language,badge)}</strong>:null
 }

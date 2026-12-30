@@ -1,24 +1,28 @@
 # Release risks
 
+## Search recovery and trip notices · 30 December 2026
+
+A saved draft is opt-in, lasts 30 minutes and replaces any previous saved draft. Expired data may await maintenance for physical deletion. Unread indicators are per session and can reappear after reload. Device delivery is best effort. A live relay, scheduler heartbeat, physical-device validation, broader translation and independent accessibility review remain open.
+
 ## Device alerts and voice · 30 December 2026
 
 Voice requires configured TURN and both participants in foreground Trip chat. There is no telephone bridge or background ringing. Physical receipt of Web Push is distinct from push provider acceptance. GPS remains gated on independent cleanup ticks. Real-device and relay verification are outstanding.
 
 ## Trip chat and route matching · 30 December 2026
 
-Chat polls every four seconds only while open and visible. There are no background chat notifications. Text screening cannot detect all disclosures. Reads expire within 15 minutes or by trip end. Physical deletion may lag while the scheduler is unavailable. The hosted cleanup heartbeat was absent at preflight.
+Chat polls every four seconds only while open and visible. Closed-app chat notices require device opt-in. Text screening cannot detect all disclosures. Reads expire within 15 minutes or by trip end. Physical deletion may lag while the scheduler is unavailable. The hosted cleanup heartbeat was absent at preflight.
 
 ## Route alerts and trip recovery
 
-Route alerts cover new full-route offers in one community with exact normalized endpoints and a 30-minute tolerance. One watch lasts until the earliest of the pickup window end, verification expiry and 24 hours. A match may be missed after a worker interruption. The hosted project had no push credentials or GPS cleanup heartbeat at preflight. Verify actual device delivery, expiry while idle and locked-screen use independently.
+Route alerts cover new full-route offers in one community with exact normalized endpoints and a 30-minute tolerance. One watch lasts until the earliest of the pickup window end, verification expiry and 24 hours. A match may be missed after a worker interruption. Hosted push credentials were present at this preflight. The GPS cleanup heartbeat was absent. Verify actual device delivery, expiry while idle and locked-screen use independently.
 
 ## First visit and repeat journeys
 
-Repeat searches use stop names. A passenger who wants an exact map pin must select it again. Availability alerts remain limited to Explore. Full translation, signed-in phone testing and real rider feedback remain open.
+Repeat searches reuse available public stop pins. Availability alerts are also accessible from My rides. Full translation, signed-in phone testing and real rider feedback remain open.
 
 ## Customer experience · Search and pickup
 
-Search drafts last only in memory. Closing or reloading the tab clears them. Route alerts can also be reviewed in My rides. Pickup presets retain their 30-second cooldown. Real-device validation of the changed flows remains open.
+Unsaved search drafts last only in memory. Route alerts can also be reviewed in My rides. Pickup presets retain their 30-second cooldown. Real-device validation of the changed flows remains open.
 
 Dev still had no hosted cleanup heartbeat at the pre-release check. The first verified board load and map capabilities can claim one expiry sweep per minute and process up to 50 local events. With no traffic this path is idle. Only a scheduled sweep updates trip_cleanup. Verify actual idle operation and event retention before enabling sharing.
 

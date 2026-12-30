@@ -27,5 +27,5 @@ test("closed-app push renders a fixed notice even if a payload includes private 
   assert.deepEqual(notices,[["Wayfolk","Open My rides to see an update."]])
   handlers.notificationclick({notification:{close(){}},waitUntil:p=>task=p})
   await task
-  assert.deepEqual(opened,["/"])
+  assert.deepEqual(opened,["/#my-rides"])
 })

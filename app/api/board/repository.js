@@ -230,7 +230,7 @@ async function writeBatch(db, { state, original, partial }, intent, action, resp
   // Purge in the guarded batch so a losing writer cannot erase a valid fix.
   if (!partial) {
     const revoked = revokedSegments(original,next)
-    if (revoked.length) for(const table of ["trip_fix","trip_message"])changes.push(db.prepare(
+    if (revoked.length) for(const table of ["trip_fix","trip_message","trip_call"])changes.push(db.prepare(
       "DELETE FROM "+table+" WHERE ride IN (SELECT value FROM json_each(?)) AND "+guard
     ).bind(JSON.stringify(revoked),token))
   }

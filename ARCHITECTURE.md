@@ -1,5 +1,9 @@
 # Wayfolk architecture · Dev
 
+## Device alerts and voice · 30 December 2026
+
+Migration 0014 adds trip_call. Voice requests reuse confirmed segment, block, verification and time checks on every poll. Only one offer can ring per segment for 45 seconds. The other participant can answer once for up to two minutes. WebRTC uses relay-only ICE with temporary coturn credentials issued after authorization. The application stores signaling descriptions, never audio. Treat descriptions as sensitive network metadata. The client ends calls on loss of authorization, timeout or leaving chat. Server-side expiry gates signaling, not an independent media cutoff. Expired rows are deleted by maintenance or on foreground cleanup. The device test uses an authenticated, unexpired endpoint with a separate notification topic and one-minute account cooldown.
+
 ## Trip chat and route matching · 30 December 2026
 
 Migration 0013 adds trip_message, separate from the board and notifications. Each read and send checks the confirmed segment, both verified memberships, blocks and the server clock from 15 minutes before pickup through scheduled arrival. Chat requires no GPS. The API returns the last 30 unexpired messages with relative expiry and authorship. The sender supplies a random retry token. Messages are stored as plain text. Guarded board writes purge revoked trips. Scheduled and foreground maintenance remove expired rows.

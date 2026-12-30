@@ -13,7 +13,7 @@ export function PushControl({request,query,onReview}){
       const {pushKey}=await mapsCall(request,{op:"capabilities"})
       if(!live)return
       if(!pushKey){if(query)say('Device push is unavailable here. Check My rides when you return.');return}
-      if(!navigator.serviceWorker||!window.PushManager){
+      if(!navigator.serviceWorker||!window.PushManager||!window.Notification){
         say("For closed-app alerts use a supported browser. On iPhone, add Wayfolk to the Home Screen and open it there.")
         return
       }
@@ -25,6 +25,21 @@ export function PushControl({request,query,onReview}){
     load().catch(()=>{if(live)say("Closed-app alerts unavailable.")})
     return ()=>{live=false}
   },[request])
+  async function testDevice(){
+    setBusy(true)
+    say("Sending a private test…")
+    try{
+      const reg=await navigator.serviceWorker.ready
+      const sub=await reg.pushManager.getSubscription()
+      const {state}=sub&&Notification.permission==="granted"?
+        await mapsCall(request,{op:"pushTest",endpoint:sub.endpoint}):{state:"expired"}
+      if(state==="expired")setEnabled(false)
+      say(({accepted:"Test accepted. Check your phone’s notification centre for Wayfolk. If missing, check browser and system permissions.",
+        wait:"Wait a minute before sending another test.",expired:"Alerts expired or permission changed. Enable alerts again."})[state]||
+        "Test failed. Check your connection and try again in a minute.")
+    }catch{say("Could not send a test. Check your connection and try again.")}
+    finally{setBusy(false)}
+  }
   async function toggle(){
     setBusy(true)
     try{
@@ -51,6 +66,7 @@ export function PushControl({request,query,onReview}){
   return <>
     {key&&<><button className="outline" type="button" disabled={busy} onClick={toggle}>
       {enabled?"Turn off closed-app alerts":"Enable closed-app alerts"}</button>
+    {enabled&&<button type="button" className="outline" disabled={busy} onClick={testDevice}>Send test alert</button>}
     <small>One device for up to 24 hours or until verification expires. Notifications contain no ride details. Use a personal phone.</small></>}
     <RouteWatch {...{request,query,onReview,enabled}}/>
     {notice&&<small role="status">{notice}</small>}

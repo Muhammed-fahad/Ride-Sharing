@@ -1,3 +1,4 @@
+import {voice} from "../app/api/maps/voice.js"
 import {chat} from "../app/api/maps/chat.js"
 import {manageDevice,submitDevice} from "../app/api/tracker/session.js"
 import assert from "node:assert/strict"
@@ -23,6 +24,30 @@ try{
   }
   const call=(user,op,args={},ms=0)=>position(db,user,{op,id,...args},now+ms)
   await put("rides/"+id,ride)
+  const config={DB:db,WAYFOLK_TURN_URL:"turns:relay.example.invalid:5349?transport=tcp",WAYFOLK_TURN_SECRET:crypto.randomUUID()}
+  const tokenVoice=crypto.randomUUID()
+  const sdp="v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=candidate:1 1 udp 1 192.0.2.1 5349 typ relay\r\n"
+  const requestVoice=(user,op,offset=0,data={})=>voice(config,user,{op,id,token:tokenVoice,sdp,...data},now+offset)
+  assert.equal(await voice({DB:db},"a",{op:"voiceRelay",id},now),null)
+  assert.equal(await requestVoice("outsider","voiceRelay"),null)
+  assert.equal(await requestVoice("b","voiceRelay",-900001),null)
+  const ice=await requestVoice("a","voiceRelay")
+  assert.equal(ice.urls,config.WAYFOLK_TURN_URL)
+  assert.ok(ice.credential&&!JSON.stringify(ice).includes(config.WAYFOLK_TURN_SECRET))
+  assert.equal(await requestVoice("a","voiceOffer",0,{sdp:sdp.replace("relay","host")}),null)
+  assert.equal(await requestVoice("a","voiceOffer",0,{sdp:sdp.replace("audio","video")}),null)
+  assert.ok(await requestVoice("a","voiceOffer"))
+  assert.equal(await requestVoice("outsider","voicePoll"),null)
+  assert.ok((await requestVoice("b","voicePoll",45000)).idle)
+  assert.equal(await requestVoice("b","voiceOffer"),null)
+  assert.equal(await requestVoice("a","voiceAnswer"),null)
+  assert.equal((await requestVoice("b","voicePoll")).sdp,sdp)
+  assert.ok(await requestVoice("b","voiceAnswer"))
+  assert.equal((await requestVoice("a","voicePoll")).connected,1)
+  assert.equal(await requestVoice("outsider","voiceEnd"),null)
+  assert.ok((await requestVoice("a","voicePoll",120000)).idle)
+  assert.ok(await requestVoice("b","voiceEnd"))
+  assert.ok((await requestVoice("a","voicePoll")).idle)
   const msg={op:"chatSend",id,body:"West gate",token:crypto.randomUUID()}
   const read={op:"chatRead",id}
   assert.equal(await chat(db,"outsider",msg,now),null)
@@ -40,6 +65,11 @@ try{
   await db.prepare("INSERT INTO trip_cleanup VALUES(1,?)").bind(now).run()
   const pair=(user="a")=>manageDevice(db,user,{op:"pair",id,routeConsent:true},now)
   assert.equal(await pair("b"),null)
+  const interrupted=await pair()
+  await db.prepare("DELETE FROM trip_cleanup").run()
+  assert.equal(await submitDevice(env,{op:"claim",code:interrupted.code},now),null)
+  await db.prepare("INSERT INTO trip_cleanup VALUES(1,?)").bind(now).run()
+  assert.equal(await submitDevice(env,{op:"claim",code:interrupted.code},now),null)
   const {code}=await pair()
   const claim={op:"claim",code}
   assert.equal(await submitDevice(env,claim,now+120000),null)

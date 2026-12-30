@@ -1,8 +1,9 @@
+import {voice,voiceAvailable} from "./voice.js"
 import {chat} from "./chat.js"
 import {routeAlert} from "../board/route-alerts.js"
 import {viewerFor} from "../session.js"
 import {manageDevice} from "../tracker/session.js"
-import {pushConfig,subscription} from "../board/push.js"
+import {pushConfig,subscription,testPush} from "../board/push.js"
 import {afterCommit} from "../background.js"
 import {cleanupReady,expireOnAccess} from "./cleanup.js"
 import {getChatGPTUser} from "../../chatgpt-auth"
@@ -16,7 +17,7 @@ import {position} from "./position.js"
 const fail=status=>new Response(null,{status})
 export async function POST(req){
   return observe("maps",async()=>{
-    if(Number(req.headers.get("content-length"))>1024)return fail(413)
+    if(Number(req.headers.get("content-length"))>16384)return fail(413)
     if(req.headers.get("x-wayfolk")!=="1")return fail(401)
     const user=await getChatGPTUser()
     const nonce=req.headers.get("X-Wayfolk-Session")
@@ -28,11 +29,17 @@ export async function POST(req){
     let input
     try{
       const raw=await req.text()
-      if(raw.length>1024)return fail(413)
+      if(raw.length>16384)return fail(413)
       input=JSON.parse(raw)
       if(!input?.op)return fail(400)
+      if(raw.length>1024&&!["voiceOffer","voiceAnswer"].includes(input.op))return fail(413)
     }catch{return fail(400)}
     const ok=data=>Response.json(data,{headers:{"X-Wayfolk-Viewer":viewer,"Cache-Control":"private, no-store"}})
+    if(["voiceRelay","voiceOffer","voiceAnswer","voicePoll","voiceEnd"].includes(input.op)){
+      if(["voiceRelay","voiceOffer"].includes(input.op)&&!await allowSearch(env.DB,uid,"voice"))return fail(429)
+      const result=await voice(env,uid,input)
+      return result?ok(result):fail(403)
+    }
     if(input.op==="chatRead"||input.op==="chatSend"){
       const result=await chat(env.DB,uid,input)
       return result?ok(result):fail(403)
@@ -43,13 +50,17 @@ export async function POST(req){
     if(input.op==="capabilities"){
       const healthy=await cleanupReady(env.DB)
       if(!healthy)await afterCommit(()=>expireOnAccess(env.DB))
-      return ok({places:!!env.WAYFOLK_GEOAPIFY_KEY,
+      return ok({...(voiceAvailable(env)?{voice:true}:{}),places:!!env.WAYFOLK_GEOAPIFY_KEY,
         tracking:healthy&&env.WAYFOLK_TRIP_SHARING==="enabled",
         ...(phone?{phone:true}:{}),...(push?{pushKey:push.publicKey}:{})})
     }
     if(["routeOn","routeOff","routeStatus"].includes(input.op)){
       if(input.op==="routeOn"&&!await allowSearch(env.DB,uid,"routeAlert"))return fail(403)
       const result=await routeAlert(env.DB,uid,input)
+      return result?ok(result):fail(400)
+    }
+    if(input.op==="pushTest"){
+      const result=await testPush(env.DB,uid,input.endpoint,push)
       return result?ok(result):fail(400)
     }
     if(["pushOn","pushOff","pushStatus"].includes(input.op)){

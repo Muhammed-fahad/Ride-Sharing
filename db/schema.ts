@@ -80,3 +80,12 @@ export const tripMessage=sqliteTable("trip_message",{
   created:integer("created").notNull(),
   expires:integer("expires").notNull()
 },t=>[index("chat_ride").on(t.ride,t.created),index("chat_expiry").on(t.expires)])
+
+export const tripCall=sqliteTable("trip_call",{
+  ride:text("ride").primaryKey(),
+  token:text("token").notNull(),
+  caller:text("caller").notNull(),
+  offer:text("offer").notNull(),
+  answer:text("answer"),
+  expires:integer("expires").notNull()
+},t=>[index("call_expiry").on(t.expires)])

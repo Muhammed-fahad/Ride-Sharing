@@ -1,3 +1,4 @@
+import {digest} from "./protocol.js"
 // Payload-free Web Push. The browser always displays the same generic notice.
 // Never send a rider, route, booking ID, timestamp or location in the message.
 const utf8=new TextEncoder()
@@ -9,7 +10,7 @@ export function pushConfig(env){
   try{
     const key=JSON.parse(env.WAYFOLK_PUSH_JWK),subject=env.WAYFOLK_PUSH_CONTACT
     if(key.kty!=="EC"||key.crv!=="P-256"||![key.x,key.y,key.d].every(v=>typeof v==="string"&&/^[\w-]{43}$/.test(v))||
-      !/^mailto:[^\s@]+@[^\s@]+$/.test(subject))return null
+      !/^https:\/\/[a-z0-9.-]+\/[a-z0-9_.\/-]+$/i.test(subject)&&!/^mailto:[^\s@]+@[^\s@]+$/.test(subject))return null
     return {key,subject,publicKey:b64([4,...decode(key.x),...decode(key.y)])}
   }catch{return null}
 }
@@ -34,14 +35,14 @@ export async function subscription(db,user,{op,endpoint},now=Date.now()){
   return {enabled:!!expires}
 }
 
-async function send(endpoint,config,now,request){
+async function send(endpoint,config,now,request,testing=false){
   if(!validEndpoint(endpoint))return 410
   const {key,subject,publicKey}=config
   const jwt=encode({typ:"JWT",alg:"ES256"})+"."+encode({aud:new URL(endpoint).origin,exp:Math.floor(now/1000)+300,sub:subject})
   const signing=await crypto.subtle.importKey("jwk",key,{name:"ECDSA",namedCurve:"P-256"},false,["sign"])
   const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},signing,utf8.encode(jwt))
   const response=await request(endpoint,{method:"POST",body:new Uint8Array(0),redirect:"error",signal:AbortSignal.timeout(3000),
-    headers:{TTL:"120",Topic:"wayfolk-trip",Authorization:"vapid t="+jwt+"."+b64(new Uint8Array(signature))+", k="+publicKey}})
+    headers:{TTL:"120",Topic:testing?"wayfolk-test":"wayfolk-trip",Authorization:"vapid t="+jwt+"."+b64(new Uint8Array(signature))+", k="+publicKey}})
   return response.status
 }
 
@@ -62,4 +63,27 @@ export async function flushPush(db,config,now=Date.now(),request=config?.transpo
         .bind(row.account,row.endpoint,row.pending,now+60000).run()
     }
   }))
+}
+
+// Only test the requesting account's current, verified subscription. Never
+// accept a destination from the request without checking the stored endpoint.
+export async function testPush(db,user,endpoint,config,now=Date.now()){
+  if(!config||!validEndpoint(endpoint))return null
+  const row=await db.prepare(`SELECT p.endpoint FROM trip_push p JOIN mobile_verification m ON m.account=p.account
+    WHERE p.account=?1 AND p.endpoint=?2 AND p.expires>?3 AND m.verified_until>?3`).bind(user,endpoint,now).first()
+  if(!row)return {state:"expired"}
+  const id="receipt/test-push-"+await digest([user])
+  const claim=await db.prepare(`INSERT INTO community_records(id,payload) VALUES(?1,json_object('until',?2+60000))
+    ON CONFLICT(id) DO UPDATE SET payload=excluded.payload WHERE json_extract(payload,'$.until')<=?2
+    RETURNING id`).bind(id,now).first()
+  if(!claim)return {state:"wait"}
+  try{
+    const status=await send(row.endpoint,config,now,config.transport??fetch,true)
+    if(status===404||status===410){
+      await db.prepare("DELETE FROM trip_push WHERE account=? AND endpoint=?").bind(user,endpoint).run()
+      return {state:"expired"}
+    }
+    if(status>=200&&status<300)return {state:"accepted"}
+  }catch{}
+  return {state:"failed"}
 }

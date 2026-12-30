@@ -1,5 +1,5 @@
 import {withBackground} from "../app/api/background.js"
-import {pushConfig,subscription,flushPush} from "../app/api/board/push.js"
+import {testPush,pushConfig,subscription,flushPush} from "../app/api/board/push.js"
 import assert from 'node:assert/strict'
 import {Miniflare} from 'miniflare'
 import {readFileSync,readdirSync} from 'node:fs'
@@ -34,6 +34,17 @@ try {
  assert.equal((await subscription(db,"owner",{op:"pushOn",endpoint})).enabled,false)
  await db.prepare("INSERT INTO mobile_verification(account,verified_until) VALUES(?,?)").bind("owner",now+3600000).run()
  assert.ok((await subscription(db,"owner",{op:"pushOn",endpoint})).enabled)
+ const webConfig=pushConfig({WAYFOLK_PUSH_JWK:JSON.stringify(cfg.key),WAYFOLK_PUSH_CONTACT:"https://example.org/contact"})
+ const probes=[]
+ webConfig.transport=async(url,options)=>{probes.push(options);return new Response(null,{status:201})}
+ assert.equal((await testPush(db,"first",endpoint,webConfig,now)).state,"expired")
+ assert.equal((await testPush(db,"owner",endpoint+"x",webConfig,now)).state,"expired")
+ assert.equal((await testPush(db,"owner",endpoint,webConfig,now+3600000)).state,"expired")
+ const checks=await Promise.all([1,2].map(()=>testPush(db,"owner",endpoint,webConfig,now)))
+ assert.deepEqual(checks.map(r=>r.state).sort(),["accepted","wait"])
+ assert.equal(probes.length,1)
+ assert.equal(probes[0].headers.Topic,"wayfolk-test")
+ assert.equal(probes[0].body.byteLength,0)
  async function call(userId,a,status=200,key){
    const req=new Request('https://example.test/api/board',{method:'POST',
      headers:{'x-wayfolk':'1',...(key?{'Idempotency-Key':key}:{})},body:JSON.stringify(a)})

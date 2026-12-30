@@ -1,5 +1,9 @@
 # Architecture verification · 29 December 2026
 
+## Device alerts and voice · 30 December 2026
+
+privacy-d1 checks Web Push device ownership, expiry, empty payloads and concurrent test requests. location-d1 covers interrupted pairing, relay credentials, caller exclusion, outsiders, expiry and call termination. The booking browser scenario uses synthetic media and push. Refer to the matching Dev workflow for browser and native build results.
+
 ## Trip chat and route matching · 30 December 2026
 
 Node 24 passed 286 unit checks, D1, load, build, restore and cleanup drills. Synthetic D1 coverage includes sender replay, rate limits, outsider and blocked access, expiry and 24 eligible watches plus two exclusions. See Dev CI for browser validation. Local Chromium launcher lacks its executable.

@@ -1,5 +1,14 @@
 # Wayfolk acceptance matrix
 
+## Device alerts and voice · 30 December 2026
+
+| Requirement | Implementation | Evidence and remaining check |
+| --- | --- | --- |
+| Closed-app alerts | Authenticated device test and opt-in subscription | privacy-d1, community-booking browser, real delivery pending |
+| Number privacy | Foreground audio call with relay-only ICE | location-d1, synthetic browser media, actual TURN and audio pending |
+| Locked-screen tracking | Fail closed on missing cleanup and invalidate interrupted pairing | location-d1, scheduled-drill, hosted ticks and devices pending |
+| Physical verification | Android and iPhone steps in SPRINT_HANDOVER | Requires physical devices |
+
 ## Trip chat and route matching · 30 December 2026
 
 | Request | Implementation | Evidence or remaining gate |

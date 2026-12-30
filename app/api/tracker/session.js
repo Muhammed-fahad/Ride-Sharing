@@ -35,7 +35,13 @@ export async function submitDevice(env,input,now=Date.now()){
     await db.prepare("DELETE FROM trip_fix WHERE session=?").bind(session).run()
     return {stopped:true}
   }
-  if(env.WAYFOLK_PHONE_TRACKING!=="enabled"||env.WAYFOLK_TRIP_SHARING!=="enabled"||!await cleanupReady(db,now))return null
+  if(env.WAYFOLK_PHONE_TRACKING!=="enabled"||env.WAYFOLK_TRIP_SHARING!=="enabled")return null
+  if(!await cleanupReady(db,now)){
+    // A paused maintenance worker invalidates this device. A fresh heartbeat
+    // must never silently resume the interrupted location session.
+    await db.prepare("DELETE FROM trip_fix WHERE session=?").bind(session).run()
+    return null
+  }
   const row=await db.prepare("SELECT ride,driver FROM trip_fix WHERE session=? AND expires>?").bind(session,now).first()
   if(!row)return null
   if(claim){

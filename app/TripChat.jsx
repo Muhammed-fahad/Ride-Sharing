@@ -1,3 +1,4 @@
+import {TripVoice} from "./TripVoice.jsx"
 import {useState,useEffect,useRef} from "react"
 import {mapsCall} from "./maps-client.js"
 import {chatText} from "./chat-text.js"
@@ -76,6 +77,7 @@ function Conversation({request,id,driver}){
     finally{setBusy(false)}
   }
   return <>
+    <TripVoice {...{request,id}}/>
     <small>Only you and your {driver?"passenger":"driver"} can read this chat. Messages disappear from chat after 15 minutes or when the trip ends, whichever comes first. Keep codes and contact details private.</small>
     <div ref={log} role="log" aria-label="Trip messages">
       {messages.map((m,i)=><p key={i} className={m.mine?"mine":""}><b>{m.mine?"You":driver?"Passenger":"Driver"}</b> <bdi>{m.body}</bdi></p>)}

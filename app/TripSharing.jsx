@@ -90,7 +90,7 @@ export default function TripSharing({ride,request}){
     return finish
   },[active,driver,end,id,request,start,routeConsent])
   if(!enabled)return <div className="wf-share">
-    <small role="status">{enabled===null?"Checking live location availability…":"Live location unavailable. Use private updates to coordinate."}</small>
+    <small role="status">{enabled===null?"Checking live location availability…":"Live location is off. Use Trip chat or a pickup update to find each other."}</small>
     {enabled===false&&<button type="button" className="outline" onClick={()=>{allow(null);recheck(n=>n+1)}}>Check location availability</button>}
     {driver&&phone&&<PhoneControl request={request} id={id} disconnectOnly/>}
   </div>

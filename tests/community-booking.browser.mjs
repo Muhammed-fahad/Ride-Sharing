@@ -1,3 +1,4 @@
+import {voice} from "../app/api/maps/voice.js"
 import {chat} from "../app/api/maps/chat.js"
 import {waitForTrip} from "../app/api/board/watch.js"
 import {fixture} from "./test-gateway.mjs"
@@ -42,15 +43,34 @@ try{
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
   const errors=[],lostKeys=[],watchStatuses=[]
   let interrupt=false
+  const relay={DB:db,WAYFOLK_TURN_URL:"turns:relay.example.invalid:5349?transport=tcp",WAYFOLK_TURN_SECRET:crypto.randomUUID()}
   async function open(userId){
     const page=await browser.newPage({viewport:{width:375,height:812},serviceWorkers:"block"})
+    await page.addInitScript(()=>{
+      window.mic=false
+      navigator.mediaDevices.getUserMedia=async()=>{
+        window.mic=true
+        return {getAudioTracks:()=>[],getTracks:()=>[{stop(){window.mic=false}}]}
+      }
+      window.RTCPeerConnection=class{
+        constructor(options){
+          if(options.iceTransportPolicy!=="relay"||!options.iceServers[0].credential)throw Error()
+          this.iceGatheringState="complete"
+        }
+        createOffer(){return {sdp:"v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=candidate:1 1 udp 1 192.0.2.1 5349 typ relay\r\n"}}
+        createAnswer(){return this.createOffer()}
+        setLocalDescription(d){this.localDescription=d}
+        setRemoteDescription(d){this.remoteDescription=d;if(d.type==="answer"){this.connectionState="connected";this.onconnectionstatechange()}}
+        close(){}
+      }
+    })
     if(userId==="driver")await page.addInitScript(()=>{
       let current=null
       const registration={pushManager:{
         getSubscription:async()=>current,
         subscribe:async()=>current={endpoint:"https://web.push.apple.com/"+"a".repeat(32),unsubscribe:async()=>{current=null;return true}}
       }}
-      Object.defineProperty(window,"Notification",{configurable:true,value:{requestPermission:async()=>"granted"}})
+      Object.defineProperty(window,"Notification",{configurable:true,value:{permission:"granted",requestPermission:async()=>"granted"}})
       Object.defineProperty(navigator,"serviceWorker",{value:{register:async()=>registration,ready:Promise.resolve(registration)}})
       Object.defineProperty(window,"PushManager",{value:class {}})
     })
@@ -61,8 +81,8 @@ try{
     await page.route("**/api/maps",async r=>{
       const input=r.request().postDataJSON()
       if(input.op==="route")return r.fulfill({json:{km:5,minutes:13,legs:[input.points]}})
-      const result=input.op.startsWith("chat")?await chat(db,userId,input):input.op==="capabilities"?{places:false,tracking:true,phone:true,...(userId==="driver"?{pushKey:"simulated"}:{})}:
-        input.op.startsWith("push")?await subscription(db,userId,input):
+      const result=input.op.startsWith("voice")?await voice(relay,userId,input):input.op.startsWith("chat")?await chat(db,userId,input):input.op==="capabilities"?{voice:true,places:false,tracking:true,phone:true,...(userId==="driver"?{pushKey:"simulated"}:{})}:
+        input.op==="pushTest"?{state:"accepted"}:input.op.startsWith("push")?await subscription(db,userId,input):
         ["deviceStatus","pair","disconnect"].includes(input.op)?await manageDevice(db,userId,input):await position(db,userId,input)
       await r.fulfill({json:result||{},status:result?200:403})
     })
@@ -113,6 +133,8 @@ try{
   await click(driver,"Enable closed-app alerts")
   await driver.getByText("Closed-app alerts on for this device.").waitFor()
   assert.equal(await db.prepare("SELECT COUNT(*) n FROM trip_push").first("n"),1)
+  await click(driver,"Send test alert")
+  await driver.getByText(/Test accepted/).waitFor()
   await click(driver,"Turn off closed-app alerts")
   await driver.getByText("Closed-app alerts off.").waitFor()
   assert.equal(await db.prepare("SELECT COUNT(*) n FROM trip_push").first("n"),0)
@@ -338,6 +360,16 @@ try{
   await rider.getByLabel("Trip message",{exact:true}).fill("West gate by the kiosk")
   await click(rider,"Send message")
   await driver.getByText("West gate by the kiosk",{exact:true}).waitFor()
+  await click(rider,"Call without sharing numbers")
+  await driver.getByText("Incoming voice call",{exact:true}).waitFor()
+  assert.equal(await driver.evaluate(()=>window.mic),false)
+  await click(driver,"Answer call")
+  await rider.getByText("Voice call connected.",{exact:true}).waitFor()
+  for(const page of [rider,driver])assert.equal(await page.evaluate(()=>window.mic),true)
+  await click(driver,"End call")
+  await rider.getByText("Call ended.",{exact:true}).waitFor()
+  for(const page of [rider,driver])assert.equal(await page.evaluate(()=>window.mic),false)
+  console.log("Simulated relay-only call, consent and microphone release passed")
   for(const page of [driver,rider])await page.getByText("Trip chat",{exact:true}).click()
   await driver.getByText("Coordinate pickup").click()
   await driver.getByRole("combobox",{name:"Private update",exact:true}).selectOption("Running five minutes late")

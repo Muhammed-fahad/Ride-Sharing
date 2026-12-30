@@ -1,8 +1,12 @@
 # Release risks
 
+## Device alerts and voice · 30 December 2026
+
+Voice requires configured TURN and both participants in foreground Trip chat. There is no telephone bridge or background ringing. Physical receipt of Web Push is distinct from push provider acceptance. GPS remains gated on independent cleanup ticks. Real-device and relay verification are outstanding.
+
 ## Trip chat and route matching · 30 December 2026
 
-Chat polls every four seconds only while open and visible. There are no background chat notifications or masked calls. Text screening cannot detect all disclosures. Reads expire within 15 minutes or by trip end. Physical deletion may lag while the scheduler is unavailable. The hosted cleanup heartbeat and push credentials remain absent.
+Chat polls every four seconds only while open and visible. There are no background chat notifications. Text screening cannot detect all disclosures. Reads expire within 15 minutes or by trip end. Physical deletion may lag while the scheduler is unavailable. The hosted cleanup heartbeat was absent at preflight.
 
 ## Route alerts and trip recovery
 
@@ -14,7 +18,7 @@ Repeat searches use stop names. A passenger who wants an exact map pin must sele
 
 ## Customer experience · Search and pickup
 
-Search drafts last only in memory. Closing or reloading the tab clears them. The Explore availability alert is still limited to that screen. Pickup coordination uses preset messages with a 30-second cooldown. Real-device validation of the changed flows remains open.
+Search drafts last only in memory. Closing or reloading the tab clears them. Route alerts can also be reviewed in My rides. Pickup presets retain their 30-second cooldown. Real-device validation of the changed flows remains open.
 
 Dev still had no hosted cleanup heartbeat at the pre-release check. The first verified board load and map capabilities can claim one expiry sweep per minute and process up to 50 local events. With no traffic this path is idle. Only a scheduled sweep updates trip_cleanup. Verify actual idle operation and event retention before enabling sharing.
 

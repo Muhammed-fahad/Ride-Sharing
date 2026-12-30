@@ -1,5 +1,9 @@
 # Wayfolk · 29 December 2026
 
+## Device alerts and voice · 30 December 2026
+
+Dev now supports an opt-in Web Push test and optional, relay-only in-app voice. A missing relay hides voice controls. No phone calls through the SMS provider. Closed-app delivery, live relay audio and locked-screen GPS need physical validation.
+
 ## Trip chat and route matching · 30 December 2026
 
 Confirmed passengers and drivers can exchange short private messages while their trip is active. New offers now match eligible route watches in one database write. Dev only.

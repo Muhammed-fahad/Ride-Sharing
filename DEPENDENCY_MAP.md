@@ -1,5 +1,9 @@
 # Backend dependency map
 
+## Device alerts and voice · 30 December 2026
+
+TripVoice → authenticated maps route → voice → trip_call and a configured TURN relay. DeviceControls → pushTest → trip_push and mobile_verification → Web Push. A stale cleanup check revokes the presenting native session or pairing code.
+
 ## Trip chat and route matching · 30 December 2026
 
 TripChat → mapsCall → authenticated chatRead/chatSend → shared segment access SQL → trip_message. Both cleanup paths and restore sanitization include this table. Route claims use current records and route_watch, then enqueue existing opt-in subscriptions.

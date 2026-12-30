@@ -45,6 +45,21 @@ try {
  assert.equal(probes.length,1)
  assert.equal(probes[0].headers.Topic,"wayfolk-test")
  assert.equal(probes[0].body.byteLength,0)
+ const prefs={op:"pushPreferences",endpoint,categories:15,quietStart:1320,quietEnd:420}
+ assert.equal(await subscription(db,"owner",{...prefs,categories:16}),null)
+ assert.equal((await subscription(db,"first",prefs)).enabled,false)
+ assert.equal((await subscription(db,"owner",prefs)).quietEnd,420)
+ const midnight=Date.parse("2026-01-01T00:00:00+05:30")
+ const probe=async at=>{
+   await db.prepare("UPDATE trip_push SET pending=?,retry=0 WHERE account='owner'").bind(at).run()
+   await flushPush(db,webConfig,at)
+ }
+ await probe(midnight)
+ await probe(midnight-7200000)
+ assert.equal(probes.length,1)
+ await probe(midnight+420*60000)
+ assert.equal(probes.length,2)
+ await subscription(db,"owner",{...prefs,quietStart:0,quietEnd:0})
  async function call(userId,a,status=200,key){
    const req=new Request('https://example.test/api/board',{method:'POST',
      headers:{'x-wayfolk':'1',...(key?{'Idempotency-Key':key}:{})},body:JSON.stringify(a)})

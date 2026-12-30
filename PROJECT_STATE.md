@@ -1,5 +1,9 @@
 # Wayfolk · 29 December 2026
 
+## Customer P1 · 30 December 2026
+
+Customer P1 work covers faster alternatives, interruption recovery, opt-in rebooking searches, pickup guidance, price clarity, alert controls and case tracking. Live traffic, physical accessibility assessment, complete translation review and staffed support remain outside the evidence of automated tests.
+
 ## Customer P0 · 30 December 2026
 
 Customer P0 changes cover intermediate pickup alerts, one-time emergency location display, microphone mute, device alert diagnostics, native pairing state and read-only checkout recovery. Owner-only Dev continues. Do not infer real driver supply, operational emergency dispatch, charged payments or device delivery from fixtures.

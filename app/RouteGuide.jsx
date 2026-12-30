@@ -33,7 +33,7 @@ export function RouteGuide({points,request,quote,onQuote}){
   if(!request||!points.every(Boolean))return null
   return <div className="wf-guide" role="status">
     {quote?<><strong>{quote.km} km · {quote.minutes} min by car</strong>
-      <small>Geoapify driving estimate · excludes live traffic and waiting.</small></>:<>
+      <small>Estimated congestion included · no live traffic or waiting time.</small></>:<>
       <button type="button" disabled={state==="loading"} onClick={()=>setState("loading")}>
         {state==="loading"?"Calculating…":state==="failed"?"Retry car estimate":"Estimate by car"}
       </button>

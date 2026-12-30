@@ -38,7 +38,7 @@ export async function queueTripNotice(db,user,{id,op,token},now=Date.now()){
     "EXISTS(SELECT 1 FROM trip_call WHERE ride=?1 AND caller=?2 AND token=?4 AND answer IS NULL AND expires>?3)":
     `EXISTS(SELECT 1 FROM trip_message WHERE ride=?1 AND sender=?2 AND id=?4 AND expires>?3)
      AND NOT EXISTS(SELECT 1 FROM trip_message WHERE ride=?1 AND sender=?2 AND id<>?4 AND created>?3-30000)`
-  const result=await db.prepare(access+`UPDATE trip_push SET pending=?3,retry=0 WHERE expires>?3
+  const result=await db.prepare(access+`UPDATE trip_push SET pending=?3,retry=0 WHERE (categories & ${op==="voiceOffer"?8:4})!=0 AND expires>?3
     AND account=(SELECT CASE WHEN driver=?2 THEN rider ELSE driver END FROM allowed)
     AND ${event} RETURNING 1 queued`).bind(id,user,now,token).first()
   return !!result

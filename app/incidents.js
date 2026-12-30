@@ -6,7 +6,7 @@ export const costIssue = "Contribution dispute";
 export const disputeReasons=Object.freeze(["Check the amount","Seat count is wrong","Only travelled part of the route","Payment or refund status","Unexpected fee"])
 export const disputeOutcomes=Object.freeze(["Listed amount confirmed","Amount discrepancy found","Payment status needs separate review","Insufficient information"])
 export const categories = Object.freeze([
-  "Safety concern", "Harassment", "Misleading ride", "Privacy concern", "Unsafe pickup", costIssue,
+  "Safety concern", "Harassment", "Misleading ride", "Privacy concern", "Unsafe pickup", "Pickup or cancellation problem", "Booking or app problem", costIssue,
 ]);
 export const statuses = Object.freeze(["Open", "Reviewing", "Escalated", "Resolved"]);
 

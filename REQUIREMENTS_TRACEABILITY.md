@@ -1,5 +1,19 @@
 # Wayfolk acceptance matrix
 
+## Customer P1 · 30 December 2026
+
+| P1 | Change and coverage | Remaining validation |
+| --- | --- | --- |
+| 09–11 Booking and search | Direct result stage followed by automatic alternatives on empty searches. Slow-search feedback. community-booking browser | Measure real search latency and local supply |
+| 12–13 Pending and cancellation | Countdown warning and per-ride opt-in replacement lookup. No automatic booking | Pilot remote cancellation |
+| 14 Pickup | Entrance question alongside meeting point, existing directions and signals | On-site landmark accuracy |
+| 15 ETA | Estimated traffic model and in-view warning at five minutes late. maps.test | Live traffic and device validation |
+| 16 Pricing | Total arithmetic, zero platform and cancellation fees before confirmation. community-booking browser | Live collections disabled |
+| 17–18 Recovery | Failed search retry on reconnect and tab-only booking reference checked on reload | Physical interruption checks |
+| 19 Notifications | Per-subscription categories and quiet hours. privacy-d1 and community-booking browser | Device delivery |
+| 20–21 Language and access | Expanded Tamil and Kannada, focus support, forced colors, touch targets, reduced motion | Full screen coverage, native review, assistive devices |
+| 22 Support | Filter authorized complaints, track status and find trip help. community-booking browser | Operational staffing |
+
 ## Customer P0 · 30 December 2026
 
 | P0 | Implementation and evidence | Still required |

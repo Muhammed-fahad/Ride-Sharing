@@ -251,7 +251,7 @@ async function writeBatch(db, { state, original, partial }, intent, action, resp
     changes.push(db.prepare("UPDATE board SET data='{}' WHERE id=1 AND "+guard).bind(token))
   }
   if(recipients?.length)changes.push(db.prepare(
-    "UPDATE trip_push SET pending=?,retry=0 WHERE account IN (SELECT value FROM json_each(?)) AND expires>? AND "+guard
+    "UPDATE trip_push SET pending=?,retry=0 WHERE (categories & 1)!=0 AND account IN (SELECT value FROM json_each(?)) AND expires>? AND "+guard
   ).bind(now,JSON.stringify(recipients),now,token))
   if (intent) {
     // Expired keys are reusable. Never evict an unexpired receipt or write

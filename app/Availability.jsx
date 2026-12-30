@@ -16,6 +16,14 @@ export default function Availability({language,query,origin,member,rides,filters
   const [found,setFound]=useState(false)
   const [expired,setExpired]=useState(false)
   const mounted=useRef(false)
+  const attempted=useRef(false)
+  // Direct matches render first. Only expand an empty search once,
+  // without submitting a request or changing stop selections.
+  useEffect(()=>{
+    if(count||paused||expired||attempted.current||loading||options)return
+    const timer=setTimeout(()=>{attempted.current=true;check()},450)
+    return ()=>clearTimeout(timer)
+  },[count,paused,expired,loading,options])
   const pickups=nearbyPickups(query,origin,member,rides)
   useEffect(()=>{
     mounted.current=true
@@ -30,7 +38,7 @@ export default function Availability({language,query,origin,member,rides,filters
     if(watch&&!paused){setFound(true);setWatch(false)}
   },[count,watch,paused,expired])
   async function check(){
-    setLoading(true);setProblem("");setOptions(null)
+    attempted.current=true;setLoading(true);setProblem("");setOptions(null)
     try{
       const response=await sendBoard({op:"read",alternatives:true,query,filters,pickupNames:count?[]:pickups.map(p=>p.name)},request)
       if(!Array.isArray(response.options))throw Error()
@@ -46,22 +54,22 @@ export default function Availability({language,query,origin,member,rides,filters
   return <section className="wf-flex" data-compact={count>0} aria-label="Ride availability">
     {found&&<div className="wf-found" role="alert"><Bell size={19}/>A matching ride is available. Review it below.</div>}
     {!count&&<div className="wf-flex-head">
-      <b>Flexible on pickup?</b>
+      <b>{translate(language,"Flexible on pickup?")}</b>
       <small>Check up to 90 minutes either side and the same weekday for three more weeks in {member.co}.</small>
       <small>{pickups.length?"Also checks known public stops within 1.5 km of your pickup pin, measured in a straight line.":origin?"No other known pickup stops within 1.5 km.":"Choose a pickup pin to include nearby public stops."}</small>
     </div>}
     <button className="outline" onClick={check} disabled={loading||paused}>
-      <CalendarDays size={18}/>{loading?"Checking…":count?"Check next 3 weeks":options?"Check again":translate(language,"Check alternatives")}
+      <CalendarDays size={18}/>{translate(language,loading?"Checking…":count?"Check next 3 weeks":"Check alternatives")}
     </button>
     {problem&&<small role="alert">{problem}</small>}
     {visible&&<div className="wf-slots">
-      <small role="status">{visible.length?"Available when checked · Select to search again":"No alternatives found with your current filters."}</small>
+      <small role="status">{translate(language,visible.length?"Available when checked · Select to search again":"No alternatives found with your current filters.")}</small>
       {visible.map(slot=>{
         const place=slot.type==="pickup"?pickups.find(p=>p.name===slot.from):null
         if(slot.type==="pickup"&&!place)return null
         const Icon=place?MapPin:slot.type==="weekly"?CalendarDays:Clock3
         return <button key={JSON.stringify(slot)} disabled={paused} onClick={()=>choose(slot,place)}>
-          <Icon size={19}/><span><b>{place?place.name:slot.type==="weekly"?"Same weekday":"Another time"}</b>
+          <Icon size={19}/><span><b>{place?place.name:translate(language,slot.type==="weekly"?"Same weekday":"Another time")}</b>
           <small>{date(slot.date)} · {time(slot.time)} IST{place?" · "+(place.distance<100?"under 100 m":(place.distance/1000).toFixed(1)+" km")+" from your pin":""}</small></span>
         </button>
       })}

@@ -13,7 +13,7 @@ export function plan(input){
   if(input.op==="route"&&Array.isArray(input.points)&&input.points.length>=2&&input.points.length<=4){
     const points=input.points.map(stop)
     if(points.some((p,i)=>i&&metres(points[i-1],p)<1))throw Error()
-    return {path:"routing",points,params:{waypoints:points.map(p=>p.join(",")).join("|"),mode:"drive",format:"geojson"}}
+    return {path:"routing",points,params:{waypoints:points.map(p=>p.join(",")).join("|"),mode:"drive",traffic:"approximated",format:"geojson"}}
   }
   throw Error()
 }

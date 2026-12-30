@@ -99,7 +99,7 @@ export default function TripSharing({ride,request}){
     {driver&&!active&&ride.vehicle==="Car"&&ride.pins?.some(Boolean)&&<label><input type="checkbox" checked={routeConsent} onChange={e=>consent(e.target.checked)}/> Allow passenger ETA and route checks for this session. Geoapify receives rounded locations and stop pins while the passenger watches.</label>}
     {driver&&!active&&phone&&<PhoneControl request={request} id={id} routeConsent={routeConsent}/>}
     {!driver&&active&&point&&canRoute&&ride.vehicle==="Car"&&ride.pins?.[ride.boardedAt?1:0]&&
-      <LiveEstimate key={ride.boardedAt?"drop":"pickup"} request={request} point={point} target={ride.pins[ride.boardedAt?1:0]} label={ride.boardedAt?"destination":"pickup"}/>}
+      <LiveEstimate scheduled={ride.boardedAt?end:start} key={ride.boardedAt?"drop":"pickup"} request={request} point={point} target={ride.pins[ride.boardedAt?1:0]} label={ride.boardedAt?"destination":"pickup"}/>}
     {!driver&&active&&point&&canRoute&&ride.boardedAt&&ride.vehicle==="Car"&&ride.pins?.[0]&&ride.pins[1]&&<RouteCheck key={JSON.stringify(ride.pins)} request={request} point={point} pins={ride.pins}/>}
     <button type="button" onClick={()=>{permit(false);if(active)consent(false);set(!active);mark(null);say(!active?"Connecting…":driver?"Stopped. The last fix expires within 45 seconds.":"")}}>
       {driver?(active?"Stop sharing":"Share my location"):(active?"Close live view":"Watch driver")}</button>
@@ -130,7 +130,7 @@ function Estimate({point,target,request,label}){
 }
 
 
-function LiveEstimate({point,target,request,label}){
+function LiveEstimate({point,target,request,label,scheduled}){
   const [estimate,show]=useState(null)
   const [lat,lng]=target
   useEffect(()=>{
@@ -140,8 +140,10 @@ function LiveEstimate({point,target,request,label}){
       try{
         const result=await mapsCall(request,{op:"route",points:[point,[lat,lng]]},ctrl.signal)
         if(ctrl.signal.aborted)return
-        const arrival=new Date(Date.now()+result.minutes*60000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"})
-        show({point,text:result.minutes+" min · around "+arrival+" IST"})
+        const eta=Date.now()+result.minutes*60000
+        const delay=Math.round((eta-scheduled)/60000)
+        const arrival=new Date(eta).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"})
+        show({point,text:result.minutes+" min · around "+arrival+" IST",delay})
       }catch{
         if(ctrl.signal.aborted)return
         show({point,text:"Road estimate unavailable. Retrying…"})
@@ -151,7 +153,10 @@ function LiveEstimate({point,target,request,label}){
     refresh()
     return ()=>{ctrl.abort();clearTimeout(timer)}
   },[point,lat,lng,request])
-  return <p role="status">Estimated time to {label} · {estimate?.point===point?estimate.text:"Checking roads…"}</p>
+  return <div role="status">Estimated time to {label} · {estimate?.point===point?estimate.text:"Checking roads…"}
+    {estimate?.point===point&&estimate.delay>=5&&<p><b>About {estimate.delay} min behind schedule.</b> Use Trip chat to coordinate.</p>}
+    <small>Includes estimated congestion. Traffic is not live.</small>
+  </div>
 }
 
 function RouteCheck({request,point,pins}){

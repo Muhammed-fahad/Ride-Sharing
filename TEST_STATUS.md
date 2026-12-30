@@ -1,5 +1,9 @@
 # Architecture verification · 29 December 2026
 
+## Customer P1 · 30 December 2026
+
+Node 24 unit and D1 checks include the routing model and quiet-hour boundaries with invalid and cross-account preferences. The Dev browser scenario exercises automatic alternatives, pricing, subscription preferences, authorized reload and case search. Refer to the matching workflow for the final result.
+
 ## Customer P0 · 30 December 2026
 
 route-alerts-d1 exercises pickup offsets, route redaction, reverse direction and a wrong time. settlement-d1 simulates lost provider responses on create and refund. location-d1 checks native device freshness and expiry. The browser scenario exercises emergency details with board failure, muting, local notification checks and a lost checkout response. See the corresponding Dev workflow for results.

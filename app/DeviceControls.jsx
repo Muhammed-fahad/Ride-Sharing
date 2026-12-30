@@ -3,6 +3,7 @@ import React,{useState,useEffect} from "react"
 import {mapsCall} from "./maps-client.js"
 
 export function PushControl({request,query,onReview}){
+  const [preferences,configure]=useState(null)
   const [key,setKey]=useState("")
   const [enabled,setEnabled]=useState(false)
   const [expires,setExpires]=useState(0)
@@ -24,7 +25,7 @@ export function PushControl({request,query,onReview}){
       const current=sub&&await mapsCall(request,{op:"pushStatus",endpoint:sub.endpoint})
       if(live){
         setEnabled(!!current?.enabled&&Notification.permission==="granted")
-        setExpires(current?.expires||0)
+        setExpires(current?.expires||0);configure(current)
         setKey(pushKey)
       }
     }
@@ -86,7 +87,7 @@ export function PushControl({request,query,onReview}){
         try{
           const result=await mapsCall(request,{op:"pushOn",endpoint:sub.endpoint})
           if(!result.enabled)throw Error()
-          setExpires(result.expires||0)
+          setExpires(result.expires||0);configure(result)
         }catch(error){await sub.unsubscribe();throw error}
         setEnabled(true);say("Closed-app alerts on for this device.")
       }
@@ -97,6 +98,7 @@ export function PushControl({request,query,onReview}){
     {key&&<><button className="outline" type="button" disabled={busy} onClick={toggle}>
       {enabled?"Turn off closed-app alerts":"Enable closed-app alerts"}</button>
     {enabled&&<button type="button" className="outline" disabled={busy} onClick={testDevice}>Send test alert</button>}
+    {enabled&&preferences&&onReview&&<AlertPreferences request={request} initial={preferences} onSaved={configure}/>}
     {enabled&&!!testAt&&<button type="button" className="outline" disabled={busy} onClick={verifyNotice}>Check this device</button>}
     {enabled&&!!expires&&<small>Alerts expire {new Date(expires).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST.</small>}
     <small>One device for up to 24 hours or until verification expires. Notifications contain no ride details. Use a personal phone.</small></>}
@@ -188,4 +190,49 @@ function RouteWatch({request,query,onReview,enabled}){
     {(state?.active||state?.match||state?.gone)&&<button type="button" className="outline" disabled={pending} onClick={()=>save("routeOff")}>{state.active?"Stop route alert":"Dismiss route alert"}</button>}
     {problem&&<small role="alert">{problem}</small>}
   </div>
+}
+
+const asTime=n=>String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0")
+const minutes=value=>Number(value.slice(0,2))*60+Number(value.slice(3))
+function AlertPreferences({request,initial,onSaved}){
+  const [mask,select]=useState(initial.categories)
+  const [quiet,enable]=useState(initial.quietStart!==initial.quietEnd)
+  const [start,from]=useState(asTime(quiet?initial.quietStart:1320))
+  const [end,to]=useState(asTime(quiet?initial.quietEnd:420))
+  const [saving,setSaving]=useState(false)
+  const [status,say]=useState("")
+  async function save(e){
+    e.preventDefault()
+    if(saving)return
+    if(quiet&&start===end)return say("Choose different start and end times.")
+    setSaving(true)
+    try{
+      const sub=await (await navigator.serviceWorker.ready).pushManager.getSubscription()
+      const updated=await mapsCall(request,{op:"pushPreferences",endpoint:sub.endpoint,
+        categories:mask,quietStart:quiet?minutes(start):0,quietEnd:quiet?minutes(end):0})
+      if(!updated.enabled)throw Error()
+      onSaved(updated)
+      say("Alert settings saved.")
+    }catch{say("Could not save. Check your connection and device subscription.")}
+    finally{setSaving(false)}
+  }
+  return <details className="wf-prefs">
+    <summary>Alert categories and quiet hours</summary>
+    <form onSubmit={save} onChange={()=>say("")}>
+      <fieldset disabled={saving}>
+        <legend>Closed-app alerts on this device</legend>
+        {["Booking updates","Route matches","Trip messages","Incoming calls"].map((label,i)=>
+          <label key={label}><input type="checkbox" checked={!!(mask&(1<<i))} onChange={()=>select(mask^(1<<i))}/>{label}</label>)}
+        <label><input type="checkbox" checked={quiet} onChange={e=>enable(e.target.checked)}/>Quiet hours</label>
+        {quiet&&<>
+          <label>From (IST)<input required type="time" value={start} onChange={e=>from(e.target.value)}/></label>
+          <label>Until (IST)<input required type="time" value={end} onChange={e=>to(e.target.value)}/></label>
+          <small>Quiet hours skip all automatic push alerts, including calls. Test alerts still work.</small>
+        </>}
+        <small>Saving clears queued alerts. Settings expire with this device subscription. My rides still shows updates.</small>
+        <button className="outline" type="submit">Save alert settings</button>
+      </fieldset>
+      <small role="status">{status}</small>
+    </form>
+  </details>
 }

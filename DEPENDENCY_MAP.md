@@ -1,5 +1,9 @@
 # Backend dependency map
 
+## Customer P1 · 30 December 2026
+
+Availability requests scoped alternatives after an empty exact search. page.jsx restores a permitted booking from its reference and supports consent for a replacement lookup. Maps drive requests use estimated congestion. DeviceControls → pushPreferences → trip_push and notification delivery filters. Reports searches only the already authorized incident projection.
+
 ## Customer P0 · 30 December 2026
 
 Safety.TripHelp → device geolocation and local display. DeviceControls → browser notification list and deviceStatus → segment access. TripVoice → local microphone track enablement. Settlement → recover → provider lookup by existing reference. Route alerts → timetable offsets, segment capacity and privateBoard.

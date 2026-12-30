@@ -15,6 +15,7 @@ test("only bounded India place searches are forwarded, with no account or sessio
 })
 test("driving preview rounds pins, maintains leg order and rejects distant snaps",()=>{
   const job=plan({op:"route",points:[[12.9911,77.6],[13,77.6],[13.01,77.61]]})
+  assert.equal(job.params.traffic,"approximated")
   assert.equal(job.params.waypoints,"12.991,77.6|13,77.6|13.01,77.61")
   const coordinates=[[[77.6,12.991],[77.6,13]],[[77.6,13],[77.61,13.01]]]
   const data={features:[{geometry:{type:"MultiLineString",coordinates},properties:{distance:2712,time:301}}]}

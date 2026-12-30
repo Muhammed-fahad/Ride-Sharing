@@ -1,4 +1,5 @@
 "use client";
+import {translate} from "./journey.js"
 import {Settlement} from "./Settlement.jsx";
 import React from "react";
 import {referenceText,contribution} from "./contribution.js";
@@ -60,13 +61,30 @@ function ReportForm({ride,data,act,live,busy,billing=false}) {
   </details>
 }
 
-export function Reports({data,act,busy}) {
-  if (!data.incidents.length) return null;
-  return <details className="case-list">
-    <summary>Ride reports ({data.incidents.length})</summary>
-    {data.incidents.map(c=><article key={c.id}>
+export function Reports({data,act,busy,details,language}) {
+  const [scope,filter]=React.useState("all")
+  const [needle,search]=React.useState("")
+  const t=s=>translate(language,s)
+  const cases=data.incidents||[]
+  const shown=cases.filter(c=>(scope==="all"||(scope==="closed")===(c.status==="Resolved"))&&
+    [c.id,c.rideId,c.category,c.status].some(v=>v?.toLowerCase().includes(needle.trim().toLowerCase())))
+  const recent=data.rides.filter(r=>r.parentRide&&(r.mine||r.joined)&&r.status==="Confirmed")
+    .sort((a,b)=>(b.finishedAt||0)-(a.finishedAt||0)).slice(0,3)
+  return <details className="case-list wf-support">
+    <summary>{t("Help and ride reports")} ({cases.length})</summary>
+    <p>{t("Open a ride to report a problem or dispute a contribution. Reports are not monitored for emergencies.")}</p>
+    {recent.map(r=><button type="button" key={r.id} className="outline" disabled={busy} onClick={()=>details(r)}>{r.start} → {r.end} · {r.date}</button>)}
+    {cases.length>0&&<>
+      <label>{t("Find a case")}<input type="search" maxLength={64} value={needle} onChange={e=>search(e.target.value)}/></label>
+      <label>{t("Case status")}<select value={scope} onChange={e=>filter(e.target.value)}>
+        <option value="all">{t("All cases")}</option><option value="open">{t("Unresolved")}</option><option value="closed">{t("Resolved")}</option>
+      </select></label>
+    </>}
+    <p role="status">{shown.length} · {t("Ride reports")}</p>
+    {shown.map(c=><article key={c.id}>
       <div><b>{c.category}</b> · {c.status}
         <small>{c.mine?"Your report":"Safety review"} · Case {c.id.slice(0,8)} · {new Date(c.createdAt).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"})}</small>
+        {c.updatedAt&&<small>{t("Last updated")} · {new Date(c.updatedAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</small>}
         {c.quote && <small>{referenceText(c.quote)} · No payment processed by Wayfolk</small>}
         {c.reason&&<small>{c.reason}</small>}
         {c.outcome&&<small>Outcome · {c.outcome}. Payment status is unchanged by this review.</small>}

@@ -1,5 +1,9 @@
 # Release risks
 
+## Customer P1 · 30 December 2026
+
+Automatic replacement is limited to a detected loss of an unboarded passenger booking in the current community with per-trip consent. No seat is automatically requested. Tab reload recovery needs session storage, an authenticated board and an eligible booking. Quiet hours affect this device’s closed-app push subscription. Background-tab notices have a separate control. Estimated congestion is not real-time traffic. Support cases still need an available reviewer. Screen reader and full language coverage remain unverified.
+
 ## Customer P0 · 30 December 2026
 
 Active notification inspection cannot prove the user saw a particular test. The emergency panel requires an already loaded trip and location permission for coordinates. Emergency responses are not monitored by Wayfolk. No live relay or healthy hosted cleanup heartbeat was found. Sandbox payment tests do not move funds. Physical pilot and real driver supply remain unverified.

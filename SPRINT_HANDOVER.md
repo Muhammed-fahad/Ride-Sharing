@@ -1,5 +1,9 @@
 # Engineering handover
 
+## Customer P1 · 30 December 2026
+
+Keep migration 0016 on rollback. Verify cancellation and replacement consent with a real pilot, quiet hours across midnight on a subscribed phone, and offline recovery without replay. Validate large text, screen readers and Tamil and Kannada wording on real devices. Check support staffing before promising a response time. Road estimates need a live traffic source for real-time delays.
+
 ## Customer P0 · 30 December 2026
 
 For device sign-off, test a notification on Android and an iPhone Home Screen installation, then close the app and confirm delivery and the My rides link. The active notification check can also see other recent Wayfolk alerts. On a staging relay verify bidirectional audio, mute, hang-up and phone lock. With independent cleanup ticks verified, check fresh, stale, revoked and stopped location updates using both native apps. Use simulated coordinates and inspect the emergency link without dialling. No emergency call is part of QA.

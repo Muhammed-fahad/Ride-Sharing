@@ -20,7 +20,15 @@ export function validEndpoint(endpoint){
   return /^https:\/\/(?:fcm\.googleapis\.com\/(?:fcm|wp)\/|web\.push\.apple\.com\/|updates\.push\.services\.mozilla\.com\/wpush\/)[a-zA-Z0-9_:/=.~-]{16,}$/.test(endpoint)
 }
 
-export async function subscription(db,user,{op,endpoint},now=Date.now()){
+// IST minutes, inclusive start, exclusive end. Equal endpoints disable quiet hours.
+export function outsideQuietHours(clock){
+  const minute="(("+clock+"/60000+330)%1440)"
+  return `(quiet_start=quiet_end OR CASE WHEN quiet_start<quiet_end
+    THEN ${minute}<quiet_start OR ${minute}>=quiet_end
+    ELSE ${minute}>=quiet_end AND ${minute}<quiet_start END)`
+}
+
+export async function subscription(db,user,{op,endpoint,categories,quietStart,quietEnd},now=Date.now()){
   if(op==="pushOff"){
     await db.prepare("DELETE FROM trip_push WHERE account=?").bind(user).run()
     return {enabled:false}
@@ -31,8 +39,14 @@ export async function subscription(db,user,{op,endpoint},now=Date.now()){
       SELECT ?1,?2,min(verified_until,?3+86400000) FROM mobile_verification
       WHERE account=?1 AND verified_until>?3`).bind(user,endpoint,now).run()
   }
-  const expires=await db.prepare("SELECT expires FROM trip_push WHERE account=? AND endpoint=? AND expires>?").bind(user,endpoint,now).first("expires")
-  return expires?{enabled:true,expires}:{enabled:false}
+  if(op==="pushPreferences"){
+    if(!Number.isInteger(categories)||categories<0||categories>15||
+      ![quietStart,quietEnd].every(n=>Number.isInteger(n)&&n>=0&&n<1440))return null
+    await db.prepare(`UPDATE trip_push SET categories=?,quiet_start=?,quiet_end=?,pending=0,retry=0
+      WHERE account=? AND endpoint=? AND expires>?`).bind(categories,quietStart,quietEnd,user,endpoint,now).run()
+  }
+  const row=await db.prepare("SELECT expires,categories,quiet_start quietStart,quiet_end quietEnd FROM trip_push WHERE account=? AND endpoint=? AND expires>?").bind(user,endpoint,now).first()
+  return row?{enabled:true,...row}:{enabled:false}
 }
 
 async function send(endpoint,config,now,request,testing=false){
@@ -52,6 +66,7 @@ export async function flushPush(db,config,now=Date.now(),request=config?.transpo
   const {results}=await db.prepare(`UPDATE trip_push SET retry=?1+60000
     WHERE account IN (SELECT p.account FROM trip_push p JOIN mobile_verification m ON m.account=p.account
     WHERE p.expires>?1 AND m.verified_until>?1 AND p.pending>0 AND p.pending>?1-300000 AND p.retry<=?1
+    AND ${outsideQuietHours("?1")} AND ${outsideQuietHours("p.pending")}
     ORDER BY p.pending LIMIT 6) RETURNING account,endpoint,pending`).bind(now).all()
   await Promise.all(results.map(async row=>{
     let status

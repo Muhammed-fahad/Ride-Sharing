@@ -1,4 +1,5 @@
 "use client"
+import {translate} from "./journey.js"
 import {TripNotice} from "./TripChat.jsx"
 import {sendBoard} from "./board-client.js"
 import {soon} from "./schedule.js"
@@ -93,7 +94,7 @@ export function TripSummary({ride:r}){
   </section>
 }
 
-export function PickupUpdates({r,data,busy,act}){
+export function PickupUpdates({r,data,busy,act,language}){
   const updates=(data.me?.activity||[]).filter(a=>a.bookingId===r.id&&signals.includes(a.message)).slice(0,3)
   const [latest,...previous]=updates
   const [now,tick]=useState(Date.now)
@@ -112,6 +113,13 @@ export function PickupUpdates({r,data,busy,act}){
   if(!otherMember(r)||r.finishedAt||Date.now()>=departure(r)+r.durationMinutes*60000)return null
   const missing="I can’t find you. Are you at the agreed meeting point?"
   return <section className="wf-pickup">
+    {!r.boardedAt&&!r.arrivedAt&&<div className="wf-meet-help">
+      <b>{translate(language,"Meeting point")} · {r.point||r.start}</b>
+      <button type="button" className="outline" disabled={busy||wait>0}
+        onClick={()=>act({op:"signal",id:r.id,message:"Which entrance are you at?"},"Update sent")}>
+        {translate(language,"Ask which entrance")}
+      </button>
+    </div>}
     {!r.boardedAt&&r.arrivedAt&&<div className="wf-meet-help">
       <b>Meeting at {r.point||r.start}</b>
       <span>Can’t find your {isDriver(r)?"passenger":"driver"}?</span>

@@ -100,7 +100,7 @@ export async function notifyRoutes(db,offers,push,now=Date.now()){
       RETURNING account`).bind(now,JSON.stringify(segments),at,ride.id,ride.owner,ride.p.gid,JSON.stringify(ride),
         ride.vehicle,at+(ride.durationMinutes??60)*60000).all()
     if(push&&results.length){
-      const pending=await db.prepare(`UPDATE trip_push SET pending=?1,retry=0 WHERE expires>?1
+      const pending=await db.prepare(`UPDATE trip_push SET pending=?1,retry=0 WHERE (categories & 2)!=0 AND expires>?1
         AND account IN (SELECT value FROM json_each(?2))
         AND account IN (SELECT account FROM route_watch WHERE watch_hit=?3 AND expires>?1)`)
         .bind(now,JSON.stringify(results.map(r=>r.account)),ride.id).run()

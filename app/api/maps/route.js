@@ -74,7 +74,7 @@ export async function POST(req){
       const result=await testPush(env.DB,uid,input.endpoint,push)
       return result?ok(result):fail(400)
     }
-    if(["pushOn","pushOff","pushStatus"].includes(input.op)){
+    if(["pushOn","pushOff","pushStatus","pushPreferences"].includes(input.op)){
       if(!push&&input.op!=="pushOff")return fail(503)
       const result=await subscription(env.DB,uid,input)
       return result?ok(result):fail(400)

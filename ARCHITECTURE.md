@@ -1,5 +1,9 @@
 # Wayfolk architecture · Dev
 
+## Customer P1 · 30 December 2026
+
+Migration 0016 adds category bits and quiet start/end minutes to each trip_push subscription. Booking, route, message and call producers check bits 1, 2, 4 and 8 respectively. Leases check both queued time and current time against the IST interval. Equal bounds disable quiet hours. Explicit device tests bypass the automatic queue. Saving preferences clears queued hints. The tab stores only a booking reference for reopening. A verified fresh board must contain an eligible trip before restoration. Reopening never submits a booking, restarts GPS or requests microphone access.
+
 ## Customer P0 · 30 December 2026
 
 Route watches compare digests for each available forward pair of explicitly timed stops, with the same pickup offsets used by search. One set-based write claims matches and the passenger projection rechecks availability before returning only the requested leg. Sandbox recovery uses provider read requests only. Device status joins the live segment access query, returns no point and drops pairing when maintenance is unhealthy. The emergency display uses one local browser location request with no app upload or route call.

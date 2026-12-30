@@ -89,3 +89,22 @@
 .wf-trip-help details{flex-basis:100%;overflow-wrap:anywhere}
 .wf-trip-help summary{cursor:pointer;font-weight:600;line-height:44px}
 .wf-trip-help button{min-height:44px;padding:8px 12px;background:white;color:#74313c;border-radius:10px;margin:6px 6px 0 0}
+
+.wf-prefs,.wf-support{max-width:100%;overflow-wrap:anywhere;margin-block:12px}
+.wf-prefs fieldset{min-width:0;border:1px solid #bacdd1;border-radius:14px;padding:12px}
+.wf-prefs legend{max-width:100%;font-weight:600}
+.wf-prefs summary,.wf-support summary{min-height:44px;padding:10px 0;cursor:pointer;font-weight:600}
+.wf-prefs label,.wf-consent,.wf-support label{display:flex;align-items:center;gap:10px;min-height:44px;line-height:1.45;flex-wrap:wrap;color:#183b45}
+.wf-consent{display:grid;grid-template-columns:auto minmax(0,1fr);margin-block:10px}
+.wf-prefs input[type=checkbox],.wf-consent input{width:20px;height:20px;flex:none;accent-color:#11594b}
+.wf-prefs input[type=time],.wf-support input,.wf-support select{font-size:16px;min-height:44px;max-width:100%;min-width:0}
+.wf-prefs button,.wf-support button,.wf-meet-help button{min-height:44px;white-space:normal;height:auto;overflow-wrap:anywhere}
+.wf-prefs small,.wf-support small{display:block;line-height:1.5;color:#39515d;margin-block:8px}
+@media (prefers-reduced-motion:reduce){
+  html:focus-within,html{scroll-behavior:auto!important}
+  .wf-match,.wf-booking,.wf-resume *,.wf-route *,.wf-results *,.wf-chat *{transition:none!important;animation:none!important}
+}
+@media (forced-colors:active){
+  .wf-booking,.wf-match,.wf-prefs fieldset,.wf-trip-sync,.wf-approval{border:1px solid CanvasText}
+  :is(button,a,input,select,summary):focus-visible{outline:3px solid Highlight!important}
+}

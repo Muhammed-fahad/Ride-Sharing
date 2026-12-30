@@ -43,6 +43,9 @@ export const tripCleanup = sqliteTable("trip_cleanup", {
 
 // One current device per account. The endpoint never enters a board projection.
 export const tripPush = sqliteTable("trip_push", {
+  categories: integer("categories").notNull().default(15),
+  quietStart: integer("quiet_start").notNull().default(0),
+  quietEnd: integer("quiet_end").notNull().default(0),
   account: text("account").primaryKey(),
   endpoint: text("endpoint").notNull().unique(),
   expires: integer("expires").notNull(),

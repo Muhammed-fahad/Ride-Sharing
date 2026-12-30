@@ -12,7 +12,8 @@ import JourneySummary from "./JourneySummary.jsx"
 import {pendingBookings,dismissBooking} from "./recovery.js"
 import {dispatchSignal,retryDelay,searchOutcome} from "./dispatch-health.js"
 import Availability from "./Availability.jsx"
-import TripAlerts,{useTabAlerts} from "./TripAlerts.jsx"
+import {PushControl} from "./DeviceControls.jsx"
+import TripAlerts,{useTabAlerts,usePostMatches,MatchAlerts} from "./TripAlerts.jsx"
 import Driver from "./Driver.jsx"
 import Mobile from "./Mobile.jsx"
 import {translate} from "./journey.js"
@@ -322,6 +323,7 @@ export default function Page() {
     member = React.useMemo(()=>current(me,idx),[me,idx]),
     list = React.useMemo(()=>groups(me),[me]);
   const groupId=member?.gid, limit=0
+  const alerts=usePostMatches(live&&!entry&&member?channel.current:null,rides,mine,offline)
   const tabAlerts=useTabAlerts(live&&!entry&&member?channel.current:null,me?.activity)
   // Only explicit public map selections travel with a stop. Never persist GPS fixes.
   const [toolsOpen,setToolsOpen]=useState(false)
@@ -805,14 +807,15 @@ export default function Page() {
     const i=list.findIndex(g=>g.gid===route.gid)
     if(i<0||busy||looking||offline)return
     const slot=departure(route)>Date.now()?route:soon()
-    choose(i);F(route.start);O(route.end)
+    const kind=route.kind==="request"?"request":"offer"
+    choose(i);T(kind);F(route.start);O(route.end)
     W(slot.date);setPickupTime(slot.time);setReplacement(null)
-    queueSearch({gid:route.gid,from:route.start,to:route.end,date:slot.date,time:slot.time})
+    queueSearch({kind,gid:route.gid,from:route.start,to:route.end,date:slot.date,time:slot.time})
   }
   useEffect(()=>{
     if(!nextSearch)return
     queueSearch(null)
-    if(mine||directory||drive||entry||modal||query.kind!=="offer"||
+    if(mine||directory||drive||entry||modal||query.kind!==(nextSearch.kind||"offer")||
       !Object.keys(nextSearch).every(k=>nextSearch[k]===query[k]))return
     document.getElementById("private-search")?.requestSubmit()
   },[nextSearch,query,mine,directory,drive,entry,modal])
@@ -941,7 +944,7 @@ export default function Page() {
             Wayfolk
           </strong>
           <MainNav {...{language,member,navigate}} current={currentScreen}
-            count={me?.activity?.length||0} compose={()=>open("compose")}/>
+            count={(me?.activity?.length||0)+alerts.matches.length} compose={()=>open("compose")}/>
           <ThemePicker {...{prefs,language}} update={updatePrefs} compact/>
           <button
             className="avatar"
@@ -954,6 +957,10 @@ export default function Page() {
       </header>
       <main className="wrap" data-screen={currentScreen} inert={!!modal}>
         {networkNotice}
+        <div className="sr-journey" role="status">{alerts.matches.length?tr("Matches for your posts")+" · "+alerts.matches.length:""}</div>
+        {!mine&&!drive&&!directory&&!modal&&!search&&alerts.matches.length>0&&<button className="wf-post-bell" onClick={()=>navigate("My rides")}>
+          <Bell size={18}/>{tr("Matches for your posts")} · {alerts.matches.length}
+        </button>}
         <datalist id="stops">{opts(suggestions)}</datalist>
         <datalist id="areas">
           {opts([...hubs, "Brookefield, Bengaluru", "Whitefield, Bengaluru"])}
@@ -1211,6 +1218,7 @@ export default function Page() {
                 </button>
               </div>
             )}
+            {mine&&<MatchAlerts {...{alerts,time,language}} disabled={busy||looking||offline} onReview={reviewRoute}/>}
             {mine&&replacement&&list.some(g=>g.gid===replacement.gid)&&<section className="wf-rebook">
               <b>{tr("Need another ride?")}</b><span>{replacement.start} → {replacement.end}</span>
               {live&&<ReplacementPreview route={replacement} request={channel.current} offline={offline}/>}
@@ -1262,6 +1270,11 @@ export default function Page() {
                 }}>{tr("Search")} {correction.from} → {correction.to}</button>:
                 <button className="primary" disabled={busy||!!networkNotice} onClick={()=>post(tab==="offer"?"request":"offer")}>{tr(tab==="offer"?"Post request":"Offer ride")}</button>}
             </section>}
+            {live&&!mine&&search&&tab==="request"&&!choices.length&&!modal&&!dirty&&
+              <details className="wf-alert-settings wf-request-watch" key={JSON.stringify(query)}>
+                <summary><Bell size={17}/> {tr("Notify me about new ride requests")}</summary>
+                <PushControl request={channel.current} query={query}/>
+              </details>}
             {otherTimes&&(!live||tab!=="offer")&&otherTimes}
             {live&&!mine&&search&&tab==="offer"&&!choices.length&&!modal&&<Availability otherTimes={otherTimes} language={language}
               key={JSON.stringify([query,price,vehicle,space,directOnly,maxDetourMinutes,pins.start])}

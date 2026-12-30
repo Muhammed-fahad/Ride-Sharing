@@ -12,7 +12,7 @@ function requireThat(ok, message='Refresh your search. This match is unavailable
 }
 
 export const roadMatches=Symbol("roadMatches")
-function segment(r,q) {
+export function segment(r,q) {
   if (!q || q.gid!==r.p.gid || q.kind!==r.kind || !q.gid)return
   if(r.kind==="request"&&["Car","Bike"].includes(q.vehicle)&&r.vehicle!=="Either"&&r.vehicle!==q.vehicle)return
   if(q.mode==="road"){

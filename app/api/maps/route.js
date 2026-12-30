@@ -2,7 +2,7 @@ import {personal} from "./personal.js"
 import {searchDraft} from "./draft.js"
 import {voice,voiceAvailable} from "./voice.js"
 import {chat,queueTripNotice} from "./chat.js"
-import {routeAlert} from "../board/route-alerts.js"
+import {postMatches,routeAlert} from "../board/route-alerts.js"
 import {viewerFor} from "../session.js"
 import {manageDevice} from "../tracker/session.js"
 import {flushPush,pushConfig,subscription,testPush} from "../board/push.js"
@@ -70,6 +70,10 @@ export async function POST(req){
       return ok({...(voiceAvailable(env)?{voice:true}:{}),places:!!env.WAYFOLK_GEOAPIFY_KEY,
         tracking:healthy&&env.WAYFOLK_TRIP_SHARING==="enabled",
         ...(phone?{phone:true}:{}),...(push?{pushKey:push.publicKey}:{})})
+    }
+    if(input.op==="routeStatus"&&input.posts===true){
+      if(!await allowSearch(env.DB,uid,"postMatches"))return fail(429)
+      return ok(await postMatches(env.DB,uid))
     }
     if(["routeOn","routeOff","routeStatus"].includes(input.op)){
       if(input.op==="routeOn"&&!await allowSearch(env.DB,uid,"routeAlert"))return fail(403)

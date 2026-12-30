@@ -1,4 +1,5 @@
 import {checkContrast} from "./visual-checks.mjs"
+import {postMatches,routeAlert} from "../app/api/board/route-alerts.js"
 import {voice} from "../app/api/maps/voice.js"
 import {personal} from "../app/api/maps/personal.js"
 import {searchDraft} from "../app/api/maps/draft.js"
@@ -85,6 +86,7 @@ try{
     await db.prepare("INSERT INTO mobile_verification(account,verified_until) VALUES(?,?)").bind(userId,Date.now()+7200000).run()
     await page.route("**/api/maps",async r=>{
       const input=r.request().postDataJSON()
+      if(input.op==="routeStatus")return r.fulfill({json:input.posts?await postMatches(db,userId):await routeAlert(db,userId,input)})
       if(input.op==="route")return r.fulfill({json:{km:5,minutes:13,legs:[input.points]}})
       const result=/^(favourite|feedback)/.test(input.op)?await personal(db,userId,input):input.op.startsWith("draft")?await searchDraft(db,userId,input):input.op.startsWith("voice")?await voice(relay,userId,input):input.op.startsWith("chat")?await chat(db,userId,input):input.op==="capabilities"?{voice:true,places:false,tracking:true,phone:true,...(userId==="driver"?{pushKey:"simulated"}:{})}:
         input.op==="pushTest"?{state:"accepted"}:input.op.startsWith("push")?await subscription(db,userId,input):

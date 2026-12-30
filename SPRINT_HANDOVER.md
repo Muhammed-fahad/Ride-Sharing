@@ -1,5 +1,9 @@
 # Engineering handover
 
+## Driver and passenger match alerts · 30 December 2026
+
+To verify delivery on hardware, use two authorized accounts in a pilot community. Enable closed-app alerts and Route matches, post matching trips in each order, verify one generic device notice, then review without booking. Check quiet hours, category mute and membership removal. Keep Dev owner-only until separately authorized.
+
 ## Customer journey reliability · 30 December 2026
 
 Verify two consecutive hosted cleanup ticks and expired fix removal before enabling tracking. Run the mobile pilot only with approved participants, including lock, background push, missed approval, reconnection and termination. Check translated emergency and connection copy with native speakers. Keep payment sandbox, Dev privacy and release gates unchanged.

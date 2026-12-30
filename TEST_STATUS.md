@@ -1,5 +1,9 @@
 # Architecture verification · 29 December 2026
 
+## Driver and passenger match alerts · 30 December 2026
+
+289 unit tests passed. route-alerts-d1 checks both posting orders, matching explicit watches, replay, coalescing, vehicle compatibility, reversal, membership removal, mute and payload-free pushes. ride-planner checks driver search watch creation and opening both notification types as read-only searches. Physical notification checks remain open.
+
 ## Customer journey reliability · 30 December 2026
 
 289 unit tests passed. Synthetic two-user browser coverage includes identity-bound tab alerts after navigation, a reconnect read, suspended and failed approval checks, explicit retry, Profile dial link, absent voice and tracking capabilities, and recovery. Test notifications, location and calls use local fixtures.

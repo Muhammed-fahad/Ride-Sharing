@@ -1,5 +1,9 @@
 # Wayfolk · 29 December 2026
 
+## Driver and passenger match alerts · 30 December 2026
+
+Open offers and passenger requests automatically surface compatible posts in My rides. Optional closed-app notifications use the Route matches category. Customers can also watch a search for either type without posting. Reviewing a match reruns a search and never books a seat.
+
 ## Customer journey reliability · 30 December 2026
 
 Open bookings recheck on entry and on return. My rides checks pending and near-pickup trips every six seconds while visible and connected. Tab alerts stay active across screens for the opted-in authenticated session. Profile now offers emergency details even without a booking. Pickup and message shortcuts work when live location and voice are unavailable.

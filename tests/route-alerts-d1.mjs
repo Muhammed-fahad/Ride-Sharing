@@ -1,4 +1,4 @@
-import {routeAlert,notifyRoutes} from "../app/api/board/route-alerts.js"
+import {routeAlert,notifyRoutes,postMatches} from "../app/api/board/route-alerts.js"
 import {soon} from "../app/schedule.js"
 import {withBackground} from "../app/api/background.js"
 import {pushConfig,subscription,flushPush} from "../app/api/board/push.js"
@@ -26,6 +26,7 @@ try {
    }
  }
  s.trust=Object.keys(s.users).map(user=>({id:"car-"+user,kind:"driver",user,vehicle:"Car",status:"Approved",revision:1,expires:Date.now()+320*86400000}))
+ s.trust.push({id:"bike-first",kind:"driver",user:"first",vehicle:"Bike",status:"Approved",revision:1,expires:Date.now()+320*86400000})
  s.trust.push({id:"block",kind:"block",user:"second",target:"watch0"})
  sync(s)
  await db.prepare('INSERT INTO board VALUES(1,?,1)').bind(JSON.stringify(s)).run()
@@ -87,9 +88,50 @@ try {
  assert.deepEqual(legMatch.match,{gid:"g",start:"Library",end:"Station",...slot})
  assert.ok((await routeAlert(db,"watch2",status)).active)
  assert.ok((await routeAlert(db,"watch3",status)).active)
+
+ const membership=await db.prepare("SELECT payload FROM community_records WHERE id='links/ownerg'").first("payload")
  await db.prepare("DELETE FROM community_records WHERE id='links/ownerg'").run()
  assert.equal((await routeAlert(db,"owner",status)).match,undefined)
+ await db.prepare("INSERT INTO community_records(id,payload) VALUES('links/ownerg',?)").bind(membership).run()
  await routeAlert(db,"owner",{op:"routeOff"})
  assert.deepEqual(await routeAlert(db,"owner",status),{active:false})
+ const slot2=soon(now,20)
+ const offer={...post,...slot2,start:"North station",end:"University"}
+ const request={...offer,kind:"request",vehicle:"Either"}
+ await call("owner",offer)
+ const before=sent.length
+ const rq={...query,...slot2,kind:"request",from:offer.start,to:offer.end}
+ assert.ok((await routeAlert(db,"owner",{op:"routeOn",query:rq})).active)
+ await call("first",{...request,vehicle:"Bike",activeId:"h"})
+ await call("first",{...request,start:request.end,end:request.start})
+ assert.equal(sent.length,before)
+ await call("second",request,200,"8c67efb9-0c25-40eb-ae91-e5c350d858ba")
+ await call("second",request,200,"8c67efb9-0c25-40eb-ae91-e5c350d858ba")
+ assert.equal(sent.length,before+1,"posted offer and explicit watch give one push")
+ assert.deepEqual((await routeAlert(db,"owner",status)).match,{kind:"request",gid:"g",start:offer.start,end:offer.end,...slot2})
+ const notices=await postMatches(db,"owner")
+ assert.equal(notices.matches.length,1)
+ assert.equal(notices.matches[0].kind,"request")
+ assert.doesNotMatch(JSON.stringify(notices),/Secret gate|Private |owner|point|pins/)
+ assert.equal((await postMatches(db,"second")).matches[0].kind,"offer")
+ assert.deepEqual((await postMatches(db,"outsider")).matches,[])
+ assert.equal(sent.at(-1).options.body.byteLength,0)
+ await routeAlert(db,"owner",{op:"routeOff"})
+ const reverse={...offer,start:"Library West",end:"Central gate"}
+ await call("owner",{...reverse,kind:"request"})
+ await call("first",{...reverse,vehicle:"Bike"})
+ assert.equal(sent.length,before+1,"wrong vehicle ignored")
+ await call("third",reverse)
+ assert.equal(sent.length,before+2,"driver offer alerts passenger without a saved search")
+ assert.equal((await postMatches(db,"owner")).matches.filter(m=>m.kind==="offer").length,1)
+ await db.prepare("UPDATE trip_push SET categories=13 WHERE account='owner'").run()
+ await call("owner",{...offer,start:"Muted"})
+ await call("second",{...request,start:"Muted"})
+ assert.equal(sent.length,before+2,"muted route push suppressed")
+ assert.ok((await postMatches(db,"owner")).matches.some(m=>m.start==="Muted"))
+ await db.prepare("DELETE FROM community_records WHERE id='links/ownerg'").run()
+ assert.deepEqual((await postMatches(db,"owner")).matches,[])
+ assert.equal((await routeAlert(db,"owner",status)).match,undefined)
+ console.log("Both directions of posted matches, one push, vehicle filtering, privacy and mute passed")
  console.log("D1 route alerts passed consent, isolation, redaction, duplicate suppression and revocation")
 }finally{await mf.dispose()}

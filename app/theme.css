@@ -397,3 +397,12 @@ main.wrap .wf-edit-search{
 .wf-settings .wf-trip-help{margin:12px 0;overflow-wrap:anywhere}
 .wf-settings .wf-trip-help summary{line-height:1.5;padding-block:12px}
 .wf-pickup,.wf-chat{scroll-margin-top:12px}
+.wf-post-alerts,.wf-request-watch,.wf-post-bell{max-width:1080px;margin:16px auto;padding:16px;border-radius:16px;background:var(--panel);border:1px solid var(--line);color:var(--ink)}
+.wf-post-alerts{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr))}
+.wf-post-alerts h2,.wf-request-watch summary,.wf-post-bell{display:flex;align-items:center;gap:8px;line-height:1.4;font-weight:600}
+.wf-post-alerts h2{margin:0;font-size:18px;grid-column:1/-1}
+.wf-post-alerts button{display:grid;text-align:start;gap:4px;padding:14px;border-radius:12px;white-space:normal;overflow-wrap:anywhere;background:var(--well);color:var(--ink)}
+.wf-post-alerts small{color:var(--sub);font-size:14px}
+.wf-post-alerts strong,.wf-request-watch summary,.wf-post-bell{color:var(--link);font-size:15px}
+.wf-request-watch{padding-block:4px}
+.wf-post-bell{min-height:48px;background:var(--link-soft)}

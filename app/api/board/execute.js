@@ -86,9 +86,9 @@ export async function executeBoard({db,userId,admin,safety,policy,action,key}) {
       409,
     );
   }
-  if(policy&&action.op==="post"&&action.kind==="offer"){
-    const offers=snapshot.state.rides.slice(0,action.weeks??1)
-    await afterCommit(()=>notifyRoutes(db,offers,policy.push))
+  if(policy&&action.op==="post"){
+    const posts=snapshot.state.rides.slice(0,action.weeks??1)
+    await afterCommit(()=>notifyRoutes(db,posts,policy.push))
   }
   // A successful foreground write can also make progress during scheduler
   // interruptions. Never update the independent location cleanup heartbeat.

@@ -1,5 +1,9 @@
 # Backend dependency map
 
+## Driver and passenger match alerts · 30 December 2026
+
+executeBoard calls notifyRoutes after a new post commits. route-alerts.js and private-board.js share the scheduled segment check. Verified routeStatus with posts enabled feeds usePostMatches. My rides and saved watches call reviewRoute with the appropriate search kind. The existing service worker opens My rides.
+
 ## Customer journey reliability · 30 December 2026
 
 page.jsx manages booking freshness and invokes useTabAlerts from TripAlerts. TripHelp in Safety supports either a loaded booking or Profile. TripSharing links to the mounted pickup and chat controls. TripVoice offers a message fallback. The existing board, chat, verification and map capability checks remain authoritative.

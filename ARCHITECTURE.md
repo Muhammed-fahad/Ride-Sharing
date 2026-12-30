@@ -1,5 +1,9 @@
 # Wayfolk architecture · Dev
 
+## Driver and passenger match alerts · 30 December 2026
+
+A committed post checks saved route fingerprints by listing kind and eligible opposite posts from a scoped board read. Both sources feed one generic push per recipient through the existing opt-in category and quiet hours. Match cards are recomputed from current authorized listings. Device notifications carry no ride details. No additional stored route history or schema change.
+
 ## Customer journey reliability · 30 December 2026
 
 A background or offline transition invalidates reads started before the interruption. A fresh read clears the action lock. Page restoration and network recovery request authoritative state, never a replay of a booking write. Activity-only alerts are bound to the in-memory board session and carry no trip details. Browser location still stops when hidden. Neither scheduled cleanup nor payment controls changed.

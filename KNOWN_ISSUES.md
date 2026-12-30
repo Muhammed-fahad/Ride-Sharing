@@ -1,5 +1,9 @@
 # Release risks
 
+## Driver and passenger match alerts · 30 December 2026
+
+Match cards show up to 20 current results, refreshed about every 30 seconds while visible. Prices still need review. The optional saved search is limited to one watch per account, until the pickup window, verification expiry or 24 hours, whichever comes first. Push is best effort. No real second user or physical delivery was tested.
+
 ## Customer journey reliability · 30 December 2026
 
 The hosted trip_cleanup table was empty at the v36 preflight. No live GPS release, monitored emergency service, production checkout, or live voice relay is provided by this change. Browser alerts depend on browser execution and expire with the tab session. Real lock-screen and push behavior still need physical evidence. Profile emergency details require a loaded signed-in app, but no longer require an open booking.

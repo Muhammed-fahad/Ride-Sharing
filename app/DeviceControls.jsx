@@ -179,12 +179,12 @@ function RouteWatch({request,query,onReview,enabled}){
     {(query||state?.active)&&<small>{enabled?"Device alerts are enabled.":"Check My rides for results. This watch works without device notifications."}</small>}
     {state?.active&&<small role="status">Watching one route until {new Date(state.until).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST.</small>}
     {state?.match&&onReview&&<>
-      <b>New offer · {state.match.start} → {state.match.end}</b>
+      <b>{state.match.kind==="request"?"New ride request":"New offer"} · {state.match.start} → {state.match.end}</b>
       <button className="outline" onClick={()=>onReview(state.match)}>Check current availability</button>
     </>}
-    {state?.gone&&<small>That offer is no longer available.</small>}
+    {state?.gone&&<small>That match is no longer available.</small>}
     {query&&state&&<>
-      <small>One alert for a new ride between your stops, including rides that pass through them, within 30 minutes of pickup. Up to 24 hours. This replaces your previous alert. Delivery can be delayed.</small>
+      <small>One alert for {query.kind==="request"?"a new passenger request between your stops":"a new driver offer, including rides that pass through your stops"}, within 30 minutes of pickup. Up to 24 hours. This replaces your previous alert. Delivery can be delayed.</small>
       <button type="button" className="outline" disabled={pending} onClick={()=>save("routeOn")}>{state.active?"Replace route alert":"Alert me after I leave"}</button>
     </>}
     {(state?.active||state?.match||state?.gone)&&<button type="button" className="outline" disabled={pending} onClick={()=>save("routeOff")}>{state.active?"Stop route alert":"Dismiss route alert"}</button>}

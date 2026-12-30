@@ -18,16 +18,17 @@ try{
   page.on("pageerror",error=>errors.push(error.message))
   const click=name=>page.getByRole("button",{name,exact:true}).first().click()
   await page.route("**/api/mobile",route=>route.fulfill({json:{available:true,verified:true}}))
-  let queries=0
+  let queries=0,postedMatches=[],watchKind="offer"
   await page.route("**/api/maps",route=>{
     if(route.request().postDataJSON().op==="capabilities")return route.fulfill({json:{places:true}})
     const input=route.request().postDataJSON()
     if(input.op==="favourites")return route.fulfill({json:{routes:[]}})
     if(input.op==="draftRead")return route.fulfill({json:{saved:false}})
+    if(input.op==="routeStatus"&&input.posts)return route.fulfill({json:{matches:postedMatches}})
     if(input.op==="routeStatus"||input.op==="routeOff")return route.fulfill({json:{active:false}})
     if(input.op==="routeOn"){
       assert.equal(input.query.gid,group.gid)
-      assert.equal(input.query.kind,"offer")
+      assert.equal(input.query.kind,watchKind)
       return route.fulfill({json:{active:true,until:Date.now()+60000}})
     }
     if(input.op==="route"){
@@ -196,6 +197,17 @@ try{
   await page.getByText(/Watching one route until/).waitFor()
   await click("Stop route alert")
   await page.getByText(/Watching one route until/).waitFor({state:"hidden"})
+  await click("Ride requests")
+  await click("Search")
+  await page.getByText("Notify me about new ride requests").click()
+  watchKind="request"
+  await click("Alert me after I leave")
+  await page.getByText(/Watching one route until/).waitFor()
+  await click("Stop route alert")
+  await page.getByText(/Watching one route until/).waitFor({state:"hidden"})
+  await click("Available rides")
+  await click("Find rides")
+  await page.locator(".wf-more>summary").click()
   await click("Notify me here")
   await page.getByText(/Watching this search/).waitFor()
   const match={id:"mock-ride",kind:"offer",p:group,limit:0,vehicle:"Car",cost:25,available:1,
@@ -332,6 +344,25 @@ try{
   await click("My rides")
   await page.getByText("No rides yet").waitFor()
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Trips overflow")
+  for(const kind of ["request","offer"]){
+    const own={...match,id:"listing-"+kind,mine:true,kind:kind==="offer"?"request":"offer"}
+    board.rides=[own]
+    postedMatches=[{...match,post:own.id,kind,gid:group.gid}]
+    await page.evaluate(()=>window.dispatchEvent(new Event("focus")))
+    const alert=page.locator(".wf-post-alerts button")
+    await alert.getByText(kind==="request"?"Review requests →":"Review offers →").waitFor()
+    const read=page.waitForRequest(r=>r.url().endsWith("/api/board")&&r.postDataJSON()?.query?.kind===kind)
+    await alert.click()
+    const input=(await read).postDataJSON()
+    assert.equal(input.op,"read")
+    assert.equal(input.query.gid,group.gid)
+    assert.equal(input.query.from,match.start)
+    board.rides=[];postedMatches=[]
+    await click("My rides")
+    await page.evaluate(()=>window.dispatchEvent(new Event("focus")))
+    await page.getByText("No rides yet").waitFor()
+  }
+  console.log("Bidirectional in-app notifications and review searches passed")
   await click("Your profile")
   await click("Notifications")
   await page.locator("#trip-alerts h2:focus").waitFor()

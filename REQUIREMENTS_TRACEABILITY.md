@@ -1,5 +1,14 @@
 # Wayfolk acceptance matrix
 
+## Driver and passenger match alerts · 30 December 2026
+
+| Journey | Behavior | Checks |
+| --- | --- | --- |
+| Passenger posts after driver | Compatible open offer receives a request alert | route-alerts-d1 and ride-planner |
+| Driver posts after passenger | Compatible request receives an offer alert | route-alerts-d1 and ride-planner |
+| Search without posting | One optional direction-specific alert, replace or stop | route-alerts-d1 and ride-planner |
+| Privacy and consent | Same community, generic push, category mute and quiet hours | Local D1 and push tests. Physical delivery pending |
+
 ## Customer journey reliability · 30 December 2026
 
 | Customer risk | Safeguard | Evidence and remaining checks |

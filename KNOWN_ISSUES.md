@@ -1,5 +1,9 @@
 # Release risks
 
+## Customer P0 · 30 December 2026
+
+Active notification inspection cannot prove the user saw a particular test. The emergency panel requires an already loaded trip and location permission for coordinates. Emergency responses are not monitored by Wayfolk. No live relay or healthy hosted cleanup heartbeat was found. Sandbox payment tests do not move funds. Physical pilot and real driver supply remain unverified.
+
 ## Search recovery and trip notices · 30 December 2026
 
 A saved draft is opt-in, lasts 30 minutes and replaces any previous saved draft. Expired data may await maintenance for physical deletion. Unread indicators are per session and can reappear after reload. Device delivery is best effort. A live relay, scheduler heartbeat, physical-device validation, broader translation and independent accessibility review remain open.
@@ -14,7 +18,7 @@ Chat polls every four seconds only while open and visible. Closed-app chat notic
 
 ## Route alerts and trip recovery
 
-Route alerts cover new full-route offers in one community with exact normalized endpoints and a 30-minute tolerance. One watch lasts until the earliest of the pickup window end, verification expiry and 24 hours. A match may be missed after a worker interruption. Hosted push credentials were present at this preflight. The GPS cleanup heartbeat was absent. Verify actual device delivery, expiry while idle and locked-screen use independently.
+Route alerts cover new full routes and scheduled intermediate legs in one community with exact normalized endpoints and a 30-minute tolerance. One watch lasts until the earliest of the pickup window end, verification expiry and 24 hours. A match may be missed after a worker interruption. Hosted push credentials were present at this preflight. The GPS cleanup heartbeat was absent. Verify actual device delivery, expiry while idle and locked-screen use independently.
 
 ## First visit and repeat journeys
 

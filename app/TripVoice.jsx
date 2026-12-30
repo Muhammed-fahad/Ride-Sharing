@@ -17,6 +17,14 @@ async function description(pc,local){
 export function TripVoice({id,request,t}){
   const [available,setAvailable]=useState(false)
   const [incoming,ring]=useState(null)
+  const [muted,setMuted]=useState(false)
+  const [hasMic,setMic]=useState(false)
+  function toggleMute(){
+    const tracks=session.current?.stream?.getAudioTracks()
+    if(!tracks?.length)return
+    for(const track of tracks)track.enabled=muted
+    setMuted(!muted)
+  }
   const [active,setActive]=useState(false)
   const [status,say]=useState("")
   const audio=useRef(null),session=useRef(null),version=useRef(0)
@@ -30,7 +38,7 @@ export function TripVoice({id,request,t}){
     old?.pc?.close()
     if(audio.current)audio.current.srcObject=null
     if(notify&&old?.published)call("voiceEnd",{token:old.token}).catch(()=>{})
-    setActive(false)
+    setActive(false);setMic(false);setMuted(false)
     say(message)
     ring(null)
   }
@@ -88,6 +96,10 @@ export function TripVoice({id,request,t}){
       const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false})
       if(session.current!==current){stream.getTracks().forEach(t=>t.stop());return}
       current.stream=stream
+      setMic(true)
+      for(const track of stream.getAudioTracks())track.onended=()=>{
+        if(session.current===current)end("Call disconnected.")
+      }
       const server=await call("voiceRelay")
       if(session.current!==current)return
       const pc=current.pc=new RTCPeerConnection({iceServers:[server],iceTransportPolicy:"relay"})
@@ -121,6 +133,7 @@ export function TripVoice({id,request,t}){
         <button type="button" onClick={()=>start(incoming)}>{t("Answer call")}</button>
         <button type="button" onClick={()=>{version.current++;call("voiceEnd",{token:incoming.token}).catch(()=>{});ring(null)}}>{t("Decline call")}</button></>:
       <button type="button" onClick={()=>start()}>{t("Call without sharing numbers")}</button>}
+    {active&&hasMic&&<button type="button" aria-pressed={muted} onClick={toggleMute}>{t(muted?"Unmute microphone":"Mute microphone")}</button>}
     <audio ref={audio} autoPlay controls={active} style={{maxWidth:"100%"}}/>
     <small role="status">{t(status)}</small>
   </div>

@@ -5,6 +5,8 @@ import {mapsCall} from "./maps-client.js"
 export function PushControl({request,query,onReview}){
   const [key,setKey]=useState("")
   const [enabled,setEnabled]=useState(false)
+  const [expires,setExpires]=useState(0)
+  const [testAt,setTestAt]=useState(0)
   const [busy,setBusy]=useState(false)
   const [notice,say]=useState("")
   useEffect(()=>{
@@ -20,13 +22,39 @@ export function PushControl({request,query,onReview}){
       const reg=await navigator.serviceWorker.register("/trip-worker.js")
       const sub=await reg.pushManager.getSubscription()
       const current=sub&&await mapsCall(request,{op:"pushStatus",endpoint:sub.endpoint})
-      if(live){setEnabled(!!current?.enabled);setKey(pushKey)}
+      if(live){
+        setEnabled(!!current?.enabled&&Notification.permission==="granted")
+        setExpires(current?.expires||0)
+        setKey(pushKey)
+      }
     }
     load().catch(()=>{if(live)say("Closed-app alerts unavailable.")})
     return ()=>{live=false}
   },[request])
+  useEffect(()=>{
+    if(!enabled||!expires)return
+    function check(){
+      if(Date.now()>=expires||Notification.permission!=="granted"){
+        setEnabled(false);setTestAt(0);say("Alerts expired or permission changed. Enable alerts again.")
+      }
+    }
+    const timer=setTimeout(check,Math.max(0,expires-Date.now()+1))
+    document.addEventListener("visibilitychange",check)
+    return ()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",check)}
+  },[enabled,expires])
+  async function verifyNotice(){
+    try{
+      const reg=await navigator.serviceWorker.ready
+      const notices=await reg.getNotifications({tag:"wayfolk-trip"})
+      say(notices.some(n=>n.timestamp>=testAt)?
+        "This browser reports a new Wayfolk notification. Check that it appeared on your phone.":
+        "No new active Wayfolk notification found. It may be delayed or dismissed. Check your notification centre and permissions.")
+    }catch{say("This browser cannot check active alerts. Look in your notification centre.")}
+  }
   async function testDevice(){
     setBusy(true)
+    setTestAt(0)
+    const started=Date.now()
     say("Sending a private test…")
     try{
       const reg=await navigator.serviceWorker.ready
@@ -34,6 +62,7 @@ export function PushControl({request,query,onReview}){
       const {state}=sub&&Notification.permission==="granted"?
         await mapsCall(request,{op:"pushTest",endpoint:sub.endpoint}):{state:"expired"}
       if(state==="expired")setEnabled(false)
+      if(state==="accepted"&&typeof reg.getNotifications==="function")setTestAt(started)
       say(({accepted:"Test accepted. Check your phone’s notification centre for Wayfolk. If missing, check browser and system permissions.",
         wait:"Wait a minute before sending another test.",expired:"Alerts expired or permission changed. Enable alerts again."})[state]||
         "Test failed. Check your connection and try again in a minute.")
@@ -48,7 +77,7 @@ export function PushControl({request,query,onReview}){
       const old=await reg.pushManager.getSubscription()
       if(enabled){
         await mapsCall(request,{op:"pushOff"})
-        setEnabled(false)
+        setEnabled(false);setTestAt(0);setExpires(0)
         if(old)await old.unsubscribe()
         say("Closed-app alerts off.")
       }else{
@@ -57,6 +86,7 @@ export function PushControl({request,query,onReview}){
         try{
           const result=await mapsCall(request,{op:"pushOn",endpoint:sub.endpoint})
           if(!result.enabled)throw Error()
+          setExpires(result.expires||0)
         }catch(error){await sub.unsubscribe();throw error}
         setEnabled(true);say("Closed-app alerts on for this device.")
       }
@@ -67,6 +97,8 @@ export function PushControl({request,query,onReview}){
     {key&&<><button className="outline" type="button" disabled={busy} onClick={toggle}>
       {enabled?"Turn off closed-app alerts":"Enable closed-app alerts"}</button>
     {enabled&&<button type="button" className="outline" disabled={busy} onClick={testDevice}>Send test alert</button>}
+    {enabled&&!!testAt&&<button type="button" className="outline" disabled={busy} onClick={verifyNotice}>Check this device</button>}
+    {enabled&&!!expires&&<small>Alerts expire {new Date(expires).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST.</small>}
     <small>One device for up to 24 hours or until verification expires. Notifications contain no ride details. Use a personal phone.</small></>}
     <RouteWatch {...{request,query,onReview,enabled}}/>
     {notice&&<small role="status">{notice}</small>}
@@ -85,7 +117,9 @@ export function PhoneControl({request,id,routeConsent,disconnectOnly=false}){
         const info=await mapsCall(request,{op:"deviceStatus",id})
         if(!mounted)return
         if(!info.pairing)setCode("")
-        say(info.connected?"Phone connected. Check the companion for GPS status.":info.pairing?"Waiting for the companion…":"")
+        say(info.paused?"Sharing paused. Pair again when live location returns.":info.connected?
+          info.fresh?"Phone connected · latest GPS update valid when checked.":"Phone paired. Waiting for the first GPS update.":
+          info.pairing?"Waiting for the companion…":"")
       }catch{if(mounted)say("Phone status unavailable. Stop sharing in the companion.")}
     }
     check()
@@ -148,7 +182,7 @@ function RouteWatch({request,query,onReview,enabled}){
     </>}
     {state?.gone&&<small>That offer is no longer available.</small>}
     {query&&state&&<>
-      <small>One alert for a new offer with these exact endpoints within 30 minutes of pickup. Up to 24 hours. This replaces your previous alert. Delivery can be delayed.</small>
+      <small>One alert for a new ride between your stops, including rides that pass through them, within 30 minutes of pickup. Up to 24 hours. This replaces your previous alert. Delivery can be delayed.</small>
       <button type="button" className="outline" disabled={pending} onClick={()=>save("routeOn")}>{state.active?"Replace route alert":"Alert me after I leave"}</button>
     </>}
     {(state?.active||state?.match||state?.gone)&&<button type="button" className="outline" disabled={pending} onClick={()=>save("routeOff")}>{state.active?"Stop route alert":"Dismiss route alert"}</button>}

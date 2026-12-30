@@ -1,5 +1,6 @@
-// One opt-in, full-route watch per verified account. Retain a fingerprint
+// One opt-in, route watch per verified account. Retain a fingerprint
 // and the requested pickup time, never a search history, GPS or stop labels.
+import {soon} from "../../schedule.js"
 import {seatsLeft} from "../../capacity.js"
 import {departure,key,stops} from "../../model.js"
 import {privateBoard} from "../../private-board.js"
@@ -11,8 +12,22 @@ const windowMs=30*60000
 const fingerprint=(gid,from,to)=>digest(["offer",gid,key(from),key(to)])
 const verified="expires>?1 AND EXISTS(SELECT 1 FROM mobile_verification m WHERE m.account=route_watch.account AND m.verified_until>?1)"
 
-async function visibleOffer(db,user,ride){
-  const q={kind:"offer",gid:ride.p.gid,from:ride.start,to:ride.end,date:ride.date,time:ride.time}
+// At most four stops, hence at most six ordered segments. Never guess an
+// intermediate pickup time or expose the rest of the driver's route.
+async function legs(ride){
+  const names=stops(ride),start=departure(ride)
+  const offsets=[0,...(ride.via?[ride.viaMinutes]:[]),...(ride.via2?[ride.via2Minutes]:[]),ride.durationMinutes??60]
+  const rows=[]
+  for(let i=0;i<names.length-1;i++)for(let j=i+1;j<names.length;j++){
+    if(!Number.isInteger(offsets[i])||!Number.isInteger(offsets[j])||!seatsLeft(ride,i,j))continue
+    const at=start+offsets[i]*60000
+    rows.push({start:names[i],end:names[j],at,...soon(at,0),hash:await fingerprint(ride.p.gid,names[i],names[j])})
+  }
+  return rows
+}
+
+async function visibleOffer(db,user,ride,leg){
+  const q={kind:"offer",gid:ride.p.gid,from:leg.start,to:leg.end,date:leg.date,time:leg.time}
   const board=await readView(db,user,false,false,q.gid)
   return privateBoard(board,q,true).rides.some(r=>r.id===ride.id&&!r.mine&&!r.joined&&r.available>0)
 }
@@ -44,9 +59,9 @@ export async function routeAlert(db,user,input,now=Date.now()){
   if(!watch.watch_hit)return {active:true,until}
   const row=await db.prepare("SELECT payload FROM community_records WHERE id=?").bind("rides/"+watch.watch_hit).first()
   const ride=row&&JSON.parse(row.payload)
-  if(!ride||ride.kind!=="offer"||departure(ride)<=now||await fingerprint(ride.p.gid,ride.start,ride.end)!==watch.watch_route||
-    !await visibleOffer(db,user,ride))return {active:false,gone:true}
-  return {active:false,match:{gid:ride.p.gid,start:ride.start,end:ride.end,date:ride.date,time:ride.time}}
+  const leg=ride?.kind==="offer"&&departure(ride)>now&&(await legs(ride)).find(x=>x.hash===watch.watch_route&&Math.abs(x.at-watch.watch_at)<=windowMs)
+  if(!leg||!await visibleOffer(db,user,ride,leg))return {active:false,gone:true}
+  return {active:false,match:{gid:ride.p.gid,start:leg.start,end:leg.end,date:leg.date,time:leg.time}}
 }
 
 // Claim all eligible watches in one write per new offer. Match the exact
@@ -56,9 +71,9 @@ export async function notifyRoutes(db,offers,push,now=Date.now()){
   let queued=0
   for(const ride of offers){
     const at=departure(ride)
-    if(ride.kind!=="offer"||ride.parentRide||ride.archived||ride.guest||ride.status||at<=now||
-      !seatsLeft(ride,0,stops(ride).length-1))continue
-    const route=await fingerprint(ride.p.gid,ride.start,ride.end)
+    if(ride.kind!=="offer"||ride.parentRide||ride.archived||ride.guest||ride.status||at<=now)continue
+    const segments=(await legs(ride)).map(({hash,at})=>[hash,at])
+    if(!segments.length)continue
     const {results}=await db.prepare(`WITH members AS (
         SELECT json_extract(payload,'$.user') member FROM community_records WHERE id GLOB 'links/*'
         AND json_extract(payload,'$.gid')=?6 AND json_extract(payload,'$.status')='Confirmed'
@@ -67,7 +82,10 @@ export async function notifyRoutes(db,offers,push,now=Date.now()){
         FROM community_records WHERE id GLOB 'trust/*' AND json_extract(payload,'$.kind')='block'
       )
       UPDATE route_watch SET watch_hit=?4 WHERE ${verified}
-      AND watch_route=?2 AND watch_hit IS NULL AND watch_at BETWEEN ?3-1800000 AND ?3+1800000
+      AND watch_hit IS NULL AND watch_at>=?3-1800000
+      AND watch_route IN (SELECT json_extract(value,'$[0]') FROM json_each(?2))
+      AND EXISTS(SELECT 1 FROM json_each(?2) WHERE json_extract(value,'$[0]')=watch_route
+        AND abs(watch_at-json_extract(value,'$[1]'))<=1800000)
       AND account!=?5 AND account IN (SELECT member FROM members) AND ?5 IN (SELECT member FROM members)
       AND EXISTS(SELECT 1 FROM community_records WHERE id='rides/'||?4 AND payload=?7)
       AND EXISTS(SELECT 1 FROM community_records WHERE id='dir/'||?6 AND json_extract(payload,'$.status')='Approved')
@@ -79,7 +97,7 @@ export async function notifyRoutes(db,offers,push,now=Date.now()){
       AND account NOT IN (SELECT json_extract(payload,'$.guest') FROM community_records
         WHERE id GLOB 'rides/*' AND json_extract(payload,'$.parentRide')=?4
         AND json_extract(payload,'$.status') IN ('Pending','Confirmed') AND NOT coalesce(json_extract(payload,'$.archived'),0))
-      RETURNING account`).bind(now,route,at,ride.id,ride.owner,ride.p.gid,JSON.stringify(ride),
+      RETURNING account`).bind(now,JSON.stringify(segments),at,ride.id,ride.owner,ride.p.gid,JSON.stringify(ride),
         ride.vehicle,at+(ride.durationMinutes??60)*60000).all()
     if(push&&results.length){
       const pending=await db.prepare(`UPDATE trip_push SET pending=?1,retry=0 WHERE expires>?1

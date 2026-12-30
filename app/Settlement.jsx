@@ -30,10 +30,14 @@ function download(row){
 
 export function Settlement({id,request}){
   const returning=useRef(false)
+  const inFlight=useRef(null)
   const [row,setRow]=useState(null)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState(false)
   async function run(op,signal){
+    if(inFlight.current&&!signal)return
+    const attempt=Symbol()
+    inFlight.current=attempt
     setBusy(true)
     setError(false)
     try{
@@ -42,14 +46,25 @@ export function Settlement({id,request}){
         body:JSON.stringify({id,op,amount:row?.amount})})
       if(!response.ok)throw Error()
       const result=await response.json()
-      if(!signal?.aborted)setRow(result)
+      if(!signal?.aborted&&inFlight.current===attempt)setRow(result)
     }catch{
-      if(!signal?.aborted){setRow(null);setError(true)}
-    }finally{if(!signal?.aborted)setBusy(false)}
+      if(!signal?.aborted&&inFlight.current===attempt){
+        if(["create","refund"].includes(op)){
+          inFlight.current=null
+          return run("recover")
+        }
+        setRow(null);setError(true)
+      }
+    }finally{
+      if(inFlight.current===attempt){
+        inFlight.current=null
+        if(!signal?.aborted)setBusy(false)
+      }
+    }
   }
   useEffect(()=>{
     const control=new AbortController()
-    run("status",control.signal)
+    run("recover",control.signal)
     return ()=>control.abort()
   },[id,request])
   useEffect(()=>{
@@ -65,10 +80,10 @@ export function Settlement({id,request}){
       window.removeEventListener("focus",resume)
     }
   },[busy,row,request,id])
-  if(error)return <p role="alert">Could not confirm test status. Check before retrying.
-    <button type="button" onClick={()=>run("status")}>Check status</button></p>
+  if(error)return <p role="alert">Test status unknown. Do not pay or request a refund again. Check the existing transaction or use contribution support.
+    <button type="button" disabled={busy} onClick={()=>run("recover")}>Check status</button></p>
   if(!row)return <p role="status">Checking test settlement…</p>
-  if(row.disabled)return <p>In-app payments are off for this account.</p>
+  if(row.disabled)return <p>In-app payments are off for this account. Use contribution support if you need to check a past transaction.</p>
   if(row.state==="free")return null
   const button=(op,text)=><button type="button" className="outline" disabled={busy}
     onClick={()=>run(op)}>{text}</button>
@@ -90,6 +105,7 @@ export function Settlement({id,request}){
       {row.driver&&row.state==="paid"&&<button type="button" className="outline" disabled={busy}
         onClick={()=>{if(window.confirm("Reverse the entire test contribution?"))run("refund")}}>Refund test payment</button>}
     </>}
+    {["checking","refunding"].includes(row.state)&&<small>Keep this test reference for support · {row.ref}. Refreshing only checks the existing transaction.</small>}
     {button(row.state==="proposed"?"status":"refresh","Refresh test status")}
   </section>
 }

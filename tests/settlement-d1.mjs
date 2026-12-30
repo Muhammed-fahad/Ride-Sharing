@@ -37,7 +37,9 @@ try{
   f.lost=true
   await Promise.allSettled([run("rider","create"),run("rider","create")])
   assert.equal(f.creates,1)
-  assert.equal((await run("rider","refresh")).state,"ready")
+  assert.equal((await run("rider","recover")).state,"ready")
+  assert.equal((await run("driver","recover")).checkout,undefined)
+  assert.equal(f.creates,1)
   assert.equal((await run("driver","status")).checkout,undefined)
   const raw=Buffer.from(JSON.stringify({event:"payment_link.paid",payload:{payment_link:{entity:f.link}}}))
   const sig=createHmac("sha256",f.env.WAYFOLK_TEST_WEBHOOK_SECRET).update(raw).digest("hex")
@@ -63,11 +65,15 @@ try{
   assert.equal(await db.prepare("SELECT driver_earnings FROM test_settlement_summary").first("driver_earnings"),16000)
   assert.equal(receipt.debit,(await run("driver","status")).earnings)
   assert.equal(await run("rider","refund"),null)
+  f.refundLost=true
   await Promise.allSettled([run("driver","refund"),run("driver","refund")])
   assert.equal(f.refunds,1)
   assert.equal((await run("driver","status")).held,16000)
+  assert.equal((await run("rider","recover")).state,"refunding")
+  assert.equal((await run("driver","recover")).held,16000)
+  assert.equal(f.refunds,1)
   f.reversed=true
-  const refund=await run("rider","refresh")
+  const refund=await run("rider","recover")
   assert.equal(refund.state,"refunded")
   assert.deepEqual(refund.history.map(e=>e.state),["checking","ready","paid","refunding","refunded"])
   assert.ok(refund.history.every(e=>Number.isSafeInteger(e.updated)&&Object.keys(e).length===2))

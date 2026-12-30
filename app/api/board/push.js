@@ -32,7 +32,7 @@ export async function subscription(db,user,{op,endpoint},now=Date.now()){
       WHERE account=?1 AND verified_until>?3`).bind(user,endpoint,now).run()
   }
   const expires=await db.prepare("SELECT expires FROM trip_push WHERE account=? AND endpoint=? AND expires>?").bind(user,endpoint,now).first("expires")
-  return {enabled:!!expires}
+  return expires?{enabled:true,expires}:{enabled:false}
 }
 
 async function send(endpoint,config,now,request,testing=false){

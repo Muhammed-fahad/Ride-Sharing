@@ -51,13 +51,15 @@ try{
       window.mic=false
       navigator.mediaDevices.getUserMedia=async()=>{
         window.mic=true
-        return {getAudioTracks:()=>[],getTracks:()=>[{stop(){window.mic=false}}]}
+        const track=window.testMic={enabled:true,stop(){window.mic=false}}
+        return {getAudioTracks:()=>[track],getTracks:()=>[track]}
       }
       window.RTCPeerConnection=class{
         constructor(options){
           if(options.iceTransportPolicy!=="relay"||!options.iceServers[0].credential)throw Error()
           this.iceGatheringState="complete"
         }
+        addTrack(){}
         createOffer(){return {sdp:"v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=candidate:1 1 udp 1 192.0.2.1 5349 typ relay\r\n"}}
         createAnswer(){return this.createOffer()}
         setLocalDescription(d){this.localDescription=d}
@@ -67,7 +69,7 @@ try{
     })
     if(userId==="driver")await page.addInitScript(()=>{
       let current=null
-      const registration={pushManager:{
+      const registration={getNotifications:async()=>window.noticesForTest||[],pushManager:{
         getSubscription:async()=>current,
         subscribe:async()=>current={endpoint:"https://web.push.apple.com/"+"a".repeat(32),unsubscribe:async()=>{current=null;return true}}
       }}
@@ -96,7 +98,9 @@ try{
         return r.fulfill({status,headers:status===200?{"X-Wayfolk-Changed":"1"}:{}})
       }
       if(req.headers()["x-wayfolk-test-settlement"]){
-        const result=await settle(gateway.env,userId,req.postDataJSON(),gateway.send)
+        const data=req.postDataJSON()
+        const result=await settle(gateway.env,userId,data,gateway.send)
+        if(data.op==="create")return r.abort("connectionreset")
         return r.fulfill({json:result||{},status:result?200:403})
       }
       const res=await api(userId,req.postData(),req.headers())
@@ -136,6 +140,11 @@ try{
   assert.equal(await db.prepare("SELECT COUNT(*) n FROM trip_push").first("n"),1)
   await click(driver,"Send test alert")
   await driver.getByText(/Test accepted/).waitFor()
+  await click(driver,"Check this device")
+  await driver.getByText(/No new active Wayfolk notification/).waitFor()
+  await driver.evaluate(()=>{window.noticesForTest=[{timestamp:Date.now()}]})
+  await click(driver,"Check this device")
+  await driver.getByText(/This browser reports a new Wayfolk notification/).waitFor()
   await click(driver,"Turn off closed-app alerts")
   await driver.getByText("Closed-app alerts off.").waitFor()
   assert.equal(await db.prepare("SELECT COUNT(*) n FROM trip_push").first("n"),0)
@@ -354,6 +363,16 @@ try{
   await rider.evaluate(()=>window.dispatchEvent(new Event("focus")))
   await rider.getByText("Booking may be out of date").waitFor()
   await rider.getByRole("link",{name:/Dial 112/}).waitFor()
+  await rider.context().grantPermissions(["geolocation"])
+  await rider.context().setGeolocation({latitude:12.971,longitude:77.594,accuracy:15})
+  const emergency=rider.locator(".wf-trip-help")
+  await emergency.getByText("Emergency details").click()
+  await emergency.getByRole("button",{name:"Show my location"}).click()
+  await emergency.getByText(/Latitude 12.97100/).waitFor()
+  await emergency.getByRole("button",{name:"Clear location"}).click()
+  assert.equal(await emergency.getByText(/Latitude/).count(),0)
+  await emergency.getByText("Emergency details").click()
+  await rider.context().clearPermissions()
   await rider.unroute("**/api/board",failRead)
   await click(rider,"Retry update")
   await rider.getByText(/Last checked at/).waitFor()
@@ -369,6 +388,10 @@ try{
   await click(driver,"Answer call")
   await rider.getByText("Voice call connected.",{exact:true}).waitFor()
   for(const page of [rider,driver])assert.equal(await page.evaluate(()=>window.mic),true)
+  await click(driver,"Mute microphone")
+  assert.equal(await driver.evaluate(()=>window.testMic.enabled),false)
+  await click(driver,"Unmute microphone")
+  assert.equal(await driver.evaluate(()=>window.testMic.enabled),true)
   await click(driver,"End call")
   await rider.getByText("Call ended.",{exact:true}).waitFor()
   for(const page of [rider,driver])assert.equal(await page.evaluate(()=>window.mic),false)
@@ -441,6 +464,7 @@ try{
     if(page===rider){
       await click(page,"Create test checkout")
       await page.getByText("Open Razorpay test checkout").waitFor()
+      assert.equal(gateway.creates,1)
       gateway.paid=true
       await click(page,"Refresh test status")
       await page.getByText("Test receipt · ₹75").waitFor()

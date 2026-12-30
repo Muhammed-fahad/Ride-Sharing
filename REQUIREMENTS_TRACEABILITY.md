@@ -1,5 +1,18 @@
 # Wayfolk acceptance matrix
 
+## Customer P0 · 30 December 2026
+
+| P0 | Implementation and evidence | Still required |
+| --- | --- | --- |
+| 1 Background GPS | Device status rechecks authorized segment and reports first fix. location-d1 | Independent hosted cleanup and locked phone validation |
+| 2 Number privacy | Relay-only voice, mute and microphone release. community-booking browser | TURN service and real audio |
+| 3 Notifications | Expiry and active notification inspection. push.test and synthetic browser | Real closed-app delivery on both platforms |
+| 4 Payments | Dev-only checkout with existing reference recovery. settlement-d1 | Approved merchant integration and payout operations |
+| 5 Refunds | Verify refund acknowledgement, recover without repeating debit or refund. settlement-d1 | Provider and settlement reconciliation sign-off |
+| 6 Two parties | Two isolated browser contexts on disposable D1 | Authorized separate physical participants |
+| 7 Driver availability | Alerts now include scheduled intermediate stops. route-alerts-d1 | Measure real driver coverage and acceptance |
+| 8 Emergency help | Local on-demand location, planned trip details and dialler link during board outage. community-booking browser | Physical workflow and support drill without calling emergency services |
+
 ## Search recovery and trip notices · 30 December 2026
 
 | Customer issue | Change | Evidence |

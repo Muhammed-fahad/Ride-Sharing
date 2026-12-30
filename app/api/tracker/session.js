@@ -1,4 +1,4 @@
-import {position} from "../maps/position.js"
+import {access,position} from "../maps/position.js"
 import {cleanupReady} from "../maps/cleanup.js"
 
 async function handle(prefix,value){
@@ -13,8 +13,11 @@ export async function manageDevice(db,user,{id,op,routeConsent},now=Date.now()){
     return {connected:false}
   }
   if(op==="deviceStatus"){
-    const row=await db.prepare("SELECT expires,session FROM trip_fix WHERE driver=? AND ride=? AND expires>?").bind(user,id,now).first()
-    return {connected:!!row?.session.startsWith("phone:"),pairing:!!row?.session.startsWith("pair:")}
+    const row=await db.prepare(access+`SELECT f.session,f.sampled,f.expires FROM trip_fix f JOIN allowed a
+      ON f.driver=a.driver AND f.rider=a.rider WHERE f.ride=?1 AND f.driver=?2 AND f.expires>?3`).bind(id,user,now).first()
+    const connected=!!row?.session.startsWith("phone:")
+    return {connected,pairing:!!row?.session.startsWith("pair:"),
+      ...(connected?{fresh:row.sampled>0,remaining:row.expires-now}:{})}
   }
   if(op!=="pair")return null
   const code=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x%32]).join("")

@@ -81,6 +81,10 @@ export async function POST(req){
     }
     if(["pair","deviceStatus","disconnect"].includes(input.op)){
       if(input.op==="pair"&&(!phone||!await canTrack()))return fail(503)
+      if(input.op==="deviceStatus"&&(!phone||!await canTrack())){
+        await manageDevice(env.DB,uid,{op:"disconnect",id:input.id})
+        return ok({connected:false,pairing:false,paused:true})
+      }
       const result=await manageDevice(env.DB,uid,input)
       return result?ok(result):fail(403)
     }

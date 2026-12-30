@@ -1,5 +1,9 @@
 # Wayfolk architecture · Dev
 
+## Customer P0 · 30 December 2026
+
+Route watches compare digests for each available forward pair of explicitly timed stops, with the same pickup offsets used by search. One set-based write claims matches and the passenger projection rechecks availability before returning only the requested leg. Sandbox recovery uses provider read requests only. Device status joins the live segment access query, returns no point and drops pairing when maintenance is unhealthy. The emergency display uses one local browser location request with no app upload or route call.
+
 ## Search recovery and trip notices · 30 December 2026
 
 Migration 0015 adds search_draft. One explicit save replaces the account’s previous draft. Read and save verify current membership, community approval and mobile verification. Writes that revoke membership and account deletion purge drafts. Expiry is enforced on read, with scheduled, foreground and restore cleanup. Saving excludes location fixes, provider replies and consent flags. Message and voice notices use the current segment access check, existing opt-in push queue and a generic payload. Chat peeks return the newest incoming timestamp and a call flag without message text. Seen timestamps are session memory only.

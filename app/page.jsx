@@ -1341,7 +1341,7 @@ function Ride({ seen, request, r, sync, retry, offline, act, from, to, data, liv
     <>
       <BookingHeader r={r} now={now}/>
       {live&&(phase||r.status==="Pending")&&!r.finishedAt&&<>
-        {phase&&<TripHelp/>}
+        {phase&&<TripHelp key={r.id} ride={r}/>}
         <section className="wf-trip-sync" data-stale={!!sync?.failed||offline} aria-label="Booking connection">
           <span role="status">{offline?"Offline · Booking updates paused":sync?.failed?"Booking may be out of date":"Watching for booking updates"}</span>
           {sync?.at&&<small>Last checked at {new Date(sync.at).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})} IST</small>}

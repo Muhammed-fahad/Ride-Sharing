@@ -1,5 +1,9 @@
 # Architecture verification · 29 December 2026
 
+## Customer P0 · 30 December 2026
+
+route-alerts-d1 exercises pickup offsets, route redaction, reverse direction and a wrong time. settlement-d1 simulates lost provider responses on create and refund. location-d1 checks native device freshness and expiry. The browser scenario exercises emergency details with board failure, muting, local notification checks and a lost checkout response. See the corresponding Dev workflow for results.
+
 ## Search recovery and trip notices · 30 December 2026
 
 The location D1 fixture covers draft isolation, invalid pins, deletion, expiry, private peeks, opt-in push recipient selection and duplicate suppression. The browser flow exercises saved stops after reload and collapsed chat alerts. The worker test checks the My rides destination. Device results must be recorded separately.

@@ -1,5 +1,9 @@
 # Backend dependency map
 
+## Customer P0 · 30 December 2026
+
+Safety.TripHelp → device geolocation and local display. DeviceControls → browser notification list and deviceStatus → segment access. TripVoice → local microphone track enablement. Settlement → recover → provider lookup by existing reference. Route alerts → timetable offsets, segment capacity and privateBoard.
+
 ## Search recovery and trip notices · 30 December 2026
 
 SearchDraft → draftRead, draftSave, draftClear → search_draft. Repeat and return reuse the passenger segment endpoints. TripNotice and TripChat → chatPeek. Accepted messages and call invitations → queueTripNotice → trip_push. The notification link contains only a generic My rides fragment.

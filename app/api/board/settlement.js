@@ -97,7 +97,13 @@ export async function settle(env,account,input,send=fetch){
   if(!amount)return {state:"free"}
   let row=await find(db,id)
   if(row)requireMatch(row.amount===amount)
-  if(op==="status")return row?statement(db,row,driver):{state:"proposed",amount,driver}
+  // After a timeout or a reopened trip, re-read the authoritative payment.
+  // A recovery must never resend a checkout or refund request.
+  if(op==="recover"&&row&&["checking","ready","paid","refunding"].includes(row.state)){
+    const latest=await reconcile(db,row,gateway(env,send))
+    return statement(db,latest,driver)
+  }
+  if(op==="status"||op==="recover")return row?statement(db,row,driver):{state:"proposed",amount,driver}
   if(input.amount!==amount)return null
   if(op==="agree"){
     const field=driver?"driver_ok":"rider_ok"
@@ -119,7 +125,9 @@ export async function settle(env,account,input,send=fetch){
     row=await change(db,row,"checking",{link:link.id})
   }else if(op==="refund"&&driver&&row.state==="paid"){
     row=await change(db,row,"refunding")
-    await api("payments/"+row.payment+"/refund",{amount,speed:"normal"})
+    const refund=await api("payments/"+row.payment+"/refund",{amount,speed:"normal"})
+    requireMatch(refund.payment_id===row.payment&&refund.amount===amount&&refund.currency==="INR"&&
+      ["pending","processed"].includes(refund.status))
   }else if(op!=="refresh"||row.state==="proposed")return null
   return statement(db,await reconcile(db,row,api),driver)
 }

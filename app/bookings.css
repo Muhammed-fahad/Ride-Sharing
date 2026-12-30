@@ -86,3 +86,6 @@
 .wf-chat summary strong:not(:empty),.wf-trip-notice{display:inline-block;color:#08554a;background:#dcf6ed;border-radius:10px;font-size:.9rem;line-height:1.45;padding:4px 9px;overflow-wrap:anywhere}
 .wf-draft small{display:block;line-height:1.5;margin-top:6px}
 .wf-draft button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.wf-trip-help details{flex-basis:100%;overflow-wrap:anywhere}
+.wf-trip-help summary{cursor:pointer;font-weight:600;line-height:44px}
+.wf-trip-help button{min-height:44px;padding:8px 12px;background:white;color:#74313c;border-radius:10px;margin:6px 6px 0 0}

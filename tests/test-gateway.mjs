@@ -21,7 +21,8 @@ export function fixture(DB){
     if(path==="payments/pay_demo/refund"){
       assert.equal(body.amount,f.link.amount)
       f.refunds++
-      return Response.json({status:"pending"})
+      if(f.refundLost)throw Error("lost refund response")
+      return Response.json({status:"pending",payment_id:"pay_demo",amount:f.link.amount,currency:"INR"})
     }
     assert.equal(path,"payments/pay_demo")
     return Response.json({id:"pay_demo",currency:"INR",amount:f.link.amount,order_id:"order_demo",

@@ -76,6 +76,17 @@ try {
  const rows=(await db.prepare("SELECT payload FROM community_records WHERE id GLOB 'rides/*'").all()).results
  await notifyRoutes(db,rows.map(r=>JSON.parse(r.payload)),cfg)
  assert.equal(sent.length,1)
+ const slot=soon(now,80)
+ const legQuery={...query,...slot,from:"Library",to:"Station"}
+ assert.ok((await routeAlert(db,"third",{op:"routeOn",query:legQuery})).active)
+ assert.ok((await routeAlert(db,"watch2",{op:"routeOn",query:{...legQuery,...soon(now,35)}})).active)
+ assert.ok((await routeAlert(db,"watch3",{op:"routeOn",query:{...legQuery,from:"Station",to:"Library"}})).active)
+ await call("second",{...post,start:"Private origin",end:"Private destination",via:"Library",via2:"Station",
+   durationMinutes:90,viaMinutes:55,via2Minutes:70,detourMinutes:4})
+ const legMatch=await routeAlert(db,"third",status)
+ assert.deepEqual(legMatch.match,{gid:"g",start:"Library",end:"Station",...slot})
+ assert.ok((await routeAlert(db,"watch2",status)).active)
+ assert.ok((await routeAlert(db,"watch3",status)).active)
  await db.prepare("DELETE FROM community_records WHERE id='links/ownerg'").run()
  assert.equal((await routeAlert(db,"owner",status)).match,undefined)
  await routeAlert(db,"owner",{op:"routeOff"})

@@ -1,5 +1,9 @@
 # Wayfolk · 29 December 2026
 
+## Customer P0 · 30 December 2026
+
+Customer P0 changes cover intermediate pickup alerts, one-time emergency location display, microphone mute, device alert diagnostics, native pairing state and read-only checkout recovery. Owner-only Dev continues. Do not infer real driver supply, operational emergency dispatch, charged payments or device delivery from fixtures.
+
 ## Search recovery and trip notices · 30 December 2026
 
 Explore can save one private search for 30 minutes and restore its rounded public pins. Recent trips reuse pins in either direction. My rides and booking details show private chat activity. A generic notification opens My rides after verification.

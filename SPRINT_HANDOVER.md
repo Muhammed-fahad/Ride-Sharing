@@ -1,5 +1,11 @@
 # Engineering handover
 
+## Customer P0 · 30 December 2026
+
+For device sign-off, test a notification on Android and an iPhone Home Screen installation, then close the app and confirm delivery and the My rides link. The active notification check can also see other recent Wayfolk alerts. On a staging relay verify bidirectional audio, mute, hang-up and phone lock. With independent cleanup ticks verified, check fresh, stale, revoked and stopped location updates using both native apps. Use simulated coordinates and inspect the emergency link without dialling. No emergency call is part of QA.
+
+Keep live collections disabled. Require merchant onboarding, approved handling of driver payouts, reconciliation and refund operations before any live rollout. No environment promotion or invitations are implied.
+
 ## Search recovery and trip notices · 30 December 2026
 
 Keep 0015 on rollback. Check saving in one group, refreshing, restoring and deleting. Check a return trip with pins. With physical phones, verify generic alerts open My rides after sign-in, permission revocation prevents delivery and active trip indicators clear on read. Maintain owner-only access and independent cleanup gating.

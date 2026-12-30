@@ -1,5 +1,9 @@
 # Wayfolk architecture · Dev
 
+## Customer journey reliability · 30 December 2026
+
+A background or offline transition invalidates reads started before the interruption. A fresh read clears the action lock. Page restoration and network recovery request authoritative state, never a replay of a booking write. Activity-only alerts are bound to the in-memory board session and carry no trip details. Browser location still stops when hidden. Neither scheduled cleanup nor payment controls changed.
+
 ## P2 customer experience · 30 December 2026
 
 Map selection reuses PlaceSearch, the existing coarse pins and the same search form. GPS remains a separate action. The loading state suppresses old match cards. The personal shortcut reads existing account and community scoped history. No new persistence, network services, booking writes or ranking changes.

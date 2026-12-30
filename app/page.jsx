@@ -12,7 +12,7 @@ import JourneySummary from "./JourneySummary.jsx"
 import {pendingBookings,dismissBooking} from "./recovery.js"
 import {dispatchSignal,retryDelay,searchOutcome} from "./dispatch-health.js"
 import Availability from "./Availability.jsx"
-import TripAlerts from "./TripAlerts.jsx"
+import TripAlerts,{useTabAlerts} from "./TripAlerts.jsx"
 import Driver from "./Driver.jsx"
 import Mobile from "./Mobile.jsx"
 import {translate} from "./journey.js"
@@ -322,6 +322,7 @@ export default function Page() {
     member = React.useMemo(()=>current(me,idx),[me,idx]),
     list = React.useMemo(()=>groups(me),[me]);
   const groupId=member?.gid, limit=0
+  const tabAlerts=useTabAlerts(live&&!entry&&member?channel.current:null,me?.activity)
   // Only explicit public map selections travel with a stop. Never persist GPS fixes.
   const [toolsOpen,setToolsOpen]=useState(false)
   const [pins,setPins]=useState({})
@@ -573,8 +574,14 @@ export default function Page() {
       endSession()
       E("Connection lost. Go online again when connected.")
     }
+    function invalidate(){
+      generation++
+      reading=false
+      if(watching&&live)setSyncState(old=>({id:watching,failed:true,checking:true,at:old?.id===watching?old.at:null}))
+    }
     function disconnect(){
-      if(!online||networkPaused)return
+      if(!online){invalidate();return}
+      if(networkPaused)return
       generation++
       reading=false
       networkPaused=true
@@ -586,7 +593,10 @@ export default function Page() {
       offlineTimer=setTimeout(endOutage,30000)
     }
     function reconnect(){
-      if((watching||shortcut)&&!online){refresh();return}
+      if(!online){
+        if(!retrySearch||watching||mine)refresh()
+        return
+      }
       if(!networkPaused||document.hidden||!navigator.onLine)return
       clearTimeout(offlineTimer)
       if(Date.now()>=resumeBy)return endOutage()
@@ -596,7 +606,7 @@ export default function Page() {
     }
     const ctrl=new AbortController()
     async function refresh(){
-      if(document.hidden||lock.current||disposed||reading||retryTimer||networkPaused)return
+      if(document.hidden||live&&!navigator.onLine||lock.current||disposed||reading||retryTimer||networkPaused)return
       const session=generation
       let failure=0
       reading=true
@@ -628,7 +638,10 @@ export default function Page() {
             R(trip)
             setSyncState({id:watching,at:Date.now()})
           }
-          else {R(null);B("");N("This booking is no longer available.")}
+          else {
+            R(null);B("")
+            setNotice(translate(language,"This booking is no longer available. Check My rides before making another request."))
+          }
         }
         const next=groups(d.me).findIndex(g=>g.gid===member?.gid)
         if(next<0){leaveDrive();G(0);N("Membership changed. Check your community.");setSearch(false);if(!groups(d.me).length)showDir(true)}else G(next)
@@ -671,13 +684,32 @@ export default function Page() {
     const opened=performance.now()
     if(live&&watched&&channel.current&&!document.hidden&&navigator.onLine)
       void watchTrip(channel.current,watched,AbortSignal.any([ctrl.signal,stream.signal]),refresh,()=>{lastPulse=performance.now()})
+    if(watching&&live&&(syncState?.id!==watching||syncState?.checking)){
+      invalidate()
+      refresh()
+    }
     if(online&&firstRead.current){firstRead.current=false;refresh()}
     const immediate=rides.some(r=>r.mine&&r.instant&&!r.past&&!r.fullyBooked)
+    const timeSensitive=mine&&rides.some(r=>(r.mine||r.joined)&&!r.finishedAt&&
+      (r.status==="Pending"&&r.pendingUntil>Date.now()||r.parentRide&&r.status==="Confirmed"&&
+        departure(r)-Date.now()<=900000&&departure(r)+r.durationMinutes*60000>Date.now()))
     const interval=setInterval(()=>{
       const now=performance.now()
       if(watching||now-lastPulse>3500||now-opened>=17500)refresh()
-    },watching||shortcut?6000:activeQuery?.mode==="road"?30000:online||immediate?5000:prefs.save?60000:30000)
-    function resume(){if(document.hidden)stream.abort();else refresh()}
+    },watching||shortcut||timeSensitive?6000:activeQuery?.mode==="road"?30000:online||immediate?5000:prefs.save?60000:30000)
+    // A response started before suspension must never restore stale approval or pickup controls.
+    function suspend(){
+      stream.abort()
+      if(!online)invalidate()
+    }
+    function resume(){
+      if(document.hidden)return suspend()
+      if(networkPaused)return reconnect()
+      refresh()
+    }
+    function restore(e){if(e.persisted)resume()}
+    window.addEventListener("pagehide",suspend)
+    window.addEventListener("pageshow",restore)
     document.addEventListener("visibilitychange",resume)
     window.addEventListener('focus',refresh)
     window.addEventListener('storage',refresh)
@@ -690,6 +722,8 @@ export default function Page() {
       ctrl.abort()
       clearInterval(interval)
       document.removeEventListener("visibilitychange",resume)
+      window.removeEventListener("pagehide",suspend)
+      window.removeEventListener("pageshow",restore)
       window.removeEventListener("offline",disconnect)
       window.removeEventListener("online",reconnect)
       window.removeEventListener("focus",refresh)
@@ -715,7 +749,7 @@ export default function Page() {
  const hiddenMatches=search&&!mine&&!active.length&&!choices.length&&rides.some(r=>!r.mine&&!r.joined&&r.kind===tab&&departure(r)>Date.now())
  const calendarDay=when?new Date(when+'T12:00:00Z').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}):'Choose date'
   function details(r) {
-    setSyncState(null)
+    setSyncState(live?{id:r.id,failed:true,checking:true}:null)
     R({...r,query:activeQuery});
     open("ride");
   }
@@ -1265,7 +1299,7 @@ export default function Page() {
             )}
           </>
         )}
-        {mine&&!directory&&member&&live&&<TripAlerts language={language} onReview={reviewRoute} request={channel.current} activity={me.activity}/>}
+        {mine&&!directory&&member&&live&&<TripAlerts language={language} onReview={reviewRoute} request={channel.current} alerts={tabAlerts}/>}
         {(mine||directory||!member)&&me&&<>
           {live&&<SafetyCenter {...{data,act,busy}}/>}
           <Reports {...{data,act,busy,language}} details={details}/>
@@ -1375,6 +1409,7 @@ export default function Page() {
                   {tr("Notifications")}<ChevronDown size={16}/></button>}
                 {live&&me&&<button className="wf-settings-link" type="button" disabled={busy} onClick={()=>jumpToSettings("safety-settings")}>
                   {tr("Safety and driver checks")}<ChevronDown size={16}/></button>}
+                {live&&me&&<TripHelp language={language}/>}
                 {me&&<Preferences prefs={prefs} update={updatePrefs} language={language} request={live?channel.current:null}/>}
                 {me&&(!live||process.env.NODE_ENV==="development")&&<button className="wf-settings-link" type="button" onClick={()=>open("board")}>
                   {live?"Community board":"Demo board"} <ChevronDown size={16}/></button>}
@@ -1461,11 +1496,11 @@ function Ride({ autoReplace,setAutoReplace,seen, request, r, sync, retry, offlin
         <b>{tr(r.mine?"Review the trip below, then accept or decline.":"No action needed. Check My rides for a response.")}</b>
       </section>}
       {live&&(phase||r.status==="Pending")&&!r.finishedAt&&<>
-        {phase&&<TripHelp key={r.id} ride={r}/>}
+        {phase&&<TripHelp key={r.id} ride={r} language={language}/>}
         <section className="wf-trip-sync" data-stale={!!sync?.failed||offline} aria-label="Booking connection">
-          <span role="status">{tr(offline?"Offline · Booking updates paused":sync?.failed?"Booking may be out of date":"Watching for booking updates")}</span>
+          <span role="status">{tr(offline?"Offline · Booking updates paused":sync?.checking?"Checking current booking…":sync?.failed?"Booking may be out of date":"Watching for booking updates")}</span>
           {sync?.at&&<small>{tr("Last checked at")} {new Date(sync.at).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})} IST</small>}
-          {sync?.failed&&!offline&&<button className="outline" disabled={busy} onClick={retry}>{tr("Retry update")}</button>}
+          {sync?.failed&&!sync?.checking&&!offline&&<button className="outline" disabled={busy} onClick={retry}>{tr("Retry update")}</button>}
         </section>
       </>}
       {!r.finishedAt&&<StopNote ride={r}/>}
@@ -1476,7 +1511,7 @@ function Ride({ autoReplace,setAutoReplace,seen, request, r, sync, retry, offlin
         {phase.op==="board"&&<label>{tr("Pickup code")}<input inputMode="numeric" autoComplete="off" maxLength={6} value={pickupCode} onChange={e=>setPickupCode(e.target.value.replace(/\D/g,""))}/></label>}
         {phase.op==="board"&&r.codeAttempts>0&&<p role="alert">{tr("Code did not match. {n} attempts left.").replace("{n}",maxAttempts-r.codeAttempts)}</p>}
         {canReportAbsence(r,driver,now,departure(r))&&<button type="button" className="outline" disabled={busy||offline||sync?.failed} onClick={()=>{if(window.confirm(tr("Couldn’t meet? This ends the booking for both of you without boarding or a contribution.")))run("noShow")}}>{tr("Report missed pickup")}</button>}
-        {phase.op&&<button type="button" className="primary" disabled={busy||sync?.failed||(phase.op==="board"&&pickupCode.length!==6)} onClick={()=>run(phase.op)}>{tr(phase.button)}</button>}
+        {phase.op&&<button type="button" className="primary" disabled={busy||offline||sync?.failed||(phase.op==="board"&&pickupCode.length!==6)} onClick={()=>run(phase.op)}>{tr(phase.button)}</button>}
         {r.finishedAt&&!r.noShowAt&&<p>Completed at {new Date(r.finishedAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</p>}
       </section>}
       {live&&phase&&!driver&&!r.finishedAt&&!r.boardedAt&&<label className="wf-consent">
@@ -1493,7 +1528,7 @@ function Ride({ autoReplace,setAutoReplace,seen, request, r, sync, retry, offlin
       </details>}
       <StopMap ride={r}/>
       {live&&r.pins?.some(Boolean)&&(r.mine||r.status==="Confirmed")&&<StreetMap key={r.id} points={r.pins} request={request}/>}
-      {live&&!r.finishedAt&&r.status==="Confirmed"&&r.parentRide&&(r.mine||r.joined)&&<TripSharing key={"sharing-"+r.id} ride={r} request={request}/>}
+      {live&&!r.finishedAt&&r.status==="Confirmed"&&r.parentRide&&(r.mine||r.joined)&&<TripSharing key={"sharing-"+r.id} ride={r} request={request} language={language}/>}
       {live&&!r.finishedAt&&r.status==="Confirmed"&&(r.mine||r.joined)&&r.pins?.some(Boolean)&&
         <div className="wf-share"><small>Open directions while parked. Google Maps receives the selected public pin.</small>
           {r.pins.map((pin,i)=>navigationUrl(pin,r.vehicle)&&<button type="button" key={i}

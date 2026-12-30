@@ -2,6 +2,7 @@
 import React from "react"
 
 import "./safety.css"
+import {translate} from "./journey.js"
 
 const date=value=>new Date(value).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" IST"
 const submit=fn=>event=>{
@@ -63,7 +64,8 @@ export function SafetyCenter({data:{trust={}},act,busy}){
   </details>
 }
 
-export function TripHelp({ride}){
+export function TripHelp({ride,language}){
+  const t=x=>translate(language,x)
   const [fix,setFix]=React.useState(null)
   const [message,say]=React.useState("")
   const [loading,setLoading]=React.useState(false)
@@ -96,30 +98,30 @@ export function TripHelp({ride}){
       say("Location unavailable. Use a nearby landmark or street name.")
     }
     if(!navigator.geolocation)return unavailable()
-    navigator.geolocation.getCurrentPosition(({coords,timestamp})=>{
+    try{navigator.geolocation.getCurrentPosition(({coords,timestamp})=>{
       if(sequence.current!==attempt||document.hidden)return
       const age=Date.now()-timestamp
-      if(![age,coords.latitude,coords.longitude,coords.accuracy].every(Number.isFinite)||
-        age< -1000||age>15000||coords.accuracy<0)return unavailable()
+      if(!coords||![age,coords.latitude,coords.longitude,coords.accuracy].every(Number.isFinite)||
+        age< -1000||age>15000||coords.accuracy<0||Math.abs(coords.latitude)>90||Math.abs(coords.longitude)>180)return unavailable()
       setLoading(false)
       say("")
       setFix({lat:coords.latitude.toFixed(5),lng:coords.longitude.toFixed(5),accuracy:Math.ceil(coords.accuracy),timestamp})
       timer.current=setTimeout(clear,60000-Math.max(age,0))
-    },unavailable,{enableHighAccuracy:true,timeout:8000,maximumAge:0})
+    },unavailable,{enableHighAccuracy:true,timeout:8000,maximumAge:0})}catch{unavailable()}
   }
   return <div className="wf-trip-help">
-    <a href="tel:112">SOS · Dial 112 in India</a>
-    <small>Opens your dialler. Wayfolk does not monitor emergencies.</small>
+    <a href="tel:112">{t("SOS · Dial 112 in India")}</a>
+    <small>{t("Opens your dialler. Wayfolk does not monitor emergencies.")}</small>
     <details onToggle={e=>{if(!e.currentTarget.open)clear()}}>
-      <summary>Emergency details</summary>
-      <p>Planned trip · {ride.start} → {ride.end} · {ride.vehicle}</p>
-      <small>These stops are not your current location. You can check this phone’s location without sharing it with Wayfolk. It clears within a minute.</small>
+      <summary>{t("Emergency details")}</summary>
+      {ride&&<p>{t("Planned trip")} · {ride.start} → {ride.end} · {ride.vehicle}</p>}
+      <small>{ride&&t("These stops are not your current location.")} {t("Your location stays on this phone and clears within a minute.")}</small>
       <div role="status">
         {fix&&<p>Latitude {fix.lat} · Longitude {fix.lng}<br/>Reported accuracy {fix.accuracy} m · {date(fix.timestamp)}</p>}
-        {message}
+        {t(message)}
       </div>
-      <button type="button" disabled={loading} onClick={locate}>{fix?"Refresh location":"Show my location"}</button>
-      {(fix||loading)&&<button type="button" onClick={clear}>Clear location</button>}
+      <button type="button" disabled={loading} onClick={locate}>{t(fix?"Refresh location":"Show my location")}</button>
+      {(fix||loading)&&<button type="button" onClick={clear}>{t("Clear location")}</button>}
     </details>
   </div>
 }

@@ -1,5 +1,9 @@
 # Architecture verification · 29 December 2026
 
+## Customer journey reliability · 30 December 2026
+
+289 unit tests passed. Synthetic two-user browser coverage includes identity-bound tab alerts after navigation, a reconnect read, suspended and failed approval checks, explicit retry, Profile dial link, absent voice and tracking capabilities, and recovery. Test notifications, location and calls use local fixtures.
+
 ## P2 customer experience · 30 December 2026
 
 289 unit tests passed. Planner browser checks cover explicitly opening maps, returning focus, deferred tiles, stale card suppression during a delayed search and location failure. Community booking checks cover duration, editing without losing pickup, and a repeat search from Explore.

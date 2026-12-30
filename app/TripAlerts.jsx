@@ -5,9 +5,13 @@ import {PushControl} from "./DeviceControls.jsx"
 import React,{useEffect,useState} from "react"
 import {allowAlerts} from "./dispatch-health.js"
 
-export default function TripAlerts({request,activity,onReview,language}){
-  const [enabled,set]=useState(false)
+// Opt-in belongs to the authenticated tab, independent of the visible screen.
+export function useTabAlerts(request,activity){
+  const [owner,bind]=useState(null)
+  const enabled=!!request&&owner===request
+  const set=value=>bind(value?()=>request:null)
   const [message,say]=useState("")
+  useEffect(()=>{bind(null);say("")},[request])
   useEffect(()=>{
     if(!enabled)return
     const seen=new Set((activity||[]).map(x=>x.id))
@@ -38,10 +42,22 @@ export default function TripAlerts({request,activity,onReview,language}){
       }catch{ /* Retry only while the same account view stays open. */ }
       finally{busy=false}
     }
-    const timer=setInterval(poll,15000)
-    document.addEventListener("visibilitychange",poll)
-    return ()=>{ctrl.abort();clearInterval(timer);close();document.removeEventListener("visibilitychange",poll)}
+    function changed(){
+      if(window.Notification?.permission==="denied"){
+        set(false);say("Notifications blocked. Check My rides for updates.");return
+      }
+      poll()
+    }
+    const timer=setInterval(changed,15000)
+    window.addEventListener("online",changed)
+    document.addEventListener("visibilitychange",changed)
+    return ()=>{ctrl.abort();clearInterval(timer);close();window.removeEventListener("online",changed);document.removeEventListener("visibilitychange",changed)}
   },[enabled,activity,request])
+  return {enabled,set,message,say}
+}
+
+export default function TripAlerts({request,alerts,onReview,language}){
+  const {enabled,set,message,say}=alerts
   return <section id="trip-alerts" className="activity wf-notifications">
     <h2 tabIndex={-1}><Bell size={19} aria-hidden="true"/>{translate(language,"Trip alerts")}</h2>
     <div className="wf-push-settings">
@@ -53,7 +69,7 @@ export default function TripAlerts({request,activity,onReview,language}){
       const granted=await allowAlerts(window.Notification)
       set(granted);say(granted?"":"Allow notifications in a supported browser or check updates here.")
     }}/> <span>{translate(language,"Trip alerts while this tab is in the background")}</span></label>
-    <small>{message||translate(language,"Leave My rides open. Browser suspension can delay alerts. Location sharing stops when hidden.")}</small>
+    <small>{message||translate(language,"Works across screens in this tab. Browser suspension can delay alerts. Reopen My rides to check.")}</small>
     </div>
   </section>
 }

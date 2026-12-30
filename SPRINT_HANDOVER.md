@@ -1,5 +1,9 @@
 # Engineering handover
 
+## Customer journey reliability · 30 December 2026
+
+Verify two consecutive hosted cleanup ticks and expired fix removal before enabling tracking. Run the mobile pilot only with approved participants, including lock, background push, missed approval, reconnection and termination. Check translated emergency and connection copy with native speakers. Keep payment sandbox, Dev privacy and release gates unchanged.
+
 ## P2 customer experience · 30 December 2026
 
 Check one-handed stop selection on physical phones with native keyboards, including long translated names. Verify real tiles and centring separately on devices. Review the new Tamil and Kannada labels with native speakers. Keep Dev owner-only.

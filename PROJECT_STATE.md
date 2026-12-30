@@ -1,5 +1,9 @@
 # Wayfolk · 29 December 2026
 
+## Customer journey reliability · 30 December 2026
+
+Open bookings recheck on entry and on return. My rides checks pending and near-pickup trips every six seconds while visible and connected. Tab alerts stay active across screens for the opted-in authenticated session. Profile now offers emergency details even without a booking. Pickup and message shortcuts work when live location and voice are unavailable.
+
 ## P2 customer experience · 30 December 2026
 
 Explore opens the map above the planner on request. Review stops returns to the populated form. Data saver defers tiles until an extra tap. Returning members can repeat or reverse the last completed trip in this community when suggestions are enabled. Ride cards group the cost, seats, duration and timetable.

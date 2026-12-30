@@ -391,3 +391,9 @@ main.wrap .wf-edit-search{
   #wf-location .wf-street{padding:8px}
   #wf-location .wf-options button{padding-inline:8px}
 }
+
+.wf-share.wf-contact-options button{background:var(--link-soft);color:var(--link);border:1px solid var(--line);justify-content:center;line-height:1.4}
+.wf-share.wf-contact-options button.outline{background:transparent;color:var(--sub)}
+.wf-settings .wf-trip-help{margin:12px 0;overflow-wrap:anywhere}
+.wf-settings .wf-trip-help summary{line-height:1.5;padding-block:12px}
+.wf-pickup,.wf-chat{scroll-margin-top:12px}

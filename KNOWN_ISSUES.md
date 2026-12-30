@@ -1,5 +1,9 @@
 # Release risks
 
+## Customer journey reliability · 30 December 2026
+
+The hosted trip_cleanup table was empty at the v36 preflight. No live GPS release, monitored emergency service, production checkout, or live voice relay is provided by this change. Browser alerts depend on browser execution and expire with the tab session. Real lock-screen and push behavior still need physical evidence. Profile emergency details require a loaded signed-in app, but no longer require an open booking.
+
 ## P2 customer experience · 30 December 2026
 
 The on-device map and keyboard experience still needs physical testing. Browser checks intercept external tile requests and simulate both working and unavailable location services. Some optional map controls remain in English.

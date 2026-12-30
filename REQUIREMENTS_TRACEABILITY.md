@@ -1,5 +1,15 @@
 # Wayfolk acceptance matrix
 
+## Customer journey reliability · 30 December 2026
+
+| Customer risk | Safeguard | Evidence and remaining checks |
+| --- | --- | --- |
+| Stale approval or boarding | Lock on interruption and recheck on return | community-booking browser simulates suspension, 503 and retry |
+| Lost alerts | Opt-in follows the tab across screens and checks on reconnect | Synthetic hidden notification has generic text. Physical closed-app delivery pending |
+| No live GPS or call | Pickup update and trip chat links, call fallback | Simulated outage and recheck. Scheduled cleanup and live relay still required |
+| Emergency without booking | Profile dial link and optional local coordinates | Browser checks the link without placing a call. No monitored dispatch |
+| Money or duplicate booking | Preserve sandbox and check existing booking receipts | Synthetic lost response and single pending booking. No live settlement |
+
 ## P2 customer experience · 30 December 2026
 
 | P2 opportunity | Customer change | Evidence |

@@ -1,5 +1,9 @@
 # Backend dependency map
 
+## Customer journey reliability · 30 December 2026
+
+page.jsx manages booking freshness and invokes useTabAlerts from TripAlerts. TripHelp in Safety supports either a loaded booking or Profile. TripSharing links to the mounted pickup and chat controls. TripVoice offers a message fallback. The existing board, chat, verification and map capability checks remain authoritative.
+
 ## P2 customer experience · 30 December 2026
 
 page.jsx owns map visibility, focus restoration, loading and the return search. StreetMap.jsx defers tiles in Data saver and uses a single set of address controls on Explore. Premium.jsx and journey.js provide the preference label. MatchCard.jsx consumes the projected leg. theme.css defines spacing, type, transitions and reduced motion.

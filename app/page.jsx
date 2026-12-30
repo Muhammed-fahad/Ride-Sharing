@@ -1,168 +1,43 @@
-"use client";
-import {soon,pickupWindowOpen} from "./schedule.js"
+"use client"
+import {soon, pickupWindowOpen} from "./schedule.js"
 import {coarsePoint} from "./geo.js"
-import {SafetyCenter,SafetyRide,TripHelp,DeleteAccount} from "./Safety.jsx"
-import {restoreDemoPins} from "./demo-pins.js"
+import {SafetyCenter, TripHelp, DeleteAccount} from "./Safety.jsx"
 import {routeSuggestion} from "./stop-input.js"
 import {pickupLandmarks} from "./landmarks.js"
-import {OnlinePlaces,RouteGuide} from "./RouteGuide.jsx"
+import {OnlinePlaces, RouteGuide} from "./RouteGuide.jsx"
 import {driveQuote} from "./contribution.js"
 import StopInput from "./StopInput.jsx"
-import JourneySummary from "./JourneySummary.jsx"
-import {pendingBookings,dismissBooking} from "./recovery.js"
-import {dispatchSignal,retryDelay,searchOutcome} from "./dispatch-health.js"
+import {pendingBookings, dismissBooking} from "./recovery.js"
+import {searchOutcome} from "./dispatch-health.js"
 import Availability from "./Availability.jsx"
 import {PushControl} from "./DeviceControls.jsx"
-import TripAlerts,{useTabAlerts,usePostMatches,MatchAlerts} from "./TripAlerts.jsx"
+import TripAlerts, {useTabAlerts, usePostMatches, MatchAlerts} from "./TripAlerts.jsx"
 import Driver from "./Driver.jsx"
 import Mobile from "./Mobile.jsx"
 import {translate} from "./journey.js"
-import RoadEstimate from "./RoadEstimate.jsx"
-import {StreetMap,PlaceSearch} from "./StreetMap.jsx"
-import {navigationUrl} from "./maps-client.js"
-import {progress,progressOps,canReportAbsence,pickupDeadline,maxAttempts} from "./trip-progress.js"
-import TripSharing from "./TripSharing.jsx"
-import StopMap from "./StopMap.jsx"
+import {PlaceSearch} from "./StreetMap.jsx"
+import {progressOps} from "./trip-progress.js"
 import {privateView as view, privateUpdate as update} from "./private-board.js"
-import { ReportRide, Reports } from "./Reports.jsx"
-import { stopTime } from "./timetable.js"
+import {Reports} from "./Reports.jsx"
 import {ResumeTrip} from "./ResumeTrip.jsx"
-import {nextTrip} from "./next-trip.js"
-import {watchTrip} from "./trip-watch.js"
 import {boardSession} from "./board-session.js"
-import { sendBoard } from "./board-client.js"
-
+import {sendBoard} from "./board-client.js"
 import {isDriver} from "./booking-status.js"
-import {Favourites,History,Preferences,ThemePicker,usePreferences,pulse} from "./Premium.jsx"
+import {Favourites, History, Preferences, ThemePicker, usePreferences, pulse} from "./Premium.jsx"
 import {SearchDraft} from "./SearchDraft.jsx"
-import {TripChat} from "./TripChat.jsx"
-import {ReplacementPreview,TripSummary,MyTrips,BookingHeader,PickupUpdates,EndBooking} from "./Bookings.jsx"
-import MatchCard,{detourText} from "./MatchCard.jsx"
-import {adjacentWindows,comparePickup} from "./match-order.js"
+import {ReplacementPreview, MyTrips} from "./Bookings.jsx"
+import MatchCard from "./MatchCard.jsx"
+import {adjacentWindows, comparePickup} from "./match-order.js"
 import {discover} from "./feed.js"
-import Directory from "./Directory.jsx";
-import { init } from "./directory.js";
-
+import Directory from "./Directory.jsx"
 import RideEditor from "./RideEditor.jsx"
-import React, { useState, useEffect, useRef } from "react";
-import {
-  Bell,Compass,SlidersHorizontal,MessageSquarePlus,
-  CarFront,
-  Users,
-  MapPin,
-  Plus,
-  Search,
-  ArrowLeftRight,
-  CalendarDays,
-  X,
-  ChevronDown,
-  Route,
-  MapPinned,
-  RefreshCw,
-} from "lucide-react";
-import {
-  holdExpired, HOLD_MINUTES, departure,
-
-  day,
-  hubs,
-
-  places,
-  groups,
-  current,
-  examples,
-
-
-  key,
-} from "./model.js";
-function LanguagePicker({language,onChange}){
-  return <select aria-label="Language" value={language} onChange={e=>onChange(e.target.value)}>
-    <option value="en">English</option><option value="ta">தமிழ்</option><option value="kn">ಕನ್ನಡ</option>
-  </select>
-}
-
-function MainNav({language,current,member,count,navigate,compose}){
-  const items=member?[["Explore",Compass],["My rides",CarFront],["Post ride",Plus],["Drive",Route],["Directory",Users]]:[["Directory",Users]]
-  return <nav className="wf-nav" lang={language} aria-label="Wayfolk">
-    {items.map(([name,Icon])=>{
-      const post=name==="Post ride",active=current===name
-      return <button type="button" key={name} aria-current={active?"page":undefined}
-        aria-haspopup={post?"dialog":undefined}
-        aria-description={name==="My rides"&&count>0?count+" ride updates":undefined} className={post?"post-mobile":active?"on":""}
-        onClick={post?compose:()=>navigate(name)}>
-        <span className="wf-nav-symbol"><Icon size={20} aria-hidden="true"/>
-          {name==="My rides"&&count>0&&<span className="wf-updates-count" aria-hidden="true">{count}</span>}
-        </span>
-        <span className="wf-nav-label">{translate(language,name)}</span>
-      </button>
-    })}
-  </nav>
-}
-const start = places[0],
-  end = places[5];
-function seed() {
-  let users = {},
-    rides = [];
-  [
-    "Fahad M",
-    "Aarav Rao",
-    "Nisha K",
-    "Vikram S",
-    "Ananya Paul",
-    "Dev Menon",
-    "Riya Shah",
-  ].forEach((name, i) => {
-    let p = (users[i] = {
-      name,
-      co: ["BSH", "BSH", "Orbit", "Nova", "Sora", "BSH", "Nova"][i],
-      hub: [0, 0, 0, 1, 2, 0, 1][i],
-    });
-    if (i)
-      rides.push({
-        id: String(i),
-        pins: i===3?[[.018,.01],[.002,.001],[.024,.015]]:[[.002*i,.001*i],[.012,.016]],
-        owner: String(i),
-        p,
-        kind: i < 5 ? "offer" : "request",
-        vehicle: i === 2 ? "Bike" : "Car",
-        start,
-        end: i === 3 ? "Bellandur" : end,
-        via: i === 3 ? end : "",
-        ...(i===3 ? {viaMinutes:20,detourMinutes:5} : {}),
-        time: ["", "18:05", "18:15", "18:30", "18:45", "18:10", "18:35"][i],
-        date: day(1),
-        cost: [0, 45, 30, 50, 40, 50, 45][i],
-        limit: 0,
-        point: "Main gate, visitor pickup",
-      });
-  });
-  for (let i = 0; i < 7; i++) {
-    let u = users[i];
-    users[i] = { name: u.name, groups: [...groups(u), ...examples.slice(1)] };
-  }
-  examples.slice(1).forEach((g, k) => {
-    for (let j = 1; j <= 3; j++) {
-      let owner = String(k + j),
-        p = current(users[owner], k + 1);
-      rides.push({
-        ...rides[j - 1],
-        id: "example" + k + j,
-        pins: j===1?[[.012,.008],[.004,.003],[.019,.01]]:[[.015,.01],[.02,.016]],
-        owner,
-        p,
-        start: g.co,
-        via: j === 1 ? end : "",
-        viaMinutes: j===1 ? 25 : undefined, detourMinutes: j===1 ? 10 : undefined,
-        end: j === 1 ? "Bellandur" : end,
-        kind: j === 3 ? "request" : "offer",
-        limit: 0,
-        point: "Main gate, public pickup zone",
-      });
-    }
-  });
-  let board = { users, rides };
-  init(board, true);
-  return board;
-}
+import React, {useState, useEffect, useRef} from "react"
+import {Bell, SlidersHorizontal, MessageSquarePlus, CarFront, Users, MapPin, Plus, Search, ArrowLeftRight, CalendarDays, X, ChevronDown, Route, MapPinned, RefreshCw} from "lucide-react"
+import {departure, day, hubs, places, groups, current, key} from "./model.js"
+import Ride from "./RideDetails.jsx"
+import {LanguagePicker,MainNav} from "./AppNavigation.jsx"
+import {demo,demoReviewer,start,end} from "./demo-board.js"
+import {useTripSync} from "./useTripSync.js"
 const time = (t) =>
   (+t.slice(0, 2) % 12 || 12) +
   t.slice(2) +
@@ -189,21 +64,6 @@ const opts = (items) =>
       {x}
     </option>
   ));
-const demoReviewer = id => ["0","5","6"].includes(id)
-function demo() {
-  let s = JSON.parse(localStorage.getItem("wayfolk-v1") || "null") || seed();
-  if (!s.users[0].groups) {
-    for (let u of Object.values(s.users))
-      u.groups = [...groups(u), ...examples.slice(1)];
-    s.rides.push(...seed().rides.filter((r) => r.id.startsWith("example")));
-  }
-  init(s, true);
-  s.rides=s.rides.map(ride=>restoreDemoPins(ride,start,end))
-  for (let r of s.rides)
-    if ((r.id.length === 1 || r.id.startsWith("example")) && !r.status)
-      r.date = day(1);
-  return s;
-}
 export default function Page() {
   const [pending,setPending]=useState([])
   const [autoReplace,setAutoReplace]=useState(false)
@@ -553,185 +413,7 @@ export default function Page() {
       return () => clearTimeout(t);
     }
   }, [msg]);
-  const [syncState,setSyncState]=useState(null)
-  const refreshTrip=useRef(null)
-  const watching=modal==="ride"&&selected&&!selected.finishedAt&&(selected.status==="Pending"||selected.parentRide&&selected.status==="Confirmed")?selected.id:null
-  useEffect(()=>{
-    if(!live||entry)return
-    try{
-      if(watching&&selected?.parentRide&&(selected.mine||selected.joined))sessionStorage.setItem("wf-open-trip",watching)
-      else sessionStorage.removeItem("wf-open-trip")
-    }catch{}
-  },[live,entry,watching,selected?.id])
-  const authLost=React.useEffectEvent(requireMobile)
-  const leaveDrive=React.useEffectEvent(exitDrive)
-  const endSession=React.useEffectEvent(()=>setOnline(false))
-  useEffect(()=>{
-    if(entry||(modal&&!watching)||busy||!me)return
-    let disposed=false,reading=false,retryTimer,attempt=0,offlineTimer
-    let networkPaused=false,generation=0,resumeBy=0
-    function endOutage(){
-      if(disposed||!networkPaused)return
-      dispatchSignal("stopped")
-      endSession()
-      E("Connection lost. Go online again when connected.")
-    }
-    function invalidate(){
-      generation++
-      reading=false
-      if(watching&&live)setSyncState(old=>({id:watching,failed:true,checking:true,at:old?.id===watching?old.at:null}))
-    }
-    function disconnect(){
-      if(!online){invalidate();return}
-      if(networkPaused)return
-      generation++
-      reading=false
-      networkPaused=true
-      clearTimeout(retryTimer)
-      retryTimer=undefined
-      setChecking("offline")
-      dispatchSignal("offline")
-      resumeBy=Date.now()+30000
-      offlineTimer=setTimeout(endOutage,30000)
-    }
-    function reconnect(){
-      if(!online){
-        if(!retrySearch||watching||mine)refresh()
-        return
-      }
-      if(!networkPaused||document.hidden||!navigator.onLine)return
-      clearTimeout(offlineTimer)
-      if(Date.now()>=resumeBy)return endOutage()
-      networkPaused=false
-      setChecking("retry")
-      refresh()
-    }
-    const ctrl=new AbortController()
-    async function refresh(){
-      if(document.hidden||live&&!navigator.onLine||lock.current||disposed||reading||retryTimer||networkPaused)return
-      const session=generation
-      let failure=0
-      reading=true
-      try{
-        let d
-        if(live){
-          const res=await channel.current('/api/board',{method:'POST',headers:{'Content-Type':'application/json','x-wayfolk':'1'},body:JSON.stringify({op:"read",query:activeQuery}),signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(12000)])})
-          if(disposed||session!==generation)return
-          if(res.status===401||res.status===403){
-            if(online)dispatchSignal("access_lost")
-            return authLost()
-          }
-          failure=res.ok?400:res.status
-          if(!res.ok)throw Error()
-          d=await res.json()
-        }else d=view(demo(),id,id==='0',demoReviewer(id),activeQuery)
-        if(disposed||lock.current||session!==generation)return
-        const lost=rides.find(r=>r.parentRide&&r.status==="Confirmed"&&!r.finishedAt&&!r.boardedAt&&!isDriver(r)&&
-          r.p.gid===member?.gid&&groups(d.me).some(g=>g.gid===r.p.gid)&&
-          !d.rides.some(x=>x.id===r.id)&&departure(r)+r.durationMinutes*60000>Date.now())
-        if(lost){
-          setReplacement({gid:lost.p.gid,start:lost.start,end:lost.end,date:lost.date,time:lost.time,previous:lost.parentRide,seats:lost.seats,automatic:lost.id})
-          if(watching===lost.id||autoReplace===lost.id&&!modal&&!drive&&!directory&&!activeQuery)M(true)
-          N("Your ride is no longer available. Check My rides for alternatives.")
-        }
-        if(watching){
-          const trip=d.rides.find(r=>r.id===watching&&["Pending","Confirmed"].includes(r.status))
-          if(trip){
-            R(trip)
-            setSyncState({id:watching,at:Date.now()})
-          }
-          else {
-            R(null);B("")
-            setNotice(translate(language,"This booking is no longer available. Check My rides before making another request."))
-          }
-        }
-        const next=groups(d.me).findIndex(g=>g.gid===member?.gid)
-        if(next<0){leaveDrive();G(0);N("Membership changed. Check your community.");setSearch(false);if(!groups(d.me).length)showDir(true)}else G(next)
-        D(d)
-        E(previous=>previous==="Could not refresh. Check your connection and refresh again."?"":previous)
-        if(online){
-          if(attempt||generation)dispatchSignal("recovered")
-          setChecking(false)
-        }
-      }catch{
-        if(!disposed&&session===generation){
-          if(watching){
-            setSyncState(old=>({id:watching,failed:true,at:old?.id===watching?old.at:null}))
-            return
-          }
-          if(online){
-            const delay=retryDelay(++attempt,failure)
-            if(delay!==null){
-              dispatchSignal("retry")
-              setChecking("retry")
-              retryTimer=setTimeout(()=>{retryTimer=undefined;refresh()},delay)
-              return
-            }
-            dispatchSignal("stopped")
-            endSession()
-          }
-          E('Could not refresh. Check your connection and refresh again.')
-        }
-      }finally{if(session===generation)reading=false}
-    }
-    const deadline=Math.min(...rides.filter(r=>!r.past && r.status==="Pending").map(r=>r.pendingUntil))
-    const expiry=Number.isFinite(deadline) && deadline>Date.now() && setTimeout(refresh,Math.min(2147483647,Math.max(100,deadline-Date.now()+100)))
-    window.addEventListener("offline",disconnect)
-    window.addEventListener("online",reconnect)
-    if(watching)refreshTrip.current=refresh
-    const shortcut=live&&!modal&&!drive&&!mine&&!directory&&!activeQuery&&nextTrip(rides,member?.gid,Date.now())
-    const watched=watching?selected:shortcut&&rides.find(r=>r.id===shortcut.id)
-    const stream=new AbortController()
-    let lastPulse=-Infinity
-    const opened=performance.now()
-    if(live&&watched&&channel.current&&!document.hidden&&navigator.onLine)
-      void watchTrip(channel.current,watched,AbortSignal.any([ctrl.signal,stream.signal]),refresh,()=>{lastPulse=performance.now()})
-    if(watching&&live&&(syncState?.id!==watching||syncState?.checking)){
-      invalidate()
-      refresh()
-    }
-    if(online&&firstRead.current){firstRead.current=false;refresh()}
-    const immediate=rides.some(r=>r.mine&&r.instant&&!r.past&&!r.fullyBooked)
-    const timeSensitive=mine&&rides.some(r=>(r.mine||r.joined)&&!r.finishedAt&&
-      (r.status==="Pending"&&r.pendingUntil>Date.now()||r.parentRide&&r.status==="Confirmed"&&
-        departure(r)-Date.now()<=900000&&departure(r)+r.durationMinutes*60000>Date.now()))
-    const interval=setInterval(()=>{
-      const now=performance.now()
-      if(watching||now-lastPulse>3500||now-opened>=17500)refresh()
-    },watching||shortcut||timeSensitive?6000:activeQuery?.mode==="road"?30000:online||immediate?5000:prefs.save?60000:30000)
-    // A response started before suspension must never restore stale approval or pickup controls.
-    function suspend(){
-      stream.abort()
-      if(!online)invalidate()
-    }
-    function resume(){
-      if(document.hidden)return suspend()
-      if(networkPaused)return reconnect()
-      refresh()
-    }
-    function restore(e){if(e.persisted)resume()}
-    window.addEventListener("pagehide",suspend)
-    window.addEventListener("pageshow",restore)
-    document.addEventListener("visibilitychange",resume)
-    window.addEventListener('focus',refresh)
-    window.addEventListener('storage',refresh)
-    return ()=>{
-      disposed=true
-      if(refreshTrip.current===refresh)refreshTrip.current=null
-      clearTimeout(offlineTimer)
-      clearTimeout(retryTimer)
-      clearTimeout(expiry)
-      ctrl.abort()
-      clearInterval(interval)
-      document.removeEventListener("visibilitychange",resume)
-      window.removeEventListener("pagehide",suspend)
-      window.removeEventListener("pageshow",restore)
-      window.removeEventListener("offline",disconnect)
-      window.removeEventListener("online",reconnect)
-      window.removeEventListener("focus",refresh)
-      window.removeEventListener("storage",refresh)
-    }
-  },[prefs.save,entry,live,id,modal,watching,busy,member?.gid,me,rides,online,activeQuery,drive,mine,directory,autoReplace])
+  const {syncState,setSyncState,refreshTrip,watching}=useTripSync({modal,selected,live,entry,requireMobile,exitDrive,setOnline,busy,me,E,online,setChecking,retrySearch,mine,lock,channel,activeQuery,id,rides,member,setReplacement,autoReplace,drive,directory,M,N,R,B,setNotice,language,G,setSearch,showDir,D,firstRead,prefs})
   function post(k){
     exitDrive()
     K(k)
@@ -1444,153 +1126,6 @@ export default function Page() {
           {msg}
         </div>
       )}
-    </>
-  );
-}
-function StopNote({ride:r}) {
-  if(!r.via) return detourText(r)?<small className="stop-note">{detourText(r)}</small>:null
-  const pickup=r.from||r.pickup||r.start
-  const estimate=stopTime(r,pickup)
-  return <small className="stop-note">
-    {pickup!==r.start && (estimate ? "Est. pickup at "+pickup+" · "+estimate+" · " : "Confirm pickup time with the driver · ")}
-    {r.detourMinutes==null?"Detour unknown":r.detourMinutes===0?"No detour":r.detourMinutes+" extra min included"}
-  </small>
-}
-function Ride({ autoReplace,setAutoReplace,seen, request, r, sync, retry, offline, act, from, to, data, live, busy, language }) {
-
-  const [now,setNow]=useState(Date.now)
-  const tr=x=>translate(language,x)
-  const [responseVehicle,setResponseVehicle]=useState(r.query?.vehicle==="Bike"?"Bike":"Car")
-  const [seats,setSeats]=useState(1)
-  const [pickupCode,setPickupCode]=useState("")
-  const driver=isDriver(r)
-  const phase=progress(r,driver,now,departure(r))
-  const nearbyReview=r.query?.mode==="nearby"&&!r.joined&&!r.mine
-  const areaExpired=nearbyReview&&now-r.query.fixAt>=45000
-  const needsTimer=!!phase&&!r.finishedAt||r.status==="Pending"||nearbyReview&&!areaExpired
-  useEffect(()=>{
-    if(!needsTimer)return
-    const tick=setInterval(()=>setNow(Date.now()),nearbyReview||r.status==="Pending"?1000:5000)
-    return ()=>clearInterval(tick)
-  },[r.id,needsTimer,nearbyReview,r.status])
-  const [elapsed, setElapsed] = useState(false)
-  useEffect(() => {
-    if (r.past) return
-    const deadline = r.status==="Pending"?r.pendingUntil:departure(r)
-    setElapsed(false)
-    function checkTime() {
-      if (Date.now() >= deadline) setElapsed(true)
-    }
-    const timer = setInterval(checkTime, 1000)
-    checkTime()
-    return () => clearInterval(timer)
-  }, [r])
-  if (!r.past && r.status!=="Confirmed" && (elapsed || holdExpired(r))) return <>
-    <h2>{tr(r.status==="Pending" ? "Approval window ended" : "Departure time reached")}</h2>
-    <p>{tr("Refresh to see the latest booking status.")}</p>
-    <button className="primary" onClick={()=>act({op:"read"})}>{tr("Refresh board")}</button>
-  </>
-  function run(op) {
-    if(op==="board")setPickupCode("")
-    act(
-      { op, id: r.id, from, to, revision:r.revision, ...(op==="join"?{seats,vehicle:responseVehicle}:{}), ...(op==="board"?{pickupCode}:{}) },
-      tr(op==="noShow"?"Pickup missed · No contribution due":op === "join" ? "Sent for approval · Check My rides" : op==="approve"?"Booking approved · Check My rides":op==="leave"?(r.joined?"Withdrawal recorded":"Response declined"):op==="cancel"?(r.parentRide?"Booking cancelled":"Listing closed"):"Ride updated"),
-    );
-  }
-  return (
-    <>
-      <BookingHeader language={language} r={r} now={now}/>
-      {r.status==="Pending" && <section className="wf-approval wf-countdown" data-urgent={r.pendingUntil-now<=120000} lang={language}>
-        <b>{translate(language,r.mine?"Your approval is needed":driver?"Waiting for the passenger":"Waiting for the driver")}</b>
-        {r.pendingUntil-now<=120000&&<strong role="status">{translate(language,"Approval window closing soon")}</strong>}
-        <span role="timer" aria-live="off">{tr("{m} min {s} s left").replace("{m}",Math.max(0,Math.floor((r.pendingUntil-now)/60000))).replace("{s}",Math.max(0,Math.floor((r.pendingUntil-now)/1000)%60))}</span>
-        <progress max={HOLD_MINUTES*60000} value={Math.max(0,r.pendingUntil-now)} aria-label={tr("Time left for approval")}/>
-        <small>{tr("Awaiting approval until")} {new Date(r.pendingUntil).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})} IST. {tr("No seat is reserved until approval.")}</small>
-        <b>{tr(r.mine?"Review the trip below, then accept or decline.":"No action needed. Check My rides for a response.")}</b>
-      </section>}
-      {live&&(phase||r.status==="Pending")&&!r.finishedAt&&<>
-        {phase&&<TripHelp key={r.id} ride={r} language={language}/>}
-        <section className="wf-trip-sync" data-stale={!!sync?.failed||offline} aria-label="Booking connection">
-          <span role="status">{tr(offline?"Offline · Booking updates paused":sync?.checking?"Checking current booking…":sync?.failed?"Booking may be out of date":"Watching for booking updates")}</span>
-          {sync?.at&&<small>{tr("Last checked at")} {new Date(sync.at).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})} IST</small>}
-          {sync?.failed&&!sync?.checking&&!offline&&<button className="outline" disabled={busy} onClick={retry}>{tr("Retry update")}</button>}
-        </section>
-      </>}
-      {!r.finishedAt&&<StopNote ride={r}/>}
-      {phase&&<section className="wf-progress" lang={language} aria-label="Trip progress">
-        <strong lang={language} role="status">{translate(language,phase.label)}</strong>
-        {phase.hint&&<p>{tr(phase.hint)}</p>}
-        {driver&&!sync?.failed&&(!live||!offline)&&phase.label==="At pickup"&&r.pickupCode&&<p>{tr("Pickup code")} <strong data-testid="pickup-code">{r.pickupCode}</strong> · {tr("valid until")} {new Date(pickupDeadline(r,departure(r))).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})} IST</p>}
-        {phase.op==="board"&&<label>{tr("Pickup code")}<input inputMode="numeric" autoComplete="off" maxLength={6} value={pickupCode} onChange={e=>setPickupCode(e.target.value.replace(/\D/g,""))}/></label>}
-        {phase.op==="board"&&r.codeAttempts>0&&<p role="alert">{tr("Code did not match. {n} attempts left.").replace("{n}",maxAttempts-r.codeAttempts)}</p>}
-        {canReportAbsence(r,driver,now,departure(r))&&<button type="button" className="outline" disabled={busy||offline||sync?.failed} onClick={()=>{if(window.confirm(tr("Couldn’t meet? This ends the booking for both of you without boarding or a contribution.")))run("noShow")}}>{tr("Report missed pickup")}</button>}
-        {phase.op&&<button type="button" className="primary" disabled={busy||offline||sync?.failed||(phase.op==="board"&&pickupCode.length!==6)} onClick={()=>run(phase.op)}>{tr(phase.button)}</button>}
-        {r.finishedAt&&!r.noShowAt&&<p>Completed at {new Date(r.finishedAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</p>}
-      </section>}
-      {live&&phase&&!driver&&!r.finishedAt&&!r.boardedAt&&<label className="wf-consent">
-        <input type="checkbox" checked={autoReplace===r.id} onChange={e=>setAutoReplace(e.target.checked?r.id:false)}/>
-        {translate(language,"Search for replacements if my ride disappears. Never book automatically.")}
-      </label>}
-      {live&&<PickupUpdates {...{r,data,act,language}} busy={busy||offline||sync?.failed}/>}
-      {live&&r.status==="Confirmed"&&r.parentRide&&!r.finishedAt&&now>=departure(r)-900000&&now<departure(r)+r.durationMinutes*60000&&
-        <TripChat key={r.id} {...{request,driver,language,seen}} id={r.id} offline={offline||sync?.failed}/>}
-      {r.finishedAt?<TripSummary ride={r} language={language}/>:<>
-      <JourneySummary language={language} ride={r} from={r.from||from} to={r.to||to}/>
-      {r.via&&<details><summary>Intermediate stops</summary>
-        {[r.via,r.via2].filter(Boolean).map(stop=><p key={stop}>{stop} · {stopTime(r,stop)||"Time unconfirmed"}</p>)}
-      </details>}
-      <StopMap ride={r}/>
-      {live&&r.pins?.some(Boolean)&&(r.mine||r.status==="Confirmed")&&<StreetMap key={r.id} points={r.pins} request={request}/>}
-      {live&&!r.finishedAt&&r.status==="Confirmed"&&r.parentRide&&(r.mine||r.joined)&&<TripSharing key={"sharing-"+r.id} ride={r} request={request} language={language}/>}
-      {live&&!r.finishedAt&&r.status==="Confirmed"&&(r.mine||r.joined)&&r.pins?.some(Boolean)&&
-        <div className="wf-share"><small>Open directions while parked. Google Maps receives the selected public pin.</small>
-          {r.pins.map((pin,i)=>navigationUrl(pin,r.vehicle)&&<button type="button" key={i}
-            onClick={()=>window.open(navigationUrl(pin,r.vehicle),"_blank","noopener,noreferrer")}>
-            Directions to {i===0?"pickup":i===r.pins.length-1?"destination":"stop "+i}</button>)}
-        </div>}
-      {r.kind==="offer" && <RoadEstimate ride={r} live={live}/>}
-      <dl className="facts">
-        {r.mine&&!r.parentRide&&<div><dt>{tr("Meeting point")}</dt><dd>{r.point}</dd></div>}
-        <div><dt>{tr("Visible to")}</dt><dd>{r.p.co} {tr("only")}</dd></div>
-      </dl>
-      {r.seats&&r.kind==="offer"&&<p>{r.seats} {tr(r.seats>1?"passenger seats":"passenger seat")} · ₹{r.cost*r.seats} {tr("total")}</p>}
-      {!r.mine&&!r.joined&&<small>{tr("Wayfolk charges no fees or cancellation penalty. Agree on any shared cost before travelling.")}</small>}
-      {r.capacity>1&&<p>{r.capacity} {tr("passenger seats per leg")}</p>}
-      {r.boardedAt?null:r.past||elapsed?(phase?null:<p>{tr("Departure time has passed. This record is read-only.")}</p>):<>
-      {!r.mine && !r.joined && (
-        <>
-          <div className="journey-check">
-            <b>{tr(r.kind==="offer"?"Your pickup":"Passenger pickup")}</b>
-            <div>{from} → {to}</div>
-            <small>{from===r.start?r.point||tr("Shared after approval"):tr("Intermediate stop · Confirm the meeting point before travel.")} · {stopTime(r,from)||tr("Time to be confirmed")}</small>
-          </div>
-          {r.available>1&&<label>{tr("Seats to reserve")}<select value={seats} onChange={e=>setSeats(+e.target.value)}>
-            {Array.from({length:r.available},(_,i)=><option key={i}>{i+1}</option>)}</select>
-            <small>₹{r.cost} {tr("per seat")} · ₹{r.cost*seats} {tr("total")}. {tr("One pickup code covers your party.")}</small></label>}
-          <div className="wf-approval">
-            <b>{r.kind==="offer"?seats+" "+tr(seats===1?"seat":"seats")+" · ₹"+(r.cost*seats)+" "+tr("requested"):tr("Passenger budget")+" · ₹"+r.cost}</b>
-            <small>{r.kind==="offer"?"₹"+r.cost+" × "+seats+" + ₹0 = ₹"+(r.cost*seats):"₹"+r.cost+" + ₹0 = ₹"+r.cost} · {translate(language,"No platform or cancellation fee. Nothing to pay now.")}</small>
-            <span>{translate(language,r.kind==="offer"?"The driver must approve before your trip is confirmed.":"The passenger must approve before your trip is confirmed.")}</span>
-            <small>{tr("Pending for up to {n} minutes. Approval shares names and pickup details and closes conflicting trips. Check My rides for updates.").replace("{n}",HOLD_MINUTES)}</small>
-          </div>
-          {r.vehicle==="Either"&&<label>Reviewed vehicle<select disabled={!!r.query?.vehicle} value={responseVehicle} onChange={e=>setResponseVehicle(e.target.value)}><option>Car</option><option>Bike</option></select></label>}
-          {areaExpired&&<p role="status">Location expired. Close this request and go online in Drive for a fresh match.</p>}
-          <button className="primary" disabled={busy||areaExpired||offline} onClick={() => run("join")}>
-            {translate(language,r.kind === "offer" ? "Request seat" : "Offer a lift")}
-          </button>
-        </>
-      )}
-      {r.mine && r.status === "Pending" && <small>{tr("Confirming closes overlapping posts and responses for both people.")}</small>}
-      {r.mine && r.status === "Pending" && (
-        <button title="Confirm this trip for both people" disabled={busy||sync?.failed||(live&&offline)} className="primary" onClick={() => run("approve")}>
-          {tr("Accept response")}
-        </button>
-      )}
-      {(r.joined||r.mine)&&<EndBooking language={language} key={r.status+"-"+r.revision} r={r} run={run} busy={busy||!!sync?.failed}/>}
-      </>}
-      </>}
-      <ReportRide language={language} key={"report-"+r.id} ride={r} {...{data,act,live,busy,request}}/>
-      {live&&<SafetyRide {...{data,r,act,busy}}/>}
     </>
   );
 }

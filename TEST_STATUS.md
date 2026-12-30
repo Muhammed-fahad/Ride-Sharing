@@ -1,5 +1,9 @@
 # Architecture verification · 29 December 2026
 
+## Booking and match delivery refactor · 30 December 2026
+
+292 unit tests passed locally. Domain tests exercise expired approval, overlapping and adjacent legs, withdrawal and HTTP version negotiation. Query plans verify indexed lookups of both immediate and recovery jobs. Local D1 fault injection interrupts acknowledgement, checks rollback of watch and device writes, then races two workers and observes one queued notification. Synthetic timing includes local database overhead and excludes real device transport.
+
 ## Driver and passenger match alerts · 30 December 2026
 
 289 unit tests passed. route-alerts-d1 checks both posting orders, matching explicit watches, replay, coalescing, vehicle compatibility, reversal, membership removal, mute and payload-free pushes. ride-planner checks driver search watch creation and opening both notification types as read-only searches. Physical notification checks remain open.

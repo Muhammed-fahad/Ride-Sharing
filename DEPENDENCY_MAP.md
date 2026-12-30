@@ -1,5 +1,9 @@
 # Backend dependency map
 
+## Booking and match delivery refactor · 30 December 2026
+
+page.jsx composes AppNavigation, RideDetails, useTripSync and demo-board. model.js calls domain/booking.ts. private-board.js delegates to capacity.js and re-exports domain/matching.js for existing callers. execute.js passes new posts to repository.js and match-jobs.js. route-alerts.js supplies persistence and push adapters to domain/delivery.ts. The worker and verified session entry point share the same retry path. Board session, client and HTTP handler share domain/contract.ts.
+
 ## Driver and passenger match alerts · 30 December 2026
 
 executeBoard calls notifyRoutes after a new post commits. route-alerts.js and private-board.js share the scheduled segment check. Verified routeStatus with posts enabled feeds usePostMatches. My rides and saved watches call reviewRoute with the appropriate search kind. The existing service worker opens My rides.

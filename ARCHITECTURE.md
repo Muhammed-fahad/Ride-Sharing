@@ -1,5 +1,21 @@
 # Wayfolk architecture · Dev
 
+## Booking and match delivery refactor · 30 December 2026
+
+### Booking and seat ownership
+
+The private board validates membership, eligibility, schedule, actor and conflicts. The booking module owns holds, confirmation and release. The capacity module checks overlapping half-open legs before confirmation, then applies occupancy only if confirmation succeeds. The write batch guards the board version, idempotency receipt and deadline. For a recurring post the earliest departure bounds the whole transaction. Trip progress, eligibility and overlapping post cancellation remain in their existing modules.
+
+### Matching and delivery
+
+A successful hosted post writes one receipt/match- key per newly created ride in its guarded transaction. The key contains the opaque ride ID. The payload contains only a five-minute expiry. The existing primary key supports immediate and prefix reads. No new schema, credentials or provider are required.
+
+The post callback processes those jobs. Scheduled maintenance and verified session startup can retry the oldest eight. Each worker loads the job, ride and board head together. The normal scoped projection computes eligible opposite posts. A single batch fences watch updates, pending device flags and acknowledgement against the same head, live job and expiry. A changed head leaves work for retry. A concurrent winner removes the job and a failed batch rolls back all three writes. Existing device leases handle the separate provider call. A crash at the provider boundary can still produce duplicate device delivery. The board remains authoritative.
+
+### Compatibility
+
+X-Wayfolk-API-Version defaults to 1. Unsupported versions return HTTP 400 and UNSUPPORTED_VERSION before dispatch. Version 1 preserves session checks, request limits, existing responses and idempotency. Keep the default while older clients remain in use.
+
 ## Driver and passenger match alerts · 30 December 2026
 
 A committed post checks saved route fingerprints by listing kind and eligible opposite posts from a scoped board read. Both sources feed one generic push per recipient through the existing opt-in category and quiet hours. Match cards are recomputed from current authorized listings. Device notifications carry no ride details. No additional stored route history or schema change.

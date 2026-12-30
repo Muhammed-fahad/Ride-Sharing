@@ -1,5 +1,9 @@
 # Engineering handover
 
+## Booking and match delivery refactor · 30 December 2026
+
+Verify a missed callback by running tests/route-alerts-d1.mjs. The injected trigger intentionally emits one deferred job warning. Inspect only aggregate pending counts and delivery age. Verify scheduled recovery and browser push on authorized devices before relying on unattended delivery. Continue with smaller search and compose components, typed booking persistence and per-action request and response schemas. A rollback to the previous reader ignores match receipts until expiry. It cannot recover queued matches.
+
 ## Driver and passenger match alerts · 30 December 2026
 
 To verify delivery on hardware, use two authorized accounts in a pilot community. Enable closed-app alerts and Route matches, post matching trips in each order, verify one generic device notice, then review without booking. Check quiet hours, category mute and membership removal. Keep Dev owner-only until separately authorized.

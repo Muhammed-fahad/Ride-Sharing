@@ -65,12 +65,13 @@ export async function executeBoard({db,userId,admin,safety,policy,action,key}) {
     );
   }
   const fresh = action.op==="post" || action.op==="join";
-  const validUntil = codeExpiry || cutoff || (ride ? Math.min(departure(ride),
+  const posts=policy&&action.op==="post"?snapshot.state.rides.slice(0,action.weeks??1):null
+  const validUntil = posts ? Math.min(...posts.map(departure)) : codeExpiry || cutoff || (ride ? Math.min(departure(ride),
     (action.op==="join" ? responseRide?.pendingUntil??ride.pendingUntil : previousDeadline) ?? Infinity) : undefined);
   const recipients=prior&&Object.entries(snapshot.state.users).filter(([id,user])=>id!==userId&&
     user.activity?.[0]?.id&&prior.get(id)!==user.activity[0].id).map(([id])=>id)
   const {committed,records} = await writeBatch(db,snapshot,intent,action,
-    fresh ? viewQuery(db,userId,admin,safety) : null, validUntil, recipients);
+    fresh ? viewQuery(db,userId,admin,safety) : null, validUntil, recipients, posts);
   if (!committed) {
     if (intent) {
       const current = await readForAction(db,userId,action,intent.id);
@@ -86,8 +87,7 @@ export async function executeBoard({db,userId,admin,safety,policy,action,key}) {
       409,
     );
   }
-  if(policy&&action.op==="post"){
-    const posts=snapshot.state.rides.slice(0,action.weeks??1)
+  if(posts){
     await afterCommit(()=>notifyRoutes(db,posts,policy.push))
   }
   // A successful foreground write can also make progress during scheduler

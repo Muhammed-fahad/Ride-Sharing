@@ -1,11 +1,11 @@
 .wf-extra,.wf-commutes{min-width:0;overflow-wrap:anywhere;font-size:15px}
 .wf-extra{margin-block:8px;border-block-start:1px solid var(--line)}
-.wf-extra summary,.wf-intro details summary{cursor:pointer;min-height:44px;padding-block:11px;color:var(--link);font-weight:600}
-.wf-extra label{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.wf-extra summary,.wf-intro details summary{cursor:pointer;min-height:var(--wf-touch);padding-block:11px;color:var(--link);font-weight:600}
+.wf-extra label{display:flex;gap:var(--wf-gap);align-items:center;flex-wrap:wrap;margin:8px 0}
 .wf-extra input[type=checkbox]{width:22px;height:22px;margin:0}
-.wf-extra select,.wf-extra input:not([type=checkbox]){padding:10px;min-height:44px;border-radius:12px;border:1px solid var(--edge);min-width:0;max-width:100%}
+.wf-extra select,.wf-extra input:not([type=checkbox]){padding:10px;min-height:var(--wf-touch);border-radius:12px;border:1px solid var(--edge);min-width:0;max-width:100%}
 .wf-actions{display:flex;flex-wrap:wrap;gap:6px}
-.wf-extra button,.wf-commutes button{display:block;border:1px solid var(--line);border-radius:14px;background:var(--well);color:var(--link);padding:10px;margin:4px 0;min-height:44px;max-width:100%;white-space:normal;text-align:start;overflow-wrap:anywhere}
+.wf-extra button,.wf-commutes button{display:block;border:1px solid var(--line);border-radius:14px;background:var(--well);color:var(--link);padding:10px;margin:4px 0;min-height:var(--wf-touch);max-width:100%;white-space:normal;text-align:start;overflow-wrap:anywhere}
 .wf-extra button[aria-pressed=true]{background:#2053bf;color:white}
 .wf-actions button{flex:1 1 auto;min-width:35px;text-align:center}
 .wf-commutes .wf-actions button{flex:1 1 108px}

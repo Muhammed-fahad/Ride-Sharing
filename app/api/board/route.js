@@ -1,3 +1,5 @@
+import {versionedBoard} from "../../domain/contract.ts"
+import {notifyRoutes} from "./route-alerts.js"
 import {afterCommit} from "../background.js"
 import {cleanupReady,expireOnAccess} from "../maps/cleanup.js"
 import {waitForTrip,tripStream} from "./watch.js"
@@ -13,7 +15,8 @@ import { getChatGPTUser } from "../../chatgpt-auth";
 import { env } from "cloudflare:workers";
 import { serveBoard,allowSearch } from "./store.js";
 export async function POST(req) {
-  return observe("board", span => serve(req,span));
+  return versionedBoard(req,()=>observe("board",span=>serve(req,span)))
+
 }
 
 async function serve(req,span) {
@@ -63,6 +66,7 @@ async function serve(req,span) {
     env.WAYFOLK_GEOAPIFY_KEY?job=>provider(job,env.WAYFOLK_GEOAPIFY_KEY):undefined,pushConfig(env),env.WAYFOLK_WORK_DOMAINS,span));
   if(response.ok&&viewer&&!previous)await afterCommit(async()=>{
     if(!await cleanupReady(env.DB))await expireOnAccess(env.DB)
+    await notifyRoutes(env.DB,null,pushConfig(env))
   })
   if(viewer&&response.ok)response.headers.set("X-Wayfolk-Viewer",viewer)
   return response

@@ -66,3 +66,46 @@ test("aggregate matching, query and command timing without storing trip details"
   const {matching,query,command}=summary.http.board.spans
   assert.deepEqual([matching.count,query.count,command.count],[2,1,1])
 })
+
+import {readdirSync} from "node:fs"
+import {hold,confirm,release} from "../app/domain/booking.ts"
+import {versionedBoard,versionHeader} from "../app/domain/contract.ts"
+import {allocate,seatsLeft,reconcileSeats} from "../app/capacity.js"
+
+test("domain modules do not depend on UI, HTTP handlers, storage or providers",()=>{
+  const root=new URL("../app/domain/",import.meta.url)
+  for(const name of readdirSync(root)){
+    const source=readFileSync(new URL(name,root),"utf8")
+    assert.doesNotMatch(source,/\b(?:fetch|localStorage|sessionStorage|window|document|D1Database|process)\b|\.prepare\(/,name)
+    for(const [,path] of source.matchAll(/(?:from\s+|import\s*\(?\s*)["']([^"']+)["']/g))
+      assert.match(path,/^(?:\.\/[^/]+|\.\.\/(?:model|capacity|nearby)\.js)$/,name)
+  }
+})
+
+test("the last seat survives failed confirmation and reopens on release",()=>{
+  const parent={id:"a",capacity:1,revision:0}
+  const booking={parentRide:"a",legs:[0,2]}
+  hold(booking,"guest",{},"A","C",300,100)
+  assert.throws(()=>allocate(parent,booking,()=>confirm(booking,300)))
+  assert.equal(parent.revision,0)
+  allocate(parent,booking,()=>confirm(booking,299))
+  assert.equal(seatsLeft(parent,1,2),0)
+  assert.equal(seatsLeft(parent,2,3),1)
+  assert.throws(()=>allocate(parent,booking,()=>assert.fail("duplicate approval")))
+  assert.throws(()=>confirm(booking,299))
+  release(booking)
+  reconcileSeats([parent,booking],parent.id)
+  assert.equal(seatsLeft(parent,0,2),1)
+  assert.equal(parent.revision,2)
+})
+
+test("legacy and v1 clients use the same handler and unsupported versions never mutate",async()=>{
+  let calls=0
+  for(const version of [null,"1","2"]){
+    const req=new Request("https://example.test",{headers:version?{[versionHeader]:version}:{}})
+    const res=await versionedBoard(req,async()=>{calls++;return new Response()})
+    assert.equal(res.headers.get(versionHeader),"1")
+    assert.equal(res.status,version==="2"?400:200)
+  }
+  assert.equal(calls,2)
+})

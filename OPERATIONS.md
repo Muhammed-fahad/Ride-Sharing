@@ -1,5 +1,11 @@
 # Wayfolk development incident guide
 
+## Booking and match delivery refactor · 30 December 2026
+
+Over a 28-day pilot window, at least 99% of committed match jobs should finish evaluation within 60 seconds. Count expired or lost jobs as failures. Count evaluation separately from push acceptance and phone display. This target needs hosted instrumentation before it can be reported. Continue using the existing discovery and booking objectives.
+
+To diagnose delays, count live and expired receipt/match- rows without selecting identifiers or payloads. For live jobs, age in milliseconds is 300000 plus the current timestamp minus the expiry. Investigate oldest age above 60 seconds and any expiry. Check the cleanup heartbeat, board contention and generic deferred warnings, then device leases. Avoid replaying the ride command. A successful local scheduler drill does not establish hosted scheduler health.
+
 This guide describes local drills. No paging service, staffing commitment or customer SLA is implied. Before a pilot, assign a primary and backup responder, agree on service objectives and run a witnessed handover and recovery exercise.
 
 ## Observe

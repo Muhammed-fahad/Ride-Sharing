@@ -1,5 +1,9 @@
 # Wayfolk · 29 December 2026
 
+## Booking and match delivery refactor · 30 December 2026
+
+The first low-level design migration keeps the current modular application. Booking mutations, match strategies, notification delivery and board API negotiation now have dedicated modules. Navigation, the ride dialog, trip synchronization and demo fixtures moved out of the main page. Existing D1 records require no conversion.
+
 ## Driver and passenger match alerts · 30 December 2026
 
 Open offers and passenger requests automatically surface compatible posts in My rides. Optional closed-app notifications use the Route matches category. Customers can also watch a search for either type without posting. Reviewing a match reruns a search and never books a seat.

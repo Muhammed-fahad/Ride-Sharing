@@ -1,3 +1,4 @@
+import {hold,confirm,release} from "./domain/booking.ts"
 import {trustIndex,trustView} from "./trust.js"
 import {seatsLeft,reserved} from "./capacity.js"
 import {progress,progressOps,canReportAbsence,pickupDeadline,maxAttempts} from "./trip-progress.js"
@@ -38,7 +39,7 @@ export function allowed(r,p){if(!p)return false
  return level(r.p,p)<=r.limit}
 export const departure=r=>Date.parse(r.date+'T'+r.time+':00+05:30')
 export const DEFAULT_DURATION=60
-export const HOLD_MINUTES=15
+export {HOLD_MINUTES} from "./domain/booking.ts"
 const duration=r=>r.durationMinutes??DEFAULT_DURATION
 // Full ride intervals, including travel across midnight. Adjacent trips are OK.
 export function overlaps(a,b){
@@ -66,11 +67,6 @@ function notify(s,user,r,message){
 function expiryActivity(p,r,owner){
  const message=owner?'Response expired. The seat is open again.':'Your response expired before approval.'
  return activity(p,r,message,'expiry/'+r.id+'/'+(r.revision||0),deadline(r))
-}
-function release(r){
- if(r.parentRide)r.archived=true
- for(const k of ['guest','peer','from','to','status','pendingUntil','pickupCode','pickupGrace','codeIssuedAt','codeAttempts','arrivedAt'])delete r[k]
- r.revision=(r.revision||0)+1
 }
 // Reads project the same revision that the next successful write will persist.
 // Keep past responses for participant history. Never reopen a departed ride.
@@ -252,7 +248,7 @@ export function update(s,u,a,admin=false,safety=admin,sweepTime){
   check(!conflicts(u)&&!conflicts(r.owner),'A confirmed ride conflicts with this departure.')
   const from=clean(a.from),to=clean(a.to)
   check(matches(r,from,to),'Choose stops in travel order.')
-  Object.assign(r,{guest:u,peer:p,from,to,status:'Pending',pendingUntil:Math.min(departure(r),now+HOLD_MINUTES*60000),revision:(r.revision||0)+1})
+  hold(r,u,p,from,to,departure(r),now)
   for(const f of s.flags){
    if(f.kind==='ride' && f.rideId===r.id && f.status!=='Resolved' && f.user!==u){
     f.excluded=[...new Set([...(f.excluded||[]),u])]
@@ -262,8 +258,7 @@ export function update(s,u,a,admin=false,safety=admin,sweepTime){
  }else if(a.op==='approve'){
   check(r.owner===u&&r.status==='Pending'&&allowed(r,r.peer))
   check(!conflicts(u)&&!conflicts(r.guest),'A confirmed ride conflicts with this departure.')
-  delete r.pendingUntil
-  r.status='Confirmed';r.revision=(r.revision||0)+1
+  confirm(r,now)
   notify(s,r.guest,r,'Your ride is confirmed')
   for(const x of s.rides){
    if(x===r||x.id===r.parentRide||x.archived||x.status==='Confirmed'||departure(x)<=now||!overlaps(x,r))continue

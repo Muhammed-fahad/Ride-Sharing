@@ -1,5 +1,9 @@
 # Release risks
 
+## Booking and match delivery refactor · 30 December 2026
+
+Recovery requires an immediate callback, scheduled tick or verified session startup within five minutes. A busy board can repeatedly invalidate a matching snapshot. Scheduler health and physical lock-screen delivery still need hosted evidence. A retry evaluates current watches and posts. End-to-end delivery is best effort. The page still owns search, composition and shared state. Strict compilation currently covers the new domain TypeScript files. Existing JavaScript persistence adapters and payloads remain partially typed.
+
 ## Driver and passenger match alerts · 30 December 2026
 
 Match cards show up to 20 current results, refreshed about every 30 seconds while visible. Prices still need review. The optional saved search is limited to one watch per account, until the pickup window, verification expiry or 24 hours, whichever comes first. Push is best effort. No real second user or physical delivery was tested.

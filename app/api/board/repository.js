@@ -1,3 +1,4 @@
+import {enqueueMatches} from "./match-jobs.js"
 import {bounds,geographicCandidates} from "./region.js"
 import {commandRows} from "./commands.js";
 import {independentChange,reserveHead,appendNotice} from "./parallel.js";
@@ -176,7 +177,7 @@ export async function commitState(db, snapshot, intent, action) {
   return (await writeBatch(db,snapshot,intent,action)).committed;
 }
 
-async function writeBatch(db, { state, original, partial }, intent, action, responseQuery, validUntil, recipients) {
+async function writeBatch(db, { state, original, partial }, intent, action, responseQuery, validUntil, recipients, posts) {
   if (partial && !["post","join"].includes(action?.op)) throw Error("Incomplete board");
   const next = new Map();
   for (const [id, p] of Object.entries(state.users))
@@ -268,6 +269,7 @@ async function writeBatch(db, { state, original, partial }, intent, action, resp
   }
   // Read after the guarded updates inside the same transaction. Discard
   // this view on conflicts, even when a concurrent writer used the same key.
+  if (posts?.length) changes.push(enqueueMatches(db,posts,now,guard,token))
   if (responseQuery) changes.push(responseQuery);
   const rows = await db.batch(changes);
   return {committed:rows[0].meta.changes === 1, records:responseQuery && rows.at(-1).results};

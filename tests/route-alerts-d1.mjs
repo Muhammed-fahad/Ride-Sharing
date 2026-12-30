@@ -64,7 +64,24 @@ try {
  ]))
  await call("first",{...post,start:"Other"})
  assert.equal(sent.length,0)
+ // Simulate losing the delivery batch after a successful post. A partial
+ // watch claim would prevent a retry from notifying the waiting passenger.
+ await db.prepare(`CREATE TRIGGER interrupt_match BEFORE DELETE ON community_records
+   WHEN OLD.id GLOB 'receipt/match-*' BEGIN SELECT RAISE(ABORT,'interrupted'); END`).run()
  await call("second",post)
+ const jobs=()=>db.prepare("SELECT id,payload FROM community_records WHERE id GLOB 'receipt/match-*'").all()
+ const pending=(await jobs()).results
+ assert.equal(pending.length,1)
+ assert.deepEqual(Object.keys(JSON.parse(pending[0].payload)),["until"])
+ assert.equal(sent.length,0)
+ assert.equal((await db.prepare("SELECT count(*) AS n FROM route_watch WHERE watch_hit IS NOT NULL").first()).n,0)
+ assert.equal((await db.prepare("SELECT count(*) AS n FROM trip_push WHERE pending>0").first()).n,0)
+ await db.prepare("DROP TRIGGER interrupt_match").run()
+ const started=performance.now()
+ const counts=await Promise.all([notifyRoutes(db,null,cfg),notifyRoutes(db,null,cfg)])
+ assert.equal(counts[0]+counts[1],1)
+ assert.equal((await jobs()).results.length,0)
+ console.log("Concurrent match recovery ms",Math.round(performance.now()-started))
  assert.equal(sent.length,1)
  const hits=await db.prepare("SELECT account FROM route_watch WHERE watch_hit IS NOT NULL AND account GLOB 'watch*'").all()
  assert.deepEqual(hits.results.map(r=>r.account).sort(),crowd.slice(2).sort())

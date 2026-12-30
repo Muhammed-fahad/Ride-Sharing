@@ -1,5 +1,6 @@
 /* Pair surfaces with readable foregrounds. Map tiles and illustrations keep their own palettes. */
 body {
+  --wf-touch:44px; --wf-gap:10px; --wf-caption:14px; --wf-pill:24px; --wf-selected:#13355b;
   --canvas:#f3f6fa; --panel:#fff; --well:#f0f4f8;
   --ink:#152539; --sub:#475d73; --line:#dce4ed; --edge:#abbcce;
   --link:#164fbb; --link-soft:#e4eeff; --action:#165bce;

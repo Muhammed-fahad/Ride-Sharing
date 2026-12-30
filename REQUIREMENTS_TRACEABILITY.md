@@ -1,5 +1,16 @@
 # Wayfolk acceptance matrix
 
+## Booking and match delivery refactor · 30 December 2026
+
+| Low-level design area | Change and evidence | Remaining work |
+| --- | --- | --- |
+| UI isolation and design tokens | Four page extractions and shared sizing and selection tokens. Ride planner browser coverage | Split search and compose state, extend token coverage |
+| Lifecycle and concurrency | Typed hold, confirm, release and centralized occupancy. Architecture, segment and D1 conflict suites | Migrate remaining progress and cancellation policies |
+| Reliable alerts | Guarded post job and atomic watch, push and acknowledgement. D1 rollback and worker race | Hosted heartbeat and two-device proof |
+| Matching and data access | Road, nearby and scheduled dispatch. Existing primary key verified by query plans | Measure backlog and contention before adding storage |
+| Contracts | Strict TypeScript check for new domain files, delivery interfaces and v1 negotiation | Expand typed adapters and per-operation schemas |
+| Reliability | Architecture guard, local load test and fault injection | Measure hosted targets and exercise recovery under sustained traffic |
+
 ## Driver and passenger match alerts · 30 December 2026
 
 | Journey | Behavior | Checks |

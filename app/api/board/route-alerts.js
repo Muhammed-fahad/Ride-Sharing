@@ -1,3 +1,5 @@
+import {pendingMatches,currentJob,acknowledge} from "./match-jobs.js"
+import {deliverMatches} from "../../domain/delivery.ts"
 // One opt-in, route watch per verified account. Retain a fingerprint
 // and the requested pickup time, never a search history, GPS or stop labels.
 import {soon} from "../../schedule.js"
@@ -99,16 +101,27 @@ export async function postMatches(db,user,now=Date.now()){
   return {matches}
 }
 
-// Called only after a successful, non-replayed post. Coalesce a posted
-// counterpart and an explicit search watch into one generic push per device.
+
 export async function notifyRoutes(db,posts,push,now=Date.now()){
-  let queued=0
-  for(const ride of posts){
-    const at=departure(ride)
-    if(!["offer","request"].includes(ride.kind)||ride.parentRide||ride.archived||ride.guest||ride.status||at<=now)continue
-    const segments=(await legs(ride)).map(({hash,at})=>[hash,at])
-    if(!segments.length)continue
-    const {results}=await db.prepare(`WITH members AS (
+  return deliverMatches({
+    pending:()=>pendingMatches(db,posts,now),
+    async commit(job){
+      const ride=job.ride&&JSON.parse(job.ride)
+      const at=ride&&departure(ride)
+      const active=ride&&["offer","request"].includes(ride.kind)&&!ride.parentRide&&
+        !ride.archived&&!ride.guest&&!ride.status&&at>now
+      const segments=active?(await legs(ride)).map(({hash,at})=>[hash,at]):[]
+      if(!segments.length){
+        await acknowledge(db,job).run()
+        return 0
+      }
+      return commitMatches(db,job,ride,segments,at,push,now)
+    }
+  },{flush:()=>flushPush(db,push,now)},()=>console.warn("Wayfolk match job deferred"))
+}
+
+async function commitMatches(db,job,ride,segments,at,push,now){
+    const hit=db.prepare(`WITH members AS (
         SELECT json_extract(payload,'$.user') member FROM community_records WHERE id GLOB 'links/*'
         AND json_extract(payload,'$.gid')=?6 AND json_extract(payload,'$.status')='Confirmed'
       ), blocks AS (
@@ -131,30 +144,30 @@ export async function notifyRoutes(db,posts,push,now=Date.now()){
       AND account NOT IN (SELECT json_extract(payload,'$.guest') FROM community_records
         WHERE id GLOB 'rides/*' AND json_extract(payload,'$.parentRide')=?4
         AND json_extract(payload,'$.status') IN ('Pending','Confirmed') AND NOT coalesce(json_extract(payload,'$.archived'),0))
-      RETURNING account`).bind(now,JSON.stringify(segments),at,ride.id,ride.owner,ride.p.gid,JSON.stringify(ride),
-        ride.vehicle,at+(ride.durationMinutes??60)*60000,ride.kind).all()
+      AND ${currentJob("?11")}`).bind(now,JSON.stringify(segments),at,ride.id,ride.owner,ride.p.gid,JSON.stringify(ride),
+        ride.vehicle,at+(ride.durationMinutes??60)*60000,ride.kind,job.id,job.head)
+    const writes=[hit]
     if(push){
       const board=await readView(db,ride.owner,false,false,ride.p.gid)
       const ids=Array.from(pairs(board,ride.id,now),({other})=>"rides/"+other.id)
-      if(!ids.length&&!results.length)continue
-      const pending=await db.prepare(`UPDATE trip_push SET pending=?1,retry=0
+      writes.push(db.prepare(`UPDATE trip_push SET pending=?1,retry=0
         WHERE (categories & 2)!=0 AND expires>?1 AND account!=?2
         AND EXISTS(SELECT 1 FROM community_records WHERE id='rides/'||?3 AND payload=?4)
-        AND EXISTS(SELECT 1 FROM community_records WHERE id='dir/'||?7 AND json_extract(payload,'$.status')='Approved')
+        AND EXISTS(SELECT 1 FROM community_records WHERE id='dir/'||?6 AND json_extract(payload,'$.status')='Approved')
         AND 2=(SELECT count(DISTINCT json_extract(payload,'$.user')) FROM community_records
           WHERE id GLOB 'links/*' AND json_extract(payload,'$.user') IN (account,?2)
-          AND json_extract(payload,'$.gid')=?7 AND json_extract(payload,'$.status')='Confirmed')
+          AND json_extract(payload,'$.gid')=?6 AND json_extract(payload,'$.status')='Confirmed')
         AND NOT EXISTS(SELECT 1 FROM community_records WHERE id GLOB 'trust/*' AND json_extract(payload,'$.kind')='block'
           AND ((json_extract(payload,'$.user')=?2 AND json_extract(payload,'$.target')=account)
             OR (json_extract(payload,'$.target')=?2 AND json_extract(payload,'$.user')=account)))
-        AND (account IN (SELECT value FROM json_each(?5) WHERE value IN
-          (SELECT account FROM route_watch WHERE watch_hit=?3 AND expires>?1))
+        AND (account IN (SELECT account FROM route_watch WHERE watch_hit=?3 AND expires>?1)
           OR account IN (SELECT json_extract(payload,'$.owner') FROM community_records
-            WHERE id IN (SELECT value FROM json_each(?6)) AND NOT coalesce(json_extract(payload,'$.archived'),0)
-            AND json_extract(payload,'$.status') IS NULL))`)
-        .bind(now,ride.owner,ride.id,JSON.stringify(ride),JSON.stringify(results.map(r=>r.account)),JSON.stringify(ids),ride.p.gid).run()
-      queued+=pending.meta.changes
+            WHERE id IN (SELECT value FROM json_each(?5)) AND NOT coalesce(json_extract(payload,'$.archived'),0)
+            AND json_extract(payload,'$.status') IS NULL))
+        AND ${currentJob("?7")}`)
+        .bind(now,ride.owner,ride.id,JSON.stringify(ride),JSON.stringify(ids),ride.p.gid,job.id,job.head))
     }
-  }
-  if(queued)await flushPush(db,push,now)
+    writes.push(acknowledge(db,job))
+    const results=await db.batch(writes)
+    return push?results[1].meta.changes:0
 }

@@ -230,10 +230,10 @@ async function writeBatch(db, { state, original, partial }, intent, action, resp
   // Purge in the guarded batch so a losing writer cannot erase a valid fix.
   if (!partial) {
     if([...original.keys()].some(k=>/^(links|dir)\//.test(k)&&original.get(k)!==next.get(k))){
-      changes.push(db.prepare(`DELETE FROM search_draft WHERE ${guard} AND (
-        NOT EXISTS(SELECT 1 FROM community_records WHERE id='dir/'||search_draft.gid AND json_extract(payload,'$.status')='Approved')
-        OR NOT EXISTS(SELECT 1 FROM community_records WHERE id GLOB 'links/*' AND json_extract(payload,'$.user')=search_draft.account
-          AND json_extract(payload,'$.gid')=search_draft.gid AND json_extract(payload,'$.status')='Confirmed'))`).bind(token))
+      for(const table of ["search_draft","favourite_route"])changes.push(db.prepare(`DELETE FROM ${table} WHERE ${guard} AND (
+        NOT EXISTS(SELECT 1 FROM community_records WHERE id='dir/'||${table}.gid AND json_extract(payload,'$.status')='Approved')
+        OR NOT EXISTS(SELECT 1 FROM community_records WHERE id GLOB 'links/*' AND json_extract(payload,'$.user')=${table}.account
+          AND json_extract(payload,'$.gid')=${table}.gid AND json_extract(payload,'$.status')='Confirmed'))`).bind(token))
     }
     const revoked = revokedSegments(original,next)
     if (revoked.length) for(const table of ["trip_fix","trip_message","trip_call"])changes.push(db.prepare(
@@ -244,7 +244,7 @@ async function writeBatch(db, { state, original, partial }, intent, action, resp
     const deleted=[...original.keys()].find(id=>id.startsWith("users/")&&!next.has(id))
     const account=deleted?.slice(6)??action.deletedAccount
     if(!account)throw Error("Missing account")
-    for(const table of ["search_draft","route_watch","trip_push","mobile_verification"])changes.push(db.prepare(
+    for(const table of ["app_feedback","favourite_route","search_draft","route_watch","trip_push","mobile_verification"])changes.push(db.prepare(
       "DELETE FROM "+table+" WHERE account=? AND "+guard).bind(account,token))
     changes.push(db.prepare("DELETE FROM trip_message WHERE sender=? AND "+guard).bind(account,token))
     changes.push(db.prepare("DELETE FROM trip_fix WHERE (driver=? OR rider=?) AND "+guard).bind(account,account,token))

@@ -1,4 +1,5 @@
 import {voice} from "../app/api/maps/voice.js"
+import {personal} from "../app/api/maps/personal.js"
 import {searchDraft} from "../app/api/maps/draft.js"
 import {chat,queueTripNotice} from "../app/api/maps/chat.js"
 import {manageDevice,submitDevice} from "../app/api/tracker/session.js"
@@ -61,6 +62,25 @@ try{
   assert.equal((await checkDraft("a","g",1800000)).saved,false)
   await searchDraft(db,"a",{op:"draftClear",gid:"g"},now)
   assert.equal((await checkDraft("a")).saved,false)
+  const route={...draft,...draft.query,label:"Morning",slot:0,op:"favouriteSave"}
+  const prefs=(op,params={},user="a")=>personal(db,user,{op,...params},now)
+  assert.equal(await prefs("",{...route,gid:"other"}),null)
+  assert.equal(await prefs("",{...route,slot:3}),null)
+  assert.equal(await prefs("",{...route,pins:[[100,0],null]}),null)
+  assert.deepEqual((await prefs("",route)).routes,[{slot:0,label:"Morning",start:"School",end:"Park",pins:[[12.123,77.234],null]}])
+  assert.deepEqual((await prefs("favourites",{gid:"g"},"b")).routes,[])
+  assert.deepEqual((await prefs("favourites",{gid:"other"})).routes,[])
+  await prefs("favouriteRemove",{gid:"g",slot:0},"b")
+  assert.equal((await prefs("favourites",{gid:"g"})).routes.length,1)
+  assert.deepEqual((await prefs("favouriteRemove",{gid:"g",slot:0})).routes,[])
+  assert.equal(await prefs("feedbackSave",{score:6,topic:"pickup"}),null)
+  assert.equal(await prefs("feedbackSave",{score:4,topic:"free text"}),null)
+  await prefs("feedbackSave",{score:4,topic:"booking"})
+  assert.deepEqual(await prefs("feedbackRead",{},"b"),{})
+  await prefs("feedbackSave",{score:3,topic:"search"})
+  assert.deepEqual(await prefs("feedbackRead"),{score:3,topic:"search"})
+  await prefs("feedbackClear")
+  assert.deepEqual(await prefs("feedbackRead"),{})
   const msg={op:"chatSend",id,body:"West gate",token:crypto.randomUUID()}
   const read={op:"chatRead",id}
   assert.equal(await chat(db,"outsider",msg,now),null)

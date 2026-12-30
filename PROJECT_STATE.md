@@ -1,5 +1,9 @@
 # Wayfolk · 29 December 2026
 
+## Customer P2 · 30 December 2026
+
+Explore supports private favourites, reverse searches and optional repeat suggestions. Profile includes device preferences and editable app feedback. My rides offers downloadable cost summaries. Native companions still hand booking to the web.
+
 ## Customer P1 · 30 December 2026
 
 Customer P1 work covers faster alternatives, interruption recovery, opt-in rebooking searches, pickup guidance, price clarity, alert controls and case tracking. Live traffic, physical accessibility assessment, complete translation review and staffed support remain outside the evidence of automated tests.

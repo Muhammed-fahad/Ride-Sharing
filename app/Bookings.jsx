@@ -8,6 +8,7 @@ import {ChevronRight,ShieldCheck,UserRound,MapPin} from "lucide-react"
 import {bookingState,dashboard,isDriver,otherMember} from "./booking-status.js"
 import {signals} from "./trust.js"
 import {contribution} from "./contribution.js"
+import {statements,downloadStatement} from "./commute.js"
 import {departure} from "./model.js"
 
 const clock=ts=>new Date(ts).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata"})
@@ -46,7 +47,7 @@ export function MyTrips({rides,details,date,time,request,seen,language}){
     </section>)}
   </section>
 }
-export function BookingHeader({r,now}){
+export function BookingHeader({r,now,language}){
   const {step,status}=bookingState(r,now)
   const person=otherMember(r)
   const pending=r.status==="Pending"
@@ -68,13 +69,19 @@ export function BookingHeader({r,now}){
         {r.foldingSpace&&<small>Driver reports room for a folded wheelchair</small>}
       </div>
     </div>
+    {person&&<details className="wf-extra">
+      <summary>{translate(language,"About trust checks")}</summary>
+      <p>{translate(language,r.reviewed?"The document review covers this vehicle type through the scheduled ride.":"No current document review shown for this vehicle type.")}</p>
+      <p>{translate(language,"Ratings use the latest score from each of at least three members. They do not guarantee punctuality.")}</p>
+    </details>}
     {person&&!r.finishedAt&&!r.boardedAt&&<div className="wf-meet"><MapPin size={20}/><div>
       <b>{r.point||r.start}</b><small>Meeting point · {clock(departure(r))} IST</small>
     </div></div>}
   </>
 }
 
-export function TripSummary({ride:r}){
+export function TripSummary({ride:r,language}){
+  const [statement]=statements([r])
   const q=contribution(r)
   const elapsed=r.finishedAt-r.boardedAt
   return <section className="wf-trip-summary" aria-label="Trip summary">
@@ -90,6 +97,7 @@ export function TripSummary({ride:r}){
       {q&&!q.budget&&!q.missed&&<div><dt>{q.seats} {q.seats===1?"seat":"seats"}</dt><dd>₹{q.unit} each</dd></div>}
       <div><dt>Wayfolk fees</dt><dd>₹0</dd></div>
     </dl>
+    {statement&&<button type="button" className="outline" onClick={()=>downloadStatement(statement)}>{translate(language,"Download trip summary")}</button>}
     <small>Booking {r.id.slice(0,8)} · {q?.missed?"No charge for missed pickup.":q?.total===0?"No contribution requested.":"No money collected by Wayfolk. This summary does not confirm payment."}</small>
   </section>
 }

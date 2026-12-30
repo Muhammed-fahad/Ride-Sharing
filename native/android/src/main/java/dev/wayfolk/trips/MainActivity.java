@@ -26,6 +26,8 @@ public final class MainActivity extends Activity {
     };
 
     @Override public void onCreate(Bundle state){
+        if((getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES) setTheme(android.R.style.Theme_Material_NoActionBar);
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         LinearLayout panel=new LinearLayout(this);
@@ -37,14 +39,16 @@ public final class MainActivity extends Activity {
         title.setTextSize(28);
         panel.addView(title);
         if(!BuildConfig.ORIGIN.endsWith(".invalid")) {
+            for(String path:new String[]{"","/#my-rides"}){
             Button board=new Button(this);
-            board.setText("Open Wayfolk in browser");
+            board.setText(path.isEmpty()?"Open Wayfolk in browser":"My rides");
             board.setOnClickListener(v->{
-                Intent open=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(BuildConfig.ORIGIN));
+                Intent open=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(BuildConfig.ORIGIN+path));
                 try { startActivity(open); }
                 catch(ActivityNotFoundException e) { Toast.makeText(this,"Browser unavailable",Toast.LENGTH_SHORT).show(); }
             });
             panel.addView(board);
+            }
         }
         TextView info=new TextView(this);
         info.setText("While parked, pair from your confirmed trip. Share rounded GPS with the passenger even when locked. The trip’s ETA permission applies. Stop below or from the notification.");
@@ -65,7 +69,7 @@ public final class MainActivity extends Activity {
         panel.addView(start);
         Button stop=new Button(this);
         stop.setText("Stop sharing");
-        stop.setOnClickListener(v->stopService(new Intent(this,TripService.class)));
+        stop.setOnClickListener(v->{if(stopService(new Intent(this,TripService.class)))v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);});
         panel.addView(stop);
         status=new TextView(this);
         status.setAccessibilityLiveRegion(1);

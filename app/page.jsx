@@ -32,6 +32,7 @@ import {boardSession} from "./board-session.js"
 import { sendBoard } from "./board-client.js"
 
 import {isDriver} from "./booking-status.js"
+import {Favourites,History,Preferences,usePreferences,pulse} from "./Premium.jsx"
 import {SearchDraft} from "./SearchDraft.jsx"
 import {TripChat} from "./TripChat.jsx"
 import {ReplacementPreview,TripSummary,MyTrips,BookingHeader,PickupUpdates,EndBooking} from "./Bookings.jsx"
@@ -220,6 +221,7 @@ export default function Page() {
     if(value)E("")
   }
   function exitDrive(){setOnline(false);setDrive(false)}
+  const [prefs,updatePrefs]=usePreferences()
   const [language,setLanguage]=useState("en")
   const tr=label=>translate(language,label)
   function changeLanguage(value){
@@ -663,7 +665,7 @@ export default function Page() {
     const interval=setInterval(()=>{
       const now=performance.now()
       if(watching||now-lastPulse>3500||now-opened>=17500)refresh()
-    },watching||shortcut?6000:activeQuery?.mode==="road"?30000:online||immediate?5000:30000)
+    },watching||shortcut?6000:activeQuery?.mode==="road"?30000:online||immediate?5000:prefs.save?60000:30000)
     function resume(){if(document.hidden)stream.abort();else refresh()}
     document.addEventListener("visibilitychange",resume)
     window.addEventListener('focus',refresh)
@@ -682,7 +684,7 @@ export default function Page() {
       window.removeEventListener("focus",refresh)
       window.removeEventListener("storage",refresh)
     }
-  },[entry,live,id,modal,watching,busy,member?.gid,me,rides,online,activeQuery,drive,mine,directory,autoReplace])
+  },[prefs.save,entry,live,id,modal,watching,busy,member?.gid,me,rides,online,activeQuery,drive,mine,directory,autoReplace])
   function post(k){
     exitDrive()
     K(k)
@@ -746,6 +748,14 @@ export default function Page() {
     }
   }
   const [nextSearch,queueSearch]=useState(null)
+  function findFavourite(route,reverse=false,slot){
+    if(busy||looking||lock.current||offline||networkNotice)return
+    const next=slot&&pickupWindowOpen(slot.date,slot.time)?slot:pickupWindowOpen(when,pickupTime)?{date:when,time:pickupTime}:soon()
+    restoreStops(route,reverse)
+    clearFilters();setInvalidQuery(null)
+    W(next.date);setPickupTime(next.time)
+    queueSearch({gid:groupId,from:reverse?route.end:route.start,to:reverse?route.start:route.end,date:next.date,time:next.time})
+  }
   function reviewRoute(route){
     const i=list.findIndex(g=>g.gid===route.gid)
     if(i<0||busy||looking||offline)return
@@ -829,6 +839,12 @@ export default function Page() {
           <li>{tr("Search your group for rides or offer a seat.")}</li>
           <li>{tr("Check the cost and time. Your ride is confirmed only after approval.")}</li>
         </ol>
+        <details><summary>{tr("My first ride")}</summary>
+          <p>{tr("Choose a public pickup point and check the time in IST. Keep your pickup code private until you meet the driver.")}</p>
+        </details>
+        <details><summary>{tr("My first offer")}</summary>
+          <p>{tr("Set your route, seats and share per seat. Review requests in My rides while parked.")}</p>
+        </details>
       </details>}
       {recheck&&<>
               <h2>{tr("Sign-in needs attention")}</h2>
@@ -948,6 +964,7 @@ export default function Page() {
                     return
                   }
                   if(busy||lock.current||looking)return
+                  pulse(prefs.touch)
                   setSearch(false)
                   setLooking(true);setToolsOpen(false);setInvalidQuery(null)
                   act({op:"read",query}).then(ok=>{
@@ -1031,6 +1048,7 @@ export default function Page() {
                 }}/></div>}
                 {live&&onlinePlaces&&!toolsOpen&&<OnlinePlaces enabled={onlinePlaces} setEnabled={setOnlinePlaces}/>}
                 {live&&<RouteGuide key={JSON.stringify(points)} points={points} request={channel.current} quote={quote} onQuote={setEstimate}/>}
+                {live&&tab==="offer"&&<Favourites key={groupId} {...{query,points,language,rides}} suggest={prefs.suggest} request={channel.current} go={findFavourite} disabled={busy||looking||!!networkNotice||offline}/>}
                 {live&&<SearchDraft key={groupId} {...{query,points,language}} request={channel.current} restore={restoreDraft} disabled={busy||looking||offline}/>}
                 {!!recent.length&&<details className="saved-stops">
                   <summary>{tr("Recent trips in this community")}</summary>
@@ -1128,6 +1146,7 @@ export default function Page() {
               })}
               <button disabled={busy} onClick={()=>act({op:"clearActivity",ids:me.activity.map(x=>x.id)})}>Dismiss updates</button>
             </details>}
+            {mine&&<History rides={active} language={language}/>}
             {mine&&<MyTrips request={live&&!offline&&!modal?channel.current:null} seen={seenMessages} language={language} rides={active} details={details} date={date} time={time}/>}
             {!mine&&search&&<p className="route-summary">{from} → {to||'Any drop-off'} · {calendarDay} · {vehicle}</p>}
             {choices.length>0&&<section className="stop-choice" aria-live="polite">
@@ -1313,6 +1332,7 @@ export default function Page() {
                 {me&&<button type="button" className="outline" disabled={busy} onClick={()=>{open("");exitDrive();showDir(true)}}>{tr("Directory")} · {list.length}</button>}
               </form>
             )}
+            {me&&modal==="profile"&&<Preferences prefs={prefs} update={updatePrefs} language={language} request={live?channel.current:null}/>}
             {live&&me&&modal==="profile"&&<DeleteAccount {...{act,busy}}/>}
             {modal==="ride"&&networkNotice}
             {modal === "ride" && selected && (
@@ -1384,7 +1404,7 @@ function Ride({ autoReplace,setAutoReplace,seen, request, r, sync, retry, offlin
   }
   return (
     <>
-      <BookingHeader r={r} now={now}/>
+      <BookingHeader language={language} r={r} now={now}/>
       {live&&(phase||r.status==="Pending")&&!r.finishedAt&&<>
         {phase&&<TripHelp key={r.id} ride={r}/>}
         <section className="wf-trip-sync" data-stale={!!sync?.failed||offline} aria-label="Booking connection">
@@ -1411,7 +1431,7 @@ function Ride({ autoReplace,setAutoReplace,seen, request, r, sync, retry, offlin
       {live&&<PickupUpdates {...{r,data,act,language}} busy={busy||offline||sync?.failed}/>}
       {live&&r.status==="Confirmed"&&r.parentRide&&!r.finishedAt&&now>=departure(r)-900000&&now<departure(r)+r.durationMinutes*60000&&
         <TripChat key={r.id} {...{request,driver,language,seen}} id={r.id} offline={offline||sync?.failed}/>}
-      {r.finishedAt?<TripSummary ride={r}/>:<>
+      {r.finishedAt?<TripSummary ride={r} language={language}/>:<>
       <JourneySummary ride={r} from={r.from||from} to={r.to||to}/>
       {r.via&&<details><summary>Intermediate stops</summary>
         {[r.via,r.via2].filter(Boolean).map(stop=><p key={stop}>{stop} · {stopTime(r,stop)||"Time unconfirmed"}</p>)}
@@ -1472,7 +1492,7 @@ function Ride({ autoReplace,setAutoReplace,seen, request, r, sync, retry, offlin
       {(r.joined||r.mine)&&<EndBooking key={r.status+"-"+r.revision} r={r} run={run} busy={busy||!!sync?.failed}/>}
       </>}
       </>}
-      <ReportRide key={"report-"+r.id} ride={r} {...{data,act,live,busy,request}}/>
+      <ReportRide language={language} key={"report-"+r.id} ride={r} {...{data,act,live,busy,request}}/>
       {live&&<SafetyRide {...{data,r,act,busy}}/>}
     </>
   );

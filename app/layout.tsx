@@ -10,6 +10,7 @@ import "./ride-planner.css";
 import "./commute.css";
 import "./bookings.css";
 import "./mobile-shell.css";
+import "./premium.css";
 
 export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",

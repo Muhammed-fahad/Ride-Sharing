@@ -21,6 +21,7 @@ try{
   await page.route("**/api/maps",route=>{
     if(route.request().postDataJSON().op==="capabilities")return route.fulfill({json:{places:true}})
     const input=route.request().postDataJSON()
+    if(input.op==="favourites")return route.fulfill({json:{routes:[]}})
     if(input.op==="draftRead")return route.fulfill({json:{saved:false}})
     if(input.op==="routeStatus"||input.op==="routeOff")return route.fulfill({json:{active:false}})
     if(input.op==="routeOn"){
@@ -251,6 +252,11 @@ try{
   await checkNavigation()
   await click("Explore")
   await click("Your profile")
+  await page.getByText("Display and preferences",{exact:true}).click()
+  await page.getByLabel("Theme",{exact:true}).selectOption("Dark")
+  await page.locator('html[data-theme="dark"]').waitFor()
+  await page.getByLabel("Theme",{exact:true}).selectOption("Light")
+  await page.locator('html[data-theme="light"]').waitFor()
   await page.keyboard.press("Shift+Tab")
   assert(await page.evaluate(()=>document.activeElement.closest('[role="dialog"]')!==null))
   await page.keyboard.press("Escape")

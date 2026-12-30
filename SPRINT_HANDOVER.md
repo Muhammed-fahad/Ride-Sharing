@@ -1,5 +1,9 @@
 # Engineering handover
 
+## Customer P2 · 30 December 2026
+
+Verify dark mode, large type, vibration, downloads and translated support on both phones. Check favourite reversal with public pins and delete a saved route. Test native browser handoff with a configured build. Keep location heartbeat, payment and release gates. For feedback trend review use only grouped results with a sufficient sample, for example SELECT topic,COUNT(*),AVG(score) FROM app_feedback GROUP BY topic HAVING COUNT(*) >= 5. Counts reflect current responses, not a historical time series.
+
 ## Customer P1 · 30 December 2026
 
 Keep migration 0016 on rollback. Verify cancellation and replacement consent with a real pilot, quiet hours across midnight on a subscribed phone, and offline recovery without replay. Validate large text, screen readers and Tamil and Kannada wording on real devices. Check support staffing before promising a response time. Road estimates need a live traffic source for real-time delays.

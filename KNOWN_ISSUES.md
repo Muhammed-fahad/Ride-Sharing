@@ -1,5 +1,9 @@
 # Release risks
 
+## Customer P2 · 30 December 2026
+
+Native apps are location companions with browser shortcuts. No standalone native booking or store distribution. Device checks, accessibility and linguistic review remain open. Cost history covers available completed bookings only. No live payment receipts, automated punctuality score, measured battery savings or representative satisfaction data.
+
 ## Customer P1 · 30 December 2026
 
 Automatic replacement is limited to a detected loss of an unboarded passenger booking in the current community with per-trip consent. No seat is automatically requested. Tab reload recovery needs session storage, an authenticated board and an eligible booking. Quiet hours affect this device’s closed-app push subscription. Background-tab notices have a separate control. Estimated congestion is not real-time traffic. Support cases still need an available reviewer. Screen reader and full language coverage remain unverified.

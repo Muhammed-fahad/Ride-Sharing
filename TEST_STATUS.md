@@ -1,5 +1,9 @@
 # Architecture verification · 29 December 2026
 
+## Customer P2 · 30 December 2026
+
+P2 verification adds distinct-date recurrence, group isolation, role-separated expense totals, private favourite CRUD, rounded pins, feedback replacement and deletion, plus restore sanitization. Browser coverage includes theme switching and favourite reload and search. CI builds unsigned native companions. Physical checks remain separate.
+
 ## Customer P1 · 30 December 2026
 
 Node 24 unit and D1 checks include the routing model and quiet-hour boundaries with invalid and cross-account preferences. The Dev browser scenario exercises automatic alternatives, pricing, subscription preferences, authorized reload and case search. Refer to the matching workflow for the final result.

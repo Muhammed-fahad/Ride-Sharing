@@ -1,5 +1,9 @@
 # Backend dependency map
 
+## Customer P2 · 30 December 2026
+
+Premium.jsx consumes commute.js, journey.js and the session-bound maps client. Maps personal operations use migration 0017, existing membership predicates and mobile verification. Repository removes favourites on membership loss and both personal tables on account erasure. Restore drills strip both tables. Native shortcuts use the existing My rides URL fragment.
+
 ## Customer P1 · 30 December 2026
 
 Availability requests scoped alternatives after an empty exact search. page.jsx restores a permitted booking from its reference and supports consent for a replacement lookup. Maps drive requests use estimated congestion. DeviceControls → pushPreferences → trip_push and notification delivery filters. Reports searches only the already authorized incident projection.

@@ -1,5 +1,9 @@
 # Wayfolk architecture · Dev
 
+## Customer P2 · 30 December 2026
+
+The client derives one recurring passenger route per selected community from available completed segments on distinct days during the past eight weeks. A suggestion uses an hour bucket and never writes a booking. Authenticated maps operations store up to three explicitly named routes with rounded stop pins per member and community. Feedback keeps the latest score and topic per verified account. Device appearance preferences contain no routes or identity. Monthly summaries use the current authorized board in memory.
+
 ## Customer P1 · 30 December 2026
 
 Migration 0016 adds category bits and quiet start/end minutes to each trip_push subscription. Booking, route, message and call producers check bits 1, 2, 4 and 8 respectively. Leases check both queued time and current time against the IST interval. Equal bounds disable quiet hours. Explicit device tests bypass the automatic queue. Saving preferences clears queued hints. The tab stores only a booking reference for reopening. A verified fresh board must contain an eligible trip before restoration. Reopening never submits a booking, restarts GPS or requests microphone access.

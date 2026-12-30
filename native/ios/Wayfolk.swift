@@ -13,6 +13,9 @@ struct WayfolkTrips: App {
                 Form {
                     if let board = trip.boardURL {
                         Link("Open Wayfolk in browser", destination: board)
+                        if let rides = URL(string: "/#my-rides", relativeTo: board)?.absoluteURL {
+                            Link("My rides", destination: rides)
+                        }
                     }
                     Section("Confirmed driver trip") {
                         Text("Pair while parked. Share rounded location with the passenger even when locked. Your trip’s ETA permission applies.")
@@ -33,7 +36,7 @@ struct WayfolkTrips: App {
                                     .font(.subheadline.monospacedDigit())
                             }
                         }
-                        Button("Stop sharing", role: .destructive) { trip.stop() }
+                        Button("Stop sharing", role: .destructive) { trip.stop(); UISelectionFeedbackGenerator().selectionChanged() }
                             .disabled(!trip.active)
                     } footer: {
                         Text("You can also disconnect this phone from the confirmed booking. A previous fix can remain visible for up to 45 seconds.")

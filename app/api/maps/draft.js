@@ -2,7 +2,7 @@ import {publicPins} from "../../geo.js"
 
 // One explicit save per verified account. Save no device fix, provider
 // response, profile, history or consent settings.
-const eligible=`EXISTS(SELECT 1 FROM community_records WHERE id='dir/'||?2 AND json_extract(payload,'$.status')='Approved')
+export const eligible=`EXISTS(SELECT 1 FROM community_records WHERE id='dir/'||?2 AND json_extract(payload,'$.status')='Approved')
   AND (SELECT json_extract(payload,'$.status') FROM community_records WHERE id GLOB 'links/*'
     AND json_extract(payload,'$.user')=?1 AND json_extract(payload,'$.gid')=?2 ORDER BY rowid LIMIT 1)='Confirmed'
   AND EXISTS(SELECT 1 FROM mobile_verification WHERE account=?1 AND verified_until>?3)`

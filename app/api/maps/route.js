@@ -1,3 +1,4 @@
+import {personal} from "./personal.js"
 import {searchDraft} from "./draft.js"
 import {voice,voiceAvailable} from "./voice.js"
 import {chat,queueTripNotice} from "./chat.js"
@@ -36,6 +37,11 @@ export async function POST(req){
       if(raw.length>1024&&!["voiceOffer","voiceAnswer"].includes(input.op))return fail(413)
     }catch{return fail(400)}
     const ok=data=>Response.json(data,{headers:{"X-Wayfolk-Viewer":viewer,"Cache-Control":"private, no-store"}})
+    if(["favourites","favouriteSave","favouriteRemove","feedbackRead","feedbackSave","feedbackClear"].includes(input.op)){
+      if(input.op.endsWith("Save")&&!await allowSearch(env.DB,uid,"personal"))return fail(429)
+      const result=await personal(env.DB,uid,input)
+      return result?ok(result):fail(400)
+    }
     if(["draftRead","draftSave","draftClear"].includes(input.op)){
       if(input.op==="draftSave"&&!await allowSearch(env.DB,uid,"draft"))return fail(429)
       const result=await searchDraft(env.DB,uid,input)

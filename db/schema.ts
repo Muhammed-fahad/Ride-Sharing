@@ -99,3 +99,17 @@ export const searchDraft=sqliteTable("search_draft",{
   data:text("data").notNull(),
   expires:integer("expires").notNull()
 },t=>[index("draft_expiry").on(t.expires)])
+
+export const favouriteRoute=sqliteTable("favourite_route",{
+  id:text("id").primaryKey(),
+  account:text("account").notNull(),
+  gid:text("gid").notNull(),
+  details:text("details").notNull()
+},t=>[index("route_owner").on(t.account,t.gid)])
+
+export const appFeedback=sqliteTable("app_feedback",{
+  account:text("account").primaryKey(),
+  score:integer("score").notNull(),
+  topic:text("topic").notNull(),
+  updated:integer("updated").notNull()
+})

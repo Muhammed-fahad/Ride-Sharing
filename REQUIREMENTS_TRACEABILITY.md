@@ -1,5 +1,19 @@
 # Wayfolk acceptance matrix
 
+## Customer P2 · 30 December 2026
+
+| P2 | Change and coverage | Remaining validation |
+| --- | --- | --- |
+| 23–25 Personalisation and commute | Passenger history, opt-out, forward and return searches, repeated travel days. journey.test and community-booking browser | Pilot usefulness of time suggestions |
+| 26–28 Guidance and interaction | Role guides, reduced-motion-aware transitions, optional supported search vibration | Physical device UX and haptics |
+| 29–30 Appearance and favourites | System, dark and light settings. Private saved routes. ride-planner browser and location-d1 | Manual visual review on phones |
+| 31 Costs and receipts | Trip and monthly downloads by role with separate budgets and shares. journey.test | Live receipts depend on payment processing |
+| 32 Trust | Explain existing document review and minimum rating sample | No inferred on-time guarantee. Reliability metrics require evidence |
+| 33 Languages | Tamil and Kannada preferences, guidance and report controls. journey.test | Remaining English surfaces and native speaker review |
+| 34 Resource use | Optional slower idle refresh and reduced decoration, unchanged active polling | Measure battery and network usage on phones |
+| 35 Feedback | One editable topic and score per verified account. location-d1 | Pilot samples and trend evaluation |
+| 36 Native | My rides links and stop haptics in companions, Android night theme. Native CI | Full native booking clients, signing, distribution and device testing |
+
 ## Customer P1 · 30 December 2026
 
 | P1 | Change and coverage | Remaining validation |

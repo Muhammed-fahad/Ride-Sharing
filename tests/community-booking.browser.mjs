@@ -1,4 +1,5 @@
 import {voice} from "../app/api/maps/voice.js"
+import {personal} from "../app/api/maps/personal.js"
 import {searchDraft} from "../app/api/maps/draft.js"
 import {chat} from "../app/api/maps/chat.js"
 import {waitForTrip} from "../app/api/board/watch.js"
@@ -84,7 +85,7 @@ try{
     await page.route("**/api/maps",async r=>{
       const input=r.request().postDataJSON()
       if(input.op==="route")return r.fulfill({json:{km:5,minutes:13,legs:[input.points]}})
-      const result=input.op.startsWith("draft")?await searchDraft(db,userId,input):input.op.startsWith("voice")?await voice(relay,userId,input):input.op.startsWith("chat")?await chat(db,userId,input):input.op==="capabilities"?{voice:true,places:false,tracking:true,phone:true,...(userId==="driver"?{pushKey:"simulated"}:{})}:
+      const result=/^(favourite|feedback)/.test(input.op)?await personal(db,userId,input):input.op.startsWith("draft")?await searchDraft(db,userId,input):input.op.startsWith("voice")?await voice(relay,userId,input):input.op.startsWith("chat")?await chat(db,userId,input):input.op==="capabilities"?{voice:true,places:false,tracking:true,phone:true,...(userId==="driver"?{pushKey:"simulated"}:{})}:
         input.op==="pushTest"?{state:"accepted"}:input.op.startsWith("push")?await subscription(db,userId,input):
         ["deviceStatus","pair","disconnect"].includes(input.op)?await manageDevice(db,userId,input):await position(db,userId,input)
       await r.fulfill({json:result||{},status:result?200:403})
@@ -541,12 +542,25 @@ try{
   await click(rider,"Delete draft")
   await rider.getByText("Draft deleted",{exact:true}).waitFor()
   console.log("Private draft reload, pins and deletion passed")
+  await rider.getByText(/^Favourite routes/).click()
+  await rider.getByLabel("Route name",{exact:true}).fill("Morning commute")
+  await click(rider,"Save route")
+  await rider.getByText("Route saved",{exact:true}).waitFor()
+  await rider.reload()
+  await rider.getByLabel("Browse community").selectOption("a")
+  await rider.locator(".wf-commutes button").filter({hasText:"Morning commute"}).first().waitFor()
   const returnSearch=rider.waitForRequest(req=>req.url().endsWith("/api/board")&&req.postDataJSON().query?.from===query.to)
   await click(rider,"Find return ride")
   const reverse=(await returnSearch).postDataJSON()
   assert.equal(reverse.op,"read")
   assert.equal(reverse.query.to,query.from)
   assert.equal(reverse.query.gid,"a")
+  const forward=rider.waitForRequest(req=>req.url().endsWith("/api/board")&&req.postDataJSON().query?.from===query.from)
+  await rider.locator(".wf-commutes .wf-actions button").filter({hasText:"Morning commute"}).click()
+  const again=(await forward).postDataJSON()
+  assert.equal(again.op,"read")
+  assert.equal(again.query.to,query.to)
+  console.log("Private favourite survives reload and searches without a booking")
   console.log("Location shared, viewed and cleared")
   console.log("Reverse-role request, arrival, passenger boarding, completion and history passed")
 }finally{

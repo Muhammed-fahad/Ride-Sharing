@@ -79,3 +79,20 @@ test("operator sees an outage and a healthy replacement window",async t=>{
   assert.match(healthy,/board · 100 requests/)
   assert.doesNotMatch(healthy,/Server errors at or above/)
 })
+
+test("Cleanup monitoring detects failure, silence and closure without trusting malformed signals",async()=>{
+  let clock=0
+  const feed=windowFeed(()=>clock)
+  feed.push('{"event":"wayfolk.cleanup","signal":"ok","session":"private"}')
+  assert.match(await feed.render(),/Cleanup unverified/)
+  feed.push('{"event":"wayfolk.cleanup","signal":"ok"}')
+  clock=149999
+  assert.match(await feed.render(),/Recent cleanup signal/)
+  clock++
+  assert.match(await feed.render(),/Cleanup overdue/)
+  feed.push('{"event":"wayfolk.cleanup","signal":"failed"}')
+  feed.push('{"event":"wayfolk.cleanup","signal":"ok"}')
+  assert.match(await feed.render(),/Scheduled cleanup failed/)
+  feed.end()
+  assert.match(await feed.render(),/Cleanup unverified/)
+})

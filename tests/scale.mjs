@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { Miniflare } from "miniflare";
-import { handleBoard, readState } from "../app/api/board/store.js";
+import { serveBoard, handleBoard, readState } from "../app/api/board/store.js";
 import { sync } from "../app/directory.js";
 import { day, view } from "../app/model.js";
 
@@ -53,6 +53,36 @@ try {
     assert.ok(body.rides.every(r=>r.p.gid===group(i)));
     return body;
   }
+  // Measure the private API, including authorization filters and response decoding.
+  // Benchmark a real match, not just an empty result or internal model projection.
+  await db.batch(users.map((user,i)=>put("trust/d"+i,{kind:"driver",id:"d"+i,user,
+    status:"Approved",vehicle:"Bike",expires:Date.now()+86400000*14})))
+  async function measure(label,activityOnly,n){
+    const start=performance.now()
+    let bytes=0
+    for(let i=0;i<n;i++){
+      const userId=users[i%users.length]
+      const body=activityOnly?{op:"read",activityOnly:true}:{op:"read",
+        query:{gid:group(i),kind:"offer",date:base.date,time:"10:00",from:"A",to:"B"}}
+      const req=new Request("https://example.test/api/board",{method:"POST",
+        headers:{"x-wayfolk":"1"},body:JSON.stringify(body)})
+      const begin=performance.now()
+      const res=await serveBoard(req,db,{userId},false)
+      const raw=await res.text()
+      const data=JSON.parse(raw)
+      ;(samples[label]??=[]).push({status:res.status,ms:performance.now()-begin})
+      assert.equal(res.status,200)
+      bytes+=Buffer.byteLength(raw)
+      if(activityOnly)assert.deepEqual(data,{events:[]})
+      else{
+        assert.ok(data.rides.some(r=>!r.mine&&r.start==="A"&&r.end==="B"))
+        assert.ok(data.rides.every(r=>r.p.gid===group(i)))
+      }
+    }
+    return {rps:Number((1000*n/(performance.now()-start)).toFixed(1)),avgBytes:Math.round(bytes/n)}
+  }
+  const workload={firstSearch:await measure("firstSearch",false,1),
+    alerts:await measure("alerts",true,100),search:await measure("search",false,100)}
   await call(null,reader(0));
   const writes = Array.from({length:12},(_,i)=>({
     i,key:crypto.randomUUID(),action:{...base,op:"post",activeId:group(i),time:"21:00"}
@@ -70,7 +100,7 @@ try {
   assert.equal(new Set(final.state.rides.map(r=>r.id)).size,final.state.rides.length);
   for (const w of writes)
     assert.equal(final.state.rides.filter(r=>r.owner===users[w.i] && r.time===w.action.time).length,1);
-  assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM community_records WHERE id GLOB 'receipt/*'").first("n"),writes.length);
+  assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM community_records WHERE id GLOB 'receipt/*' AND id NOT GLOB 'receipt/search-*'").first("n"),writes.length);
   for (const [i,user] of users.entries()) {
     const body = await call("parityRead",reader(i));
     assert.deepEqual(body,JSON.parse(JSON.stringify(view(final.state,user))));
@@ -85,7 +115,7 @@ try {
       p50Ms:percentile(.5),p95Ms:percentile(.95)};
   }
   console.log(JSON.stringify({localD1:true,accounts:users.length,groups:3,bursts:1,
-    initialRides:seed.rides.length,finalRides:final.state.rides.length,parity:true,summary}));
+    initialRides:seed.rides.length,finalRides:final.state.rides.length,parity:true,workload,summary}));
 } finally {
   await mf.dispose();
 }

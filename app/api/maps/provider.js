@@ -13,7 +13,7 @@ export function plan(input){
   if(input.op==="route"&&Array.isArray(input.points)&&input.points.length>=2&&input.points.length<=4){
     const points=input.points.map(stop)
     if(points.some((p,i)=>i&&metres(points[i-1],p)<1))throw Error()
-    return {path:"routing",points,params:{waypoints:points.map(p=>p.join(",")).join("|"),mode:"drive",format:"geojson"}}
+    return {path:"routing",points,params:{waypoints:points.map(p=>p.join(",")).join("|"),mode:"drive",traffic:"approximated",format:"geojson"}}
   }
   throw Error()
 }
@@ -38,7 +38,11 @@ export function normalize(job,body){
     if(metres(points[0],job.points[i])>500||metres(points.at(-1),job.points[i+1])>500)throw Error()
     return points
   })
-  return {legs,seconds:time,km:(distance/1000).toFixed(1),minutes:Math.ceil(time/60)}
+  const metrics=body.features[0].properties.legs
+  const first=Array.isArray(metrics)&&metrics.length===legs.length&&metrics[0]
+  const valid=first&&Number.isFinite(first.distance)&&first.distance>0&&first.distance<=distance&&
+    Number.isFinite(first.time)&&first.time>0&&first.time<=time
+  return {legs,...(valid?{firstLeg:{metres:first.distance,seconds:first.time}}:{}),seconds:time,km:(distance/1000).toFixed(1),minutes:Math.ceil(time/60)}
 }
 export async function provider(job,key,request=fetch){
   const operation=job.points?"route":"suggest"

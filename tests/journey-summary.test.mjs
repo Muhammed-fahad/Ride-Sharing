@@ -49,3 +49,29 @@ test("Unknown, reverse, ambiguous and zero-length stop pairs have no valid journ
   assert.equal(journeySummary({...trip,via:"Gate"}),null)
   assert.equal(journeySummary({}),null)
 })
+
+import {dashboard,bookingState,otherMember} from "../app/booking-status.js"
+const start=Date.parse("2030-12-31T23:50:00+05:30")
+const booking={...trip,id:"leg",parentRide:"post",mine:true,kind:"offer",status:"Confirmed",
+  p:{name:"Alex",co:"Club"},peer:{name:"Sam",co:"Club"}}
+test("Booking profile is role-specific and absent until confirmed",()=>{
+  assert.equal(otherMember({...booking,status:"Pending"}),null)
+  assert.equal(otherMember({...booking,mine:false}),null)
+  assert.deepEqual(otherMember(booking),{name:"Sam",co:"Club",role:"Passenger"})
+  assert.equal(otherMember({...booking,kind:"request"}).role,"Driver")
+  assert.equal(otherMember({...booking,mine:false,joined:true}).name,"Alex")
+  assert.equal(otherMember({...booking,mine:false,joined:true,kind:"request"}).role,"Passenger")
+})
+test("Dashboard prioritises current pickups, pending decisions, plans and listings",()=>{
+  const pending={...booking,id:"ask",status:"Pending",time:"23:59",pendingUntil:start+100}
+  const groups=dashboard([pending,{...pending,id:"first",pendingUntil:start+50},booking,
+    {...booking,time:"23:59",date:"2031-01-01"},{...trip,mine:true,time:"23:59"},
+    {...booking,boardedAt:start-1,finishedAt:start},{...booking,mine:false}],start)
+  assert.deepEqual(groups.map(g=>g.title),["Active trips","Pending","Upcoming","Listings","History"])
+  assert.deepEqual(groups[1].rows.map(x=>x.ride.id),["first","ask"])
+  assert.equal(groups.flatMap(g=>g.rows).length,6)
+  assert.equal(bookingState(pending,start+100).status,"Expired")
+  assert.equal(bookingState({...booking,arrivedAt:start},start).step,2)
+  assert.equal(bookingState({...booking,boardedAt:start},start).step,3)
+  assert.equal(bookingState({...booking,noShowAt:start,finishedAt:start},start).step,null)
+})

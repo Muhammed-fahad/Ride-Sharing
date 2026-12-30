@@ -1,0 +1,110 @@
+.wf-trips{margin:18px 0 30px}
+.wf-trips h2{font-size:19px;letter-spacing:-.4px;margin:22px 0 10px}
+.wf-tabs,.wf-line,.wf-rebook,.wf-meet,.wf-counterpart{display:flex;gap:10px;align-items:center}
+.wf-tabs,.wf-rebook{flex-wrap:wrap}
+.wf-tabs button,.wf-rebook button{background:white;color:#20436d;border:1px solid #d7e2ed;border-radius:24px;padding:8px 14px;min-height:44px;font-size:14px}
+.wf-tabs button[aria-pressed=true]{background:#13355b;color:white;border-color:#13355b}
+.trip.wf-booking{gap:9px;font-size:14px;font-weight:450;color:#415776;line-height:1.4}
+.wf-booking>b{font-size:15px;color:#203c5a}
+.wf-line{justify-content:space-between}
+.wf-badge{font-weight:600;background:#edf4ff;color:#184da1;padding:5px 10px;border-radius:10px;font-size:13px}
+.wf-badge[data-group="Pending"]{background:#fff2d7;color:#7a4802}
+.wf-badge[data-group="Active trips"],.wf-badge[data-group="Upcoming"]{background:#dff6ee;color:#095643}
+.wf-badge[data-group="History"]{background:#edf0f4;color:#41526a}
+.wf-itinerary{font-size:18px;letter-spacing:-.35px;color:#112f50;font-weight:650}
+.wf-who{border-top:1px solid #e1eaf3;padding-top:12px;margin-top:auto;font-weight:600}
+.wf-who small,.wf-counterpart small,.wf-meet small{display:block;font-weight:400;color:#425873;font-size:14px}
+.wf-counterpart,.wf-meet,.wf-end,.wf-pickup,.wf-rebook{border-radius:16px;background:#eff5fc;margin:14px 0;padding:14px;color:#15375c;overflow-wrap:anywhere}
+.wf-counterpart>svg,.wf-meet>svg,.wf-line svg{flex:none}
+.wf-counterpart small svg{vertical-align:middle;color:#096450}
+.wf-meet,.wf-rebook{background:#e9f8f2}
+.wf-end{background:#fff2ed;color:#792b19}
+.wf-meet-help{display:grid;gap:8px;line-height:1.4;margin-bottom:10px}
+.wf-meet-help button{justify-content:center;min-height:44px;white-space:normal}
+.wf-approval [role=timer]{font-variant-numeric:tabular-nums;font-weight:600}
+.wf-pickup summary{cursor:pointer;font-weight:600;padding:8px 0}
+.wf-pickup select{width:100%;min-width:0}
+.wf-steps{list-style:none;display:grid;grid-template-columns:repeat(5,1fr);padding:0;margin:20px 0;gap:3px}
+.wf-steps li{border-top:4px solid #dce5f0;font-size:12px;padding:7px 0 0;color:#50647d;text-align:center;overflow-wrap:anywhere}
+.wf-steps li[data-reached=true]{border-color:#118165;color:#125d4b}
+.wf-steps li[aria-current=step]{color:#124ba8;border-color:#1268d5;font-weight:700}
+@media(max-width:405px){.wf-steps{grid-template-columns:1fr;gap:0}.wf-steps li{text-align:left;border:0;border-left:3px solid #dce5f0;padding:2px 10px;font-size:13px}.wf-steps li[aria-current=step]{background:#eff5ff}}
+.wf-trips .grid.rides{grid-template-columns:repeat(auto-fill,minmax(min(100%,295px),1fr))}
+.wf-steps{grid-template-columns:1fr 1.18fr .88fr 1fr 1.17fr}
+.wf-steps li{font-size:clamp(10px,2.75vw,11px);letter-spacing:-.2px}
+@media(max-width:405px){.wf-steps{grid-template-columns:1fr}.wf-steps li{font-size:13px}}
+.wf-trip-help,.wf-trip-sync{display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;padding:10px 14px;border-radius:14px;margin:10px 0}
+.wf-trip-help{background:#fff4f3;color:#74313c}
+.wf-trip-help a{display:inline-flex;align-items:center;min-height:44px;color:#971b2b;font-weight:700}
+.wf-trip-help small{flex:1 1 180px;line-height:1.45}
+.wf-trip-sync{background:#e9f7f1;color:#155641;font-size:.88rem}
+.wf-trip-sync span{font-weight:600}
+.wf-trip-sync[data-stale=true]{background:#fff2dc;color:#76430d}
+.wf-trip-summary{background:#f0f8f5;color:#153e37;padding:18px;border-radius:18px;margin:16px 0;overflow-wrap:anywhere}
+.wf-trip-summary header,.wf-trip-summary dl div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.wf-trip-summary header{font-weight:600;background:transparent;border:0}
+.wf-trip-summary header strong{font-size:1.7rem;letter-spacing:-.03em}
+.wf-trip-summary h3{margin:12px 0 4px;font-size:1.12rem}
+.wf-trip-summary p,.wf-trip-summary small{color:#3d625c;line-height:1.45}
+.wf-trip-summary dl{border-block:1px dashed #aacac0;padding:10px 0;margin:14px 0}
+.wf-trip-summary dl div{padding:5px 0;font-size:.9rem}
+.wf-trip-summary dd{font-weight:600;margin:0}
+.wf-test-ledger,.wf-case{background:#f3f6fc;padding:16px;border-radius:14px;display:grid;gap:10px;overflow-wrap:anywhere;margin:12px 0}
+.wf-test-ledger ol{padding-left:18px}
+.wf-test-ledger li{margin:8px 0}
+.wf-test-ledger small,.ride-report>small{display:block;line-height:1.5;color:#425875}
+.ride-report select,.case-list select{width:100%;max-width:100%;font-size:16px;min-height:44px}
+.ride-report>label{display:block;margin:14px 0 8px}
+
+.wf-resume{margin:14px auto 8px;max-width:760px;--ink:#07574b;--tint:#e1f6ee}
+.wf-resume[data-wait=true]{--ink:#814400;--tint:#fff2d9}
+.wf-resume>button{width:100%;background:white;border:1px solid #d6e1ec;border-radius:20px;box-shadow:0 4px 14px #0d345209;color:#102949;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:16px;text-align:left;line-height:1.35}
+.wf-resume>button:focus-visible{outline:3px solid #2069c4;outline-offset:3px}
+.wf-resume-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:15px;background:var(--tint);color:var(--ink)}
+.wf-resume-text{display:grid;gap:4px;overflow-wrap:anywhere}
+.wf-resume-text strong{font-size:13px;color:var(--ink)}
+.wf-resume-text small{font-size:13px;font-weight:450;color:#415979}
+.wf-resume-route,.wf-resume-open{display:flex;align-items:center;gap:7px}
+.wf-resume-route b{min-width:0;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wf-resume svg{flex:none}
+.wf-resume-open{font-size:14px;color:#174f9a}
+@media(max-width:540px){
+ .wf-resume>button{gap:6px 11px;padding:13px;grid-template-columns:auto minmax(0,1fr)}
+ .wf-resume-icon{align-self:start;width:34px;height:34px;border-radius:12px}
+ .wf-resume-open{grid-column:2;gap:3px}
+ .wf-resume-route b{font-size:15px}
+}
+
+.wf-chat{margin-block:12px;padding:12px;border:1px solid #cadcd7;border-radius:16px}
+.wf-chat summary{cursor:pointer;font-weight:650;line-height:44px}
+.wf-chat [role=log]{max-height:200px;overflow:auto;overscroll-behavior:contain}
+.wf-chat [role=log] p{width:fit-content;max-width:88%;padding:8px 12px;border-radius:14px;background:#eef2f6;color:#172838;overflow-wrap:anywhere}
+.wf-chat [role=log] .mine{margin-left:auto;background:#dcf6ed}
+.wf-chat form{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.wf-chat input{flex:1 1 150px;min-width:0;font-size:16px;min-height:44px}
+.wf-chat button{min-height:44px}
+.wf-chat summary strong:not(:empty),.wf-trip-notice{display:inline-block;color:#08554a;background:#dcf6ed;border-radius:10px;font-size:.9rem;line-height:1.45;padding:4px 9px;overflow-wrap:anywhere}
+.wf-draft small{display:block;line-height:1.5;margin-top:6px}
+.wf-draft button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.wf-trip-help details{flex-basis:100%;overflow-wrap:anywhere}
+.wf-trip-help summary{cursor:pointer;font-weight:600;line-height:44px}
+.wf-trip-help button{min-height:44px;padding:8px 12px;background:white;color:#74313c;border-radius:10px;margin:6px 6px 0 0}
+
+.wf-prefs,.wf-support{max-width:100%;overflow-wrap:anywhere;margin-block:12px}
+.wf-prefs fieldset{min-width:0;border:1px solid #bacdd1;border-radius:14px;padding:12px}
+.wf-prefs legend{max-width:100%;font-weight:600}
+.wf-prefs summary,.wf-support summary{min-height:44px;padding:10px 0;cursor:pointer;font-weight:600}
+.wf-prefs label,.wf-consent,.wf-support label{display:flex;align-items:center;gap:10px;min-height:44px;line-height:1.45;flex-wrap:wrap;color:#183b45}
+.wf-consent{display:grid;grid-template-columns:auto minmax(0,1fr);margin-block:10px}
+.wf-prefs input[type=checkbox],.wf-consent input{width:20px;height:20px;flex:none;accent-color:#11594b}
+.wf-prefs input[type=time],.wf-support input,.wf-support select{font-size:16px;min-height:44px;max-width:100%;min-width:0}
+.wf-prefs button,.wf-support button,.wf-meet-help button{min-height:44px;white-space:normal;height:auto;overflow-wrap:anywhere}
+.wf-prefs small,.wf-support small{display:block;line-height:1.5;color:#39515d;margin-block:8px}
+@media (prefers-reduced-motion:reduce){
+  html:focus-within,html{scroll-behavior:auto!important}
+  .wf-match,.wf-booking,.wf-resume *,.wf-route *,.wf-results *,.wf-chat *{transition:none!important;animation:none!important}
+}
+@media (forced-colors:active){
+  .wf-booking,.wf-match,.wf-prefs fieldset,.wf-trip-sync,.wf-approval{border:1px solid CanvasText}
+  :is(button,a,input,select,summary):focus-visible{outline:3px solid Highlight!important}
+}

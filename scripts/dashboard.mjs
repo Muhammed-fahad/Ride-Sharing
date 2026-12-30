@@ -24,7 +24,7 @@ function* fixture(name) {
       const traceId="00000000-0000-4000-8000-"+String(++n).padStart(12,"0")
       const fail=endpoint==="mobile"&&((name==="Failure burst"&&i<8)||(name==="Sparse traffic"&&i===0))
       const slow=name==="Slow board"&&endpoint==="board"&&i>=90
-      const stages=endpoint==="board"?["identity","verification","board"]:["identity","mobile"]
+      const stages=endpoint==="board"?["identity","verification","board","matching","query","command"]:["identity","mobile"]
       for(const stage of stages) yield JSON.stringify({event:"wayfolk.span",stage,traceId,
         signal:"ok",durationMs:stage===endpoint?(slow?2100:90+i):15})
       yield JSON.stringify({event:"wayfolk.http",endpoint,traceId,signal:fail?"unavailable":"ok",
@@ -57,7 +57,7 @@ async function panel(title,description,lines,open) {
   <h2>Operator checks</h2>
   ${alerts.map(a=>`<div class="finding"><span class="${a.level}">${a.level}</span><div><b>${a.scope} · ${a.title}</b><p>${a.action}</p></div></div>`).join("")}
   <h2>Request performance</h2>
-  ${endpoints.filter(([key,r])=>!["other","maps"].includes(key)||r.requests).map(([key,r])=>`
+  ${endpoints.filter(([key,r])=>!["other","maps","payment","tracker"].includes(key)||r.requests).map(([key,r])=>`
     <h3>${key} · ${r.requests} requests</h3>
     <article>${tile("p50",ms(r.p50Ms))}${tile("p95",ms(r.p95Ms))}${tile("p99",ms(r.p99Ms))}${tile("5xx",r.errors)}</article>
     <p>${r.rejected} rejected (4xx), including ${r.conflicts} conflicts.</p>

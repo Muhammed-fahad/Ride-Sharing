@@ -3,12 +3,16 @@
 export const progressOps=["arrive","board","finish","renewPickup","noShow"]
 export const maxAttempts=5
 export function pickupDeadline(r,start){
-  return Math.min(start+r.durationMinutes*60000,(r.codeIssuedAt||0)+600000)
+  if(!Number.isFinite(r.codeIssuedAt))return 0
+  // Previously issued codes retain their original deadline.
+  const normal=r.codeIssuedAt+600000
+  const until=r.pickupGrace?Math.max(normal,start+300000):normal
+  return Math.min(start+r.durationMinutes*60000,until)
 }
 export function canReportAbsence(r,driver,now,start){
   return r?.parentRide && r.status==="Confirmed" && !r.archived && !r.finishedAt && !r.boardedAt &&
     now>=start+300000 && now<start+r.durationMinutes*60000+900000 &&
-    (driver ? !!r.arrivedAt && now>=r.arrivedAt+300000 : !r.arrivedAt)
+    (r.arrivedAt ? now>=r.arrivedAt+300000 : !driver)
 }
 export function progress(ride,driver,now,start){
   if(!ride?.parentRide||ride.status!=="Confirmed"||ride.archived)return null

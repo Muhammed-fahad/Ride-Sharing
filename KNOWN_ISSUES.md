@@ -1,0 +1,50 @@
+# Release risks
+
+## Customer P2 · 30 December 2026
+
+Native apps are location companions with browser shortcuts. No standalone native booking or store distribution. Device checks, accessibility and linguistic review remain open. Cost history covers available completed bookings only. No live payment receipts, automated punctuality score, measured battery savings or representative satisfaction data.
+
+## Customer P1 · 30 December 2026
+
+Automatic replacement is limited to a detected loss of an unboarded passenger booking in the current community with per-trip consent. No seat is automatically requested. Tab reload recovery needs session storage, an authenticated board and an eligible booking. Quiet hours affect this device’s closed-app push subscription. Background-tab notices have a separate control. Estimated congestion is not real-time traffic. Support cases still need an available reviewer. Screen reader and full language coverage remain unverified.
+
+## Customer P0 · 30 December 2026
+
+Active notification inspection cannot prove the user saw a particular test. The emergency panel requires an already loaded trip and location permission for coordinates. Emergency responses are not monitored by Wayfolk. No live relay or healthy hosted cleanup heartbeat was found. Sandbox payment tests do not move funds. Physical pilot and real driver supply remain unverified.
+
+## Search recovery and trip notices · 30 December 2026
+
+A saved draft is opt-in, lasts 30 minutes and replaces any previous saved draft. Expired data may await maintenance for physical deletion. Unread indicators are per session and can reappear after reload. Device delivery is best effort. A live relay, scheduler heartbeat, physical-device validation, broader translation and independent accessibility review remain open.
+
+## Device alerts and voice · 30 December 2026
+
+Voice requires configured TURN and both participants in foreground Trip chat. There is no telephone bridge or background ringing. Physical receipt of Web Push is distinct from push provider acceptance. GPS remains gated on independent cleanup ticks. Real-device and relay verification are outstanding.
+
+## Trip chat and route matching · 30 December 2026
+
+Chat polls every four seconds only while open and visible. Closed-app chat notices require device opt-in. Text screening cannot detect all disclosures. Reads expire within 15 minutes or by trip end. Physical deletion may lag while the scheduler is unavailable. The hosted cleanup heartbeat was absent at preflight.
+
+## Route alerts and trip recovery
+
+Route alerts cover new full routes and scheduled intermediate legs in one community with exact normalized endpoints and a 30-minute tolerance. One watch lasts until the earliest of the pickup window end, verification expiry and 24 hours. A match may be missed after a worker interruption. Hosted push credentials were present at this preflight. The GPS cleanup heartbeat was absent. Verify actual device delivery, expiry while idle and locked-screen use independently.
+
+## First visit and repeat journeys
+
+Repeat searches reuse available public stop pins. Availability alerts are also accessible from My rides. Full translation, signed-in phone testing and real rider feedback remain open.
+
+## Customer experience · Search and pickup
+
+Unsaved search drafts last only in memory. Route alerts can also be reviewed in My rides. Pickup presets retain their 30-second cooldown. Real-device validation of the changed flows remains open.
+
+Dev still had no hosted cleanup heartbeat at the pre-release check. The first verified board load and map capabilities can claim one expiry sweep per minute and process up to 50 local events. With no traffic this path is idle. Only a scheduled sweep updates trip_cleanup. Verify actual idle operation and event retention before enabling sharing.
+
+- The hosted one-minute cleanup schedule still needs evidence. Never substitute request-driven activity for a scheduler heartbeat. Keep live sharing gated. Confirm removal of synthetic expired fixes and retention of unexpired ones.
+- Device pairing, locked-screen GPS, battery usage, background notifications and loss of connectivity need two consenting testers and real Android and iOS devices. The previous map centering check covers location acquisition only.
+- Push delivery depends on runtime lifetime extension and healthy retries. Failure cannot invalidate the booking. Delayed delivery and lost signals remain possible. Clients must refresh the authoritative view.
+- Commands including private joins can still load the full board. Load and profile each command before introducing narrower snapshots. Never use a partial read that misses blocks, conflicts or revocations.
+- No distributed dispatch, managed event relay, independent regional failover, full mobile client or production settlement was provisioned. No public capacity or availability claim is warranted.
+- See REQUIREMENTS_TRACEABILITY.md for outstanding accessibility, independent QA, incident response and operational release evidence.
+
+The Google Cloud deployment is intentionally disconnected. The event consumer requires a future authorized identity and separate project. Cloud configuration validation cannot prove IAM behavior in a live account. A cancelled iPhone job on the preceding revision supplied no build evidence. Check the current workflow. The geographic experiment measures SQLite and distance checks only. It cannot establish a city-scale availability or latency guarantee.
+
+The hosted trip_cleanup table was empty at the start of the booking continuity change. Request-driven expiry provides no deletion guarantee during long gaps in usage. Do not infer scheduler health from successful request-driven cleanup. The iPhone simulator build now uses a separate hosted macOS runner pool. A successful simulator build cannot certify locked-screen GPS.

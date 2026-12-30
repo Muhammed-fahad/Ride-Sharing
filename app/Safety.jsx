@@ -1,6 +1,6 @@
 "use client"
 import React from "react"
-import {signals} from "./trust.js"
+
 import "./safety.css"
 
 const date=value=>new Date(value).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" IST"
@@ -63,21 +63,75 @@ export function SafetyCenter({data:{trust={}},act,busy}){
   </details>
 }
 
+export function TripHelp({ride}){
+  const [fix,setFix]=React.useState(null)
+  const [message,say]=React.useState("")
+  const [loading,setLoading]=React.useState(false)
+  const sequence=React.useRef(0)
+  const timer=React.useRef(null)
+  function clear(){
+    sequence.current++
+    clearTimeout(timer.current)
+    setFix(null);say("");setLoading(false)
+  }
+  React.useEffect(()=>{
+    const hide=()=>{if(document.hidden)clear()}
+    document.addEventListener("visibilitychange",hide)
+    window.addEventListener("pagehide",clear)
+    return ()=>{
+      sequence.current++
+      clearTimeout(timer.current)
+      document.removeEventListener("visibilitychange",hide)
+      window.removeEventListener("pagehide",clear)
+    }
+  },[])
+  function locate(){
+    clear()
+    const attempt=sequence.current
+    setLoading(true)
+    say("Checking this phone’s location…")
+    function unavailable(){
+      if(sequence.current!==attempt)return
+      setLoading(false)
+      say("Location unavailable. Use a nearby landmark or street name.")
+    }
+    if(!navigator.geolocation)return unavailable()
+    navigator.geolocation.getCurrentPosition(({coords,timestamp})=>{
+      if(sequence.current!==attempt||document.hidden)return
+      const age=Date.now()-timestamp
+      if(![age,coords.latitude,coords.longitude,coords.accuracy].every(Number.isFinite)||
+        age< -1000||age>15000||coords.accuracy<0)return unavailable()
+      setLoading(false)
+      say("")
+      setFix({lat:coords.latitude.toFixed(5),lng:coords.longitude.toFixed(5),accuracy:Math.ceil(coords.accuracy),timestamp})
+      timer.current=setTimeout(clear,60000-Math.max(age,0))
+    },unavailable,{enableHighAccuracy:true,timeout:8000,maximumAge:0})
+  }
+  return <div className="wf-trip-help">
+    <a href="tel:112">SOS · Dial 112 in India</a>
+    <small>Opens your dialler. Wayfolk does not monitor emergencies.</small>
+    <details onToggle={e=>{if(!e.currentTarget.open)clear()}}>
+      <summary>Emergency details</summary>
+      <p>Planned trip · {ride.start} → {ride.end} · {ride.vehicle}</p>
+      <small>These stops are not your current location. You can check this phone’s location without sharing it with Wayfolk. It clears within a minute.</small>
+      <div role="status">
+        {fix&&<p>Latitude {fix.lat} · Longitude {fix.lng}<br/>Reported accuracy {fix.accuracy} m · {date(fix.timestamp)}</p>}
+        {message}
+      </div>
+      <button type="button" disabled={loading} onClick={locate}>{fix?"Refresh location":"Show my location"}</button>
+      {(fix||loading)&&<button type="button" onClick={clear}>Clear location</button>}
+    </details>
+  </div>
+}
+
 export function SafetyRide({r,data,busy,act}){
   const confirmed=r.parentRide&&r.status==="Confirmed"&&(r.mine||r.joined)
   const share=data.trust?.sharing.find(t=>t.rideId===r.id)
   if(r.mine&&!r.parentRide)return null
   return <section className="wf-safety">
-    {confirmed&&r.rating&&<p>Other member · {r.rating} / 5 from at least three people</p>}
+
     {confirmed&&!r.finishedAt&&<>
-      <a href="tel:112">SOS · Dial 112 in India</a>
-      <p>Opens your dialler. Wayfolk does not monitor emergencies.</p>
-      <details><summary>Send a private update</summary>
-        <form onSubmit={submit(({message})=>act({op:"signal",id:r.id,message},"Update sent"))}>
-          <label>Message<select name="message">{signals.map(m=><option key={m}>{m}</option>)}</select></label>
-          <button className="outline" disabled={busy}>Send without phone number</button>
-        </form>
-      </details>
+      <b>Trusted contact</b>
       {share?<button disabled={busy} className="outline" onClick={()=>act({op:"stopShare",ref:share.id},"Sharing stopped")}>Stop sharing trip</button>:
         <details><summary>Share with a trusted contact</summary>
           <p>Ask them for a code from My rides → Safety. They’ll see stops, time and status until the trip ends or for up to 24 hours. GPS and member details stay private.</p>
@@ -89,6 +143,8 @@ export function SafetyRide({r,data,busy,act}){
     </>}
     {confirmed&&r.finishedAt&&r.boardedAt&&!r.noShowAt&&(r.rated?<p>Rating submitted</p>:
       <form onSubmit={submit(({score})=>act({op:"rateTrip",id:r.id,score:Number(score)},"Rating submitted"))}>
+        <b>How was the trip?</b>
+        <small>Your individual score stays private. Wayfolk shows an average on confirmed trips after ratings from at least three different members.</small>
         <label>Rate the other member<select required name="score" defaultValue=""><option disabled value="">Choose stars</option>{[5,4,3,2,1].map(x=><option key={x} value={x}>{x} / 5</option>)}</select></label>
         <button disabled={busy} className="outline">Submit rating</button>
       </form>)}

@@ -10,7 +10,8 @@ import {departure} from "./model.js"
 export default function TripSharing({ride,request}){
   const driver=ride.kind==="offer"?ride.mine:ride.joined
   const [phone,setPhone]=useState(false)
-  const [enabled,allow]=useState(false),[active,set]=useState(false)
+  const [attempt,recheck]=useState(0)
+  const [enabled,allow]=useState(null),[active,set]=useState(false)
   const [message,say]=useState(""),[point,mark]=useState(null)
   const [routeConsent,consent]=useState(false)
   const [canRoute,permit]=useState(false)
@@ -18,9 +19,9 @@ export default function TripSharing({ride,request}){
   const start=departure(ride),end=start+ride.durationMinutes*60000
   useEffect(()=>{
     let mounted=true
-    mapsCall(request,{op:"capabilities"}).then(c=>{if(mounted){allow(c.tracking);setPhone(c.phone===true)}}).catch(()=>{})
+    mapsCall(request,{op:"capabilities"}).then(c=>{if(mounted){allow(c.tracking===true);setPhone(c.phone===true)}}).catch(()=>{if(mounted)allow(false)})
     return ()=>{mounted=false}
-  },[request])
+  },[request,attempt])
   useEffect(()=>{
     if(!active)return
     let closed=false,session,cancel,timer,expiry,deadline
@@ -34,6 +35,7 @@ export default function TripSharing({ride,request}){
       revoke()
       document.removeEventListener("visibilitychange",hidden)
       window.removeEventListener("pagehide",stop)
+      window.removeEventListener("offline",fail)
     }
     function stop(){
       finish();mark(null);set(false);consent(false)
@@ -65,33 +67,39 @@ export default function TripSharing({ride,request}){
         if(closed)return revoke()
         cancel=trackPickup(navigator.geolocation,async(p,time)=>{
           try{
-            await mapsCall(request,{op:"fix",id,session,point:p,sampled:Math.floor(time)})
+            const ack=await mapsCall(request,{op:"fix",id,session,point:p,sampled:Math.floor(time)})
             if(closed)return
-            const remaining=45000-(Date.now()-time)
+            const remaining=Math.min(time+45000,ack.expires)-Date.now()
+            if(!Number.isSafeInteger(ack.expires))return fail()
             if(remaining<=0)return fail()
             mark(p)
             clearTimeout(expiry)
-            expiry=setTimeout(()=>mark(null),remaining)
+            expiry=setTimeout(()=>{mark(null);say("Last update expired. Waiting for GPS.")},remaining)
             say("Sharing approximate location with this passenger.")
           }catch{fail()}
         },fail)
       }catch{fail()}
     }
-    if(document.hidden||Date.now()<start-900000||Date.now()>=end){fail();return}
+    if(!navigator.onLine||document.hidden||Date.now()<start-900000||Date.now()>=end){fail();return}
     document.addEventListener("visibilitychange",hidden)
     window.addEventListener("pagehide",stop)
+    window.addEventListener("offline",fail)
     deadline=setTimeout(stop,end-Date.now())
     if(driver)begin()
     else watch()
     return finish
   },[active,driver,end,id,request,start,routeConsent])
-  if(!enabled)return null
+  if(!enabled)return <div className="wf-share">
+    <small role="status">{enabled===null?"Checking live location availability…":"Live location is off. Use Trip chat or a pickup update to find each other."}</small>
+    {enabled===false&&<button type="button" className="outline" onClick={()=>{allow(null);recheck(n=>n+1)}}>Check location availability</button>}
+    {driver&&phone&&<PhoneControl request={request} id={id} disconnectOnly/>}
+  </div>
   return <div className="wf-share">
     <small>{driver?"Share rounded GPS with this confirmed passenger. Wayfolk stores the latest fix for up to 45 seconds of viewing. Map tiles can reveal the area to OpenStreetMap. Start while parked.":"With driver consent, watching sends rounded locations and stop pins to Geoapify for car ETA and route checks."} Available from 15 minutes before pickup until scheduled arrival. Leaving this view stops browser updates.</small>
     {driver&&!active&&ride.vehicle==="Car"&&ride.pins?.some(Boolean)&&<label><input type="checkbox" checked={routeConsent} onChange={e=>consent(e.target.checked)}/> Allow passenger ETA and route checks for this session. Geoapify receives rounded locations and stop pins while the passenger watches.</label>}
     {driver&&!active&&phone&&<PhoneControl request={request} id={id} routeConsent={routeConsent}/>}
     {!driver&&active&&point&&canRoute&&ride.vehicle==="Car"&&ride.pins?.[ride.boardedAt?1:0]&&
-      <LiveEstimate key={ride.boardedAt?"drop":"pickup"} request={request} point={point} target={ride.pins[ride.boardedAt?1:0]} label={ride.boardedAt?"destination":"pickup"}/>}
+      <LiveEstimate scheduled={ride.boardedAt?end:start} key={ride.boardedAt?"drop":"pickup"} request={request} point={point} target={ride.pins[ride.boardedAt?1:0]} label={ride.boardedAt?"destination":"pickup"}/>}
     {!driver&&active&&point&&canRoute&&ride.boardedAt&&ride.vehicle==="Car"&&ride.pins?.[0]&&ride.pins[1]&&<RouteCheck key={JSON.stringify(ride.pins)} request={request} point={point} pins={ride.pins}/>}
     <button type="button" onClick={()=>{permit(false);if(active)consent(false);set(!active);mark(null);say(!active?"Connecting…":driver?"Stopped. The last fix expires within 45 seconds.":"")}}>
       {driver?(active?"Stop sharing":"Share my location"):(active?"Close live view":"Watch driver")}</button>
@@ -122,7 +130,7 @@ function Estimate({point,target,request,label}){
 }
 
 
-function LiveEstimate({point,target,request,label}){
+function LiveEstimate({point,target,request,label,scheduled}){
   const [estimate,show]=useState(null)
   const [lat,lng]=target
   useEffect(()=>{
@@ -132,8 +140,10 @@ function LiveEstimate({point,target,request,label}){
       try{
         const result=await mapsCall(request,{op:"route",points:[point,[lat,lng]]},ctrl.signal)
         if(ctrl.signal.aborted)return
-        const arrival=new Date(Date.now()+result.minutes*60000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"})
-        show({point,text:result.minutes+" min · around "+arrival+" IST"})
+        const eta=Date.now()+result.minutes*60000
+        const delay=Math.round((eta-scheduled)/60000)
+        const arrival=new Date(eta).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"})
+        show({point,text:result.minutes+" min · around "+arrival+" IST",delay})
       }catch{
         if(ctrl.signal.aborted)return
         show({point,text:"Road estimate unavailable. Retrying…"})
@@ -143,7 +153,10 @@ function LiveEstimate({point,target,request,label}){
     refresh()
     return ()=>{ctrl.abort();clearTimeout(timer)}
   },[point,lat,lng,request])
-  return <p role="status">Estimated time to {label} · {estimate?.point===point?estimate.text:"Checking roads…"}</p>
+  return <div role="status">Estimated time to {label} · {estimate?.point===point?estimate.text:"Checking roads…"}
+    {estimate?.point===point&&estimate.delay>=5&&<p><b>About {estimate.delay} min behind schedule.</b> Use Trip chat to coordinate.</p>}
+    <small>Includes estimated congestion. Traffic is not live.</small>
+  </div>
 }
 
 function RouteCheck({request,point,pins}){

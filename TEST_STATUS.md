@@ -1,0 +1,77 @@
+# Architecture verification · 29 December 2026
+
+## Customer P2 · 30 December 2026
+
+P2 verification adds distinct-date recurrence, group isolation, role-separated expense totals, private favourite CRUD, rounded pins, feedback replacement and deletion, plus restore sanitization. Browser coverage includes theme switching and favourite reload and search. CI builds unsigned native companions. Physical checks remain separate.
+
+## Customer P1 · 30 December 2026
+
+Node 24 unit and D1 checks include the routing model and quiet-hour boundaries with invalid and cross-account preferences. The Dev browser scenario exercises automatic alternatives, pricing, subscription preferences, authorized reload and case search. Refer to the matching workflow for the final result.
+
+## Customer P0 · 30 December 2026
+
+route-alerts-d1 exercises pickup offsets, route redaction, reverse direction and a wrong time. settlement-d1 simulates lost provider responses on create and refund. location-d1 checks native device freshness and expiry. The browser scenario exercises emergency details with board failure, muting, local notification checks and a lost checkout response. See the corresponding Dev workflow for results.
+
+## Search recovery and trip notices · 30 December 2026
+
+The location D1 fixture covers draft isolation, invalid pins, deletion, expiry, private peeks, opt-in push recipient selection and duplicate suppression. The browser flow exercises saved stops after reload and collapsed chat alerts. The worker test checks the My rides destination. Device results must be recorded separately.
+
+## Device alerts and voice · 30 December 2026
+
+privacy-d1 checks Web Push device ownership, expiry, empty payloads and concurrent test requests. location-d1 covers interrupted pairing, relay credentials, caller exclusion, outsiders, expiry and call termination. The booking browser scenario uses synthetic media and push. Refer to the matching Dev workflow for browser and native build results.
+
+## Trip chat and route matching · 30 December 2026
+
+Node 24 passed 286 unit checks, D1, load, build, restore and cleanup drills. Synthetic D1 coverage includes sender replay, rate limits, outsider and blocked access, expiry and 24 eligible watches plus two exclusions. See Dev CI for browser validation. Local Chromium launcher lacks its executable.
+
+## Route alerts and trip recovery
+
+Node 24 passed 286 unit checks, D1 and recovery drills. route-alerts-d1.mjs covers a simulated push subscriber and an account without notifications, isolation, replay suppression, expiry and membership loss. The browser tests exercise the direct map shortcut, alert controls, driver options, replacement search and quick reply. Refer to the matching Dev workflow for the final result.
+
+## First visit and repeat journeys
+
+Node 24 passed 286 unit tests. Browser checks on the Dev revision cover the translated first-visit guide, invalid and formatted pasted codes, saved destinations, empty results and a return search after completing a trip. Use the workflow status for final evidence.
+
+## Customer experience · Search and pickup
+
+Node 24 passed 286 unit tests, including early arrival in both ride directions, attempt limits, renewal, and missed pickups after an arrival marker. Dev browser checks exercise scoped destination recovery, departure choice, approval timing and pickup assistance. Consult the corresponding workflow for browser results.
+
+## Booking stream checkpoint
+
+Node 24 ran 283 unit tests successfully. Targeted stream checks cover loss of membership or verification, completion, cancellation and the 13-pulse bound. Local D1 checks cover the device expiry response and conflicting payment captures. The scheduled drill simulates a stopped scheduler and concurrent fallback requests. Check the GitHub run for browser, native build and final revision results. No physical locked-screen or live payment verification is claimed.
+
+Node 24, synthetic accounts and local Miniflare D1. No live personal records, SMS, charges or remote location collection.
+
+- 273 unit tests passed. The new cases cover independent background contexts, one-time fallback delivery, multibyte and oversized streams, source boundaries, session continuity and correlated spans.
+- D1 checks passed for migration and rollback, community isolation, signed empty push, delayed delivery, stale lease invalidation, conflict handling, concurrent joins and approval, recovery, revocation, location expiry and simulated settlements.
+- Load scenarios preserved expected visible results and final booking counts. Build and isolated restore passed.
+- Local preview failed to start within the managed preview deadline twice. Check the remote workflow for browser and native verification. Local scheduled invocation and actual hosted scheduling are separate checks.
+
+## Local D1 measurements
+
+| Workload | Accounts | Starting rides | Attempts | p95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Burst read | 12 | 120 | 48 | 932 |
+| Burst write | 12 | 120 | 24 | 1717 |
+| Replay | 12 | 120 | 24 | 4216 |
+| Search | 36 | 720 | 100 | 415 |
+| Alert read | 36 | 720 | 100 | 304 |
+| Burst read | 36 | 720 | 12 | 2525 |
+| Burst write | 36 | 720 | 12 | 6494 |
+| Replay | 36 | 720 | 12 | 3379 |
+
+All listed attempts completed without conflicts. The larger scenario used 36 fixtures and a single mixed burst of 12 reads and 12 writes. The p95 of 12 samples is the maximum. Results include emulator and response decoding overhead. They establish neither a production SLO nor a before-and-after speedup. Profile full-board hydration, write contention and response projections before expanding traffic. Repeat on comparable hardware with multiple sustained windows.
+
+## Architecture continuation · local results
+
+278 application unit tests and four cloud contract tests passed. Database suites exercised rollback, simultaneous driver responses, account-bound retry, pickup expiry, access revocation and simulated settlement transitions. The 36-account, 720-ride local workload produced 150 ms search p95, 84 ms alert p95, 1562 ms burst read p95, 4177 ms burst write p95 and 1527 ms post replay p95. The mixed burst contained 12 reads and 12 writes. All completed. The write result remains above the proposed two-second target. Emulator timing varies substantially between runs.
+
+The standalone regional experiment used node tests/regional-load.mjs. Of 10,000 synthetic requests in one group, the regional query returned 81 records and kept all 69 exact matches inside five kilometres. The upper middle time of ten SQLite and distance-check passes was 244.56 ms for the baseline and 40.90 ms for the indexed path. The experiment excludes transport, real GPS, scheduling, provider availability and physical-device latency.
+
+The Google provider downloaded successfully. Local Terraform formatting passed. The sandbox denied provider startup on a Unix socket, so verify the Dev workflow for provider validation and mock plans. No live cloud project has been configured.
+
+The two-account browser fixture now invokes the real trip-watch handler with a shortened timer. Browser integration caught a D1 compound-select limit that plain SQLite did not enforce. The corrected query uses an indexed subquery and retained all 69 results from 81 candidates. Repeating the regional experiment after this change measured 107.96 ms baseline and 13.31 ms regional upper medians. The privacy D1 suite now sends a nearby request as an outsider as well.
+
+## Explore shortcut and interrupted approvals
+
+Local npm run verify passed with 281 unit tests, the D1 and load suites, framework build and recovery drills. Focused tests checked community and participant filtering, trip priority, multilingual labels and exclusion of private details. Two concurrent foreground expiry checks claimed one sweep, preserved a live fix and trust record and left the stale heartbeat unchanged. An early repeat could not claim another sweep. The managed preview timed out during startup. Use the exact Dev workflow revision for browser assertions, Terraform checks and simulator builds. Real device checks and a hosted scheduler heartbeat remain separate.

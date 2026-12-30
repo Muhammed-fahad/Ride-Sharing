@@ -15,6 +15,7 @@ test("only bounded India place searches are forwarded, with no account or sessio
 })
 test("driving preview rounds pins, maintains leg order and rejects distant snaps",()=>{
   const job=plan({op:"route",points:[[12.9911,77.6],[13,77.6],[13.01,77.61]]})
+  assert.equal(job.params.traffic,"approximated")
   assert.equal(job.params.waypoints,"12.991,77.6|13,77.6|13.01,77.61")
   const coordinates=[[[77.6,12.991],[77.6,13]],[[77.6,13],[77.61,13.01]]]
   const data={features:[{geometry:{type:"MultiLineString",coordinates},properties:{distance:2712,time:301}}]}
@@ -22,6 +23,11 @@ test("driving preview rounds pins, maintains leg order and rejects distant snaps
   assert.equal(result.minutes,6)
   assert.equal(result.km,"2.7")
   assert.deepEqual(result.legs[1][1],[13.01,77.61])
+  assert.equal(result.firstLeg,undefined)
+  data.features[0].properties.legs=[{distance:1010,time:123},{}]
+  assert.deepEqual(normalize(job,data).firstLeg,{metres:1010,seconds:123})
+  data.features[0].properties.legs[0].time=302
+  assert.equal(normalize(job,data).firstLeg,undefined)
   coordinates[1][1]=[0,0]
   assert.throws(()=>normalize(job,data))
   for(const points of [[],[[0,0],[0,0]],[[0,0],[91,0]],[[0,0],null]])assert.throws(()=>plan({op:"route",points}))
@@ -35,7 +41,7 @@ test("map operations require the original verified board session and omit identi
   t.mock.method(console,"info",line=>logs.push(line))
   const stubs={
     "../../chatgpt-auth":"export const getChatGPTUser=()=>({userId:'operator-private'})",
-    "cloudflare:workers":"export const env={DB:{prepare:()=>({first:async()=>env.tick})}}",
+    "cloudflare:workers":"export const env={DB:{prepare:()=>({first:async()=>env.tick,bind:()=>({first:async()=>null})})}}",
     "./position.js":"export const position=(_db,_uid,{op})=>({op})",
     "../mobile/service.js":"export const isVerified=()=>true"
   }

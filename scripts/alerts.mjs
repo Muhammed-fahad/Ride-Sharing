@@ -2,7 +2,7 @@
 // These are operator prompts. Silence alone cannot distinguish a quiet
 // service from a broken collector, and no result triggers a page or retry.
 const severity = ["critical", "warning", "suppressed", "ok"]
-const endpoints = ["board", "mobile", "maps", "other"]
+const endpoints = ["board", "mobile", "maps", "tracker", "payment", "other"]
 
 export function assess(summary) {
   const findings = []
@@ -10,6 +10,8 @@ export function assess(summary) {
     findings.push({level, scope, title, action})
   }
 
+  if(summary?.cleanup?.failed) add("critical", "cleanup", "Scheduled cleanup failed",
+    "Pause sharing, check expiry and the database heartbeat, then rehearse withdrawal before resuming.")
   const http = summary?.http
   const count = endpoint => http?.[endpoint]?.requests ?? 0
   const observed = endpoints.some(endpoint => count(endpoint) > 0)
@@ -41,6 +43,10 @@ export function assess(summary) {
         "Confirm expected traffic and run a synthetic check for this endpoint.")
       continue
     }
+    if (["payment","tracker"].includes(endpoint) && http[endpoint].errors > 0)
+      add("critical",endpoint,"Critical workflow failure",endpoint==="payment" ?
+        "Reconcile provider status before retrying. Keep uncertain transfers on hold." :
+        "Check location freshness and device connectivity. Treat stale positions as unavailable.")
     if (requests < 100) {
       add("suppressed", endpoint, "Insufficient sample",
         "Collect at least 100 requests on this endpoint before evaluating rates and latency.")
@@ -56,7 +62,7 @@ export function assess(summary) {
     const excessiveRejections = http[endpoint].rejected >= requests / 2
     if (excessiveRejections) add("warning", endpoint, "Half or more requests rejected",
       "Inspect authentication, validation, conflicts and rate limits before changing access controls.")
-    if (!flags.length && !summary.overflow && !excessiveRejections) add("ok", endpoint, "Within measured thresholds",
+    if (!flags.length && !findings.some(f=>f.scope===endpoint&&f.level==="critical") && !summary.overflow && !excessiveRejections) add("ok", endpoint, "Within measured thresholds",
       "Compare with the next complete window.")
   }
 

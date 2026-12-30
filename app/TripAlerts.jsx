@@ -3,7 +3,7 @@ import {PushControl} from "./DeviceControls.jsx"
 import React,{useEffect,useState} from "react"
 import {allowAlerts} from "./dispatch-health.js"
 
-export default function TripAlerts({request,activity}){
+export default function TripAlerts({request,activity,onReview}){
   const [enabled,set]=useState(false)
   const [message,say]=useState("")
   useEffect(()=>{
@@ -41,7 +41,7 @@ export default function TripAlerts({request,activity}){
     return ()=>{ctrl.abort();clearInterval(timer);close();document.removeEventListener("visibilitychange",poll)}
   },[enabled,activity,request])
   return <div className="activity">
-    <PushControl request={request}/>
+    <PushControl request={request} onReview={onReview}/>
     <label><input type="checkbox" checked={enabled} onChange={async e=>{
       if(!e.target.checked){set(false);say("");return}
       const granted=await allowAlerts(window.Notification)

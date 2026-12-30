@@ -8,7 +8,7 @@ import {dashboard} from "./dashboard.mjs"
 const lifetime=300000
 export function windowFeed(now=Date.now) {
   const rows=new Map()
-  let seq=0,lastHttp=null,dropped=null,ended=false
+  let seq=0,lastHttp=null,lastCleanup=null,dropped=null,ended=false
   function expire(){
     const cutoff=now()-lifetime
     for(const [key,row] of rows){
@@ -22,6 +22,7 @@ export function windowFeed(now=Date.now) {
     // Never store rejected input or arbitrary log text, even temporarily in the window.
     const time=now()
     if(event?.event==="wayfolk.http")lastHttp=time
+    if(event?.event==="wayfolk.cleanup"&&event.signal==="ok")lastCleanup=time
     expire()
     if(rows.size>=8192){
       rows.delete(rows.keys().next().value)
@@ -35,10 +36,13 @@ export function windowFeed(now=Date.now) {
     const state=ended?"Stream closed":age===null?"Waiting for HTTP":age>=90?"No recent HTTP":"Receiving HTTP"
     const warning=dropped!==null && now()-dropped<lifetime
     const note=age===null?"No HTTP samples yet.":"Last HTTP received "+age+" seconds ago."
+    const cleanup=ended||lastCleanup===null?"Cleanup unverified":
+      now()-lastCleanup>=150000?"Cleanup overdue":"Recent cleanup signal"
     const html=await dashboard(Array.from(rows.values(),r=>r.line),true)
     return html.replace("<title>",'<meta http-equiv="refresh" content="15"><title>')
       .replace("</h1>",`</h1><p role="status"><b>${state}</b> · ${note} Refreshes every 15 seconds.</p>
       ${warning?"<p><b>Incomplete window. Older events were dropped.</b></p>":""}
+      <p><b>${cleanup}</b> · Verify the database heartbeat before enabling sharing.</p>
       <p>Receipt time only. A replay can look current. A quiet stream does not prove an outage.</p>`)
   }
   return {push,expire,render,end(){ended=true}}

@@ -77,3 +77,14 @@ test("Applying estimated minutes preserves booking validation and excludes short
   assert.equal(roadPlan([a,b,c,d],graph,"Car").schedule,null)
   assert.deepEqual(roadPlan([a,d],graph,"Bike").schedule,{durationMinutes:1})
 })
+
+import {driveQuote} from "../app/contribution.js"
+test("Driving hints follow ordered public stops and never cap long trips to a misleading amount",()=>{
+  const route={minutes:28,km:"12.3"}
+  assert.deepEqual(driveQuote([a,b],route),{key:JSON.stringify([a,b]),minutes:28,km:12.3,amount:35})
+  assert.notEqual(driveQuote([b,a],route).key,driveQuote([a,b],route).key)
+  assert.equal(driveQuote([a,null],route),null)
+  assert.equal(driveQuote([a,b],{...route,km:0.4}).amount,5)
+  assert.equal(driveQuote([a,b],{...route,km:420}).amount,null)
+  for(const minutes of [0,1.1,1441,NaN])assert.equal(driveQuote([a,b],{...route,minutes}),null)
+})

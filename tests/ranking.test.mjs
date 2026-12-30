@@ -47,3 +47,32 @@ test("Arrival order uses seconds even when displayed minutes are tied",()=>{
   const match=createDriverMatcher(rides.slice(0,2),member,{...scope,graph:timed})
   assert.deepEqual(match(options,now).map(r=>[r.id,r.pickupMinutes]),[[2,2],[1,2]])
 })
+
+import {privateBoard} from "../app/private-board.js"
+import {adjacentWindows,pickupDelta} from "../app/match-order.js"
+test("Closest approved pickup wins before the result limit, with no disclosure of private stops",()=>{
+  const q={gid:"a",kind:"offer",from:"School",to:"Park",date:"2031-03-02",time:"09:30"}
+  const sample={p:{...member,name:"Hidden name"},kind:"offer",vehicle:"Car",date:q.date,time:"09:01",
+    reviewed:true,start:"School",end:"Park",durationMinutes:40,point:"Hidden gate",cost:25}
+  const board={me:{groups:[member]},directory:[{id:"a",status:"Approved"}],
+    memberships:[{mine:true,gid:"a",status:"Confirmed"}],
+    rides:Array.from({length:25},(_,i)=>({...sample,id:"ordinary"+i}))}
+  board.rides.push({...sample,id:"connecting",start:"Hidden origin",via:"School",viaMinutes:29,detourMinutes:4},
+    {...sample,id:"exact",time:q.time},{...sample,id:"expiredReview",time:q.time,reviewed:false},
+    {...sample,id:"full",time:q.time,occupied:[[0,1]]},{...sample,id:"reverse",start:"Park",end:"School"},
+    {...sample,id:"other",p:{gid:"b"}},{...sample,id:"mine",mine:true})
+  const result=privateBoard(board,q,true).rides
+  const matches=result.filter(r=>!r.mine)
+  assert.equal(result.length,21)
+  assert.deepEqual(ids(matches.slice(0,2)),["exact","connecting"])
+  assert.equal(matches[1].durationMinutes,11)
+  assert.equal(pickupDelta(matches[1],q),0)
+  assert.equal(pickupDelta(matches[2],q),-29)
+  assert.doesNotMatch(JSON.stringify(matches),/Hidden|expiredReview|reverse|other|full/)
+  assert.deepEqual(ids(matches),ids(privateBoard({...board,rides:[...board.rides].reverse()},q,true).rides.filter(r=>!r.mine)))
+})
+test("Retry windows use IST, roll dates and skip past slots",()=>{
+  const q={date:"2030-03-02",time:"23:30"}
+  assert.deepEqual(adjacentWindows(q,now),[{date:"2030-03-03",time:"00:30"}])
+  assert.deepEqual(adjacentWindows({...q,time:"00:05"},now-2*86400000)[0],{date:"2030-03-01",time:"23:05"})
+})

@@ -46,6 +46,11 @@ export async function detours(board,q,route,id){
     const points=full.filter((p,i)=>!i||metres(full[i-1],p)>=1)
     const via=points.length===2?direct:await route(plan({op:"route",points}))
     const extra=Math.ceil((via.seconds-direct.seconds)/60)
-    if(extra>=0&&extra<=q.cap)fits.set(r.id,{extra,revision:r.revision})
+    if(extra<0||extra>q.cap||!Number.isInteger(extra))return
+    // Never use the whole route as an estimate for reaching the passenger.
+    const leg=via.firstLeg
+    const approach=metres(full[0],full[1])<1?{pickupKm:0,pickupMinutes:0}:
+      leg?{pickupKm:Math.ceil(leg.metres/1000),pickupMinutes:Math.ceil(leg.seconds/60)}:undefined
+    fits.set(r.id,{extra,revision:r.revision,approach})
   }))
 }

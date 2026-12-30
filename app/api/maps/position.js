@@ -2,7 +2,7 @@ import {coarsePoint} from "../../geo.js"
 
 // Check the segment, both memberships and the clock inside each statement.
 // No location is returned to search, group managers or the parent offer.
-const access=`WITH segment AS (
+export const access=`WITH segment AS (
  SELECT json_extract(payload,'$.owner') owner,json_extract(payload,'$.guest') guest,
  json_extract(payload,'$.p.gid') gid,json_extract(payload,'$.kind') kind,
  unixepoch(json_extract(payload,'$.date')||'T'||json_extract(payload,'$.time')||':00+05:30')*1000 start,
@@ -17,6 +17,8 @@ const access=`WITH segment AS (
  SELECT CASE kind WHEN 'offer' THEN owner ELSE guest END AS driver,
  CASE kind WHEN 'offer' THEN guest ELSE owner END AS rider,start+duration AS finish
  FROM segment WHERE kind IN ('offer','request') AND owner!=guest
+ AND NOT EXISTS (SELECT 1 FROM community_records WHERE id GLOB 'trust/*' AND json_extract(payload,'$.kind')='block'
+ AND json_extract(payload,'$.user') IN (segment.owner,segment.guest) AND json_extract(payload,'$.target') IN (segment.owner,segment.guest))
  AND ?2 IN (owner,guest) AND ?3>=start-900000 AND ?3<start+duration
  AND EXISTS(SELECT 1 FROM community_records WHERE id='dir/'||segment.gid AND json_extract(payload,'$.status')='Approved')
  AND (SELECT json_extract(payload,'$.status') FROM community_records WHERE id GLOB 'links/*'

@@ -7,6 +7,10 @@ import "./journey-summary.css";
 import "./pickup-map.css";
 import "./stop-input.css";
 import "./ride-planner.css";
+import "./commute.css";
+import "./bookings.css";
+import "./mobile-shell.css";
+import "./premium.css";
 
 export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",

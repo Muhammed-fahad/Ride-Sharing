@@ -1,0 +1,53 @@
+# Wayfolk · 29 December 2026
+
+## Customer P2 · 30 December 2026
+
+Explore supports private favourites, reverse searches and optional repeat suggestions. Profile includes device preferences and editable app feedback. My rides offers downloadable cost summaries. Native companions still hand booking to the web.
+
+## Customer P1 · 30 December 2026
+
+Customer P1 work covers faster alternatives, interruption recovery, opt-in rebooking searches, pickup guidance, price clarity, alert controls and case tracking. Live traffic, physical accessibility assessment, complete translation review and staffed support remain outside the evidence of automated tests.
+
+## Customer P0 · 30 December 2026
+
+Customer P0 changes cover intermediate pickup alerts, one-time emergency location display, microphone mute, device alert diagnostics, native pairing state and read-only checkout recovery. Owner-only Dev continues. Do not infer real driver supply, operational emergency dispatch, charged payments or device delivery from fixtures.
+
+## Search recovery and trip notices · 30 December 2026
+
+Explore can save one private search for 30 minutes and restore its rounded public pins. Recent trips reuse pins in either direction. My rides and booking details show private chat activity. A generic notification opens My rides after verification.
+
+## Device alerts and voice · 30 December 2026
+
+Dev now supports an opt-in Web Push test and optional, relay-only in-app voice. A missing relay hides voice controls. No phone calls through the SMS provider. Closed-app delivery, live relay audio and locked-screen GPS need physical validation.
+
+## Trip chat and route matching · 30 December 2026
+
+Confirmed passengers and drivers can exchange short private messages while their trip is active. New offers now match eligible route watches in one database write. Dev only.
+
+## Route alerts and trip recovery
+
+This owner-only Dev change adds direct map selection, driver shortcuts, pickup replies, replacement suggestions, server-confirmed location expiry and one persistent route alert per verified account. The in-app alert works independently of device push. Live GPS remains gated on a healthy scheduler and runtime settings.
+
+## First visit and repeat journeys
+
+The first visit now explains verification, community membership and approval in three languages. Explore offers scoped repeat and reverse searches, saved destinations and a route-specific recovery panel. The current target remains owner-only Dev.
+
+## Customer experience · Search and pickup
+
+The current customer experience changes preserve unfinished searches per community in the open tab, request an explicit time when departure has passed, and add approval timing and missed-meetup recovery. Owner-only Dev remains the target.
+
+## Booking updates and trip privacy
+
+Dev now includes migration 0011, a bounded booking stream, additional departure choices, server-confirmed location expiry on both companion apps and sandbox checkout recovery on return. Keep owner-only access. No paid resources, production payment gateway or promotion were introduced. See the current acceptance matrix for deployment gates.
+
+The Sprint 29 feature set remains in place. The architecture change separates query, command, matching, notification and storage decisions. See [the architecture](ARCHITECTURE.md), [dependency map](DEPENDENCY_MAP.md), [verification](TEST_STATUS.md) and [open risks](KNOWN_ISSUES.md).
+
+The release boundary remains Dev. Public launch, paid cloud provisioning, real settlement, expanded audiences and promotion are outside this change. The architecture diagram distinguishes running code from proposed services.
+
+The owner selected owner-only Dev and preparation of Google Cloud files with no spend. The live application target remains Worker and D1. The current change adds the 0010 migration, per-trip long polling, indexed search, operational event processing and the Google Cloud event configuration. Check the current published version separately from the Dev branch.
+
+## Dev · booking continuity
+
+The Explore shortcut prioritizes an ongoing trip, a pickup within 15 minutes, the nearest pending approval deadline and then a confirmed trip within 24 hours. It is limited to the current community and participant. Explore returns to the existing booking sheet. Pending approvals now expose refresh failure and require recovery before acceptance. The app can retry a failed location capability check without starting GPS.
+
+Scheduled cleanup has no verified hosted heartbeat. While it is stale, an authenticated capability check can initiate a separate rate-limited removal of expired location, subscription and temporary trust records. This provides partial retention coverage during traffic only. It never unlocks location sharing.

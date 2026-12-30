@@ -1,8 +1,9 @@
-import {pushConfig,subscription,flushPush} from "../app/api/board/push.js"
+import {withBackground} from "../app/api/background.js"
+import {testPush,pushConfig,subscription,flushPush} from "../app/api/board/push.js"
 import assert from 'node:assert/strict'
 import {Miniflare} from 'miniflare'
 import {readFileSync,readdirSync} from 'node:fs'
-import {serveBoard} from '../app/api/board/store.js'
+import {serveBoard,alertIds,readView,allowSearch} from '../app/api/board/store.js'
 import {sync} from '../app/directory.js'
 import {day} from '../app/model.js'
 
@@ -33,6 +34,32 @@ try {
  assert.equal((await subscription(db,"owner",{op:"pushOn",endpoint})).enabled,false)
  await db.prepare("INSERT INTO mobile_verification(account,verified_until) VALUES(?,?)").bind("owner",now+3600000).run()
  assert.ok((await subscription(db,"owner",{op:"pushOn",endpoint})).enabled)
+ const webConfig=pushConfig({WAYFOLK_PUSH_JWK:JSON.stringify(cfg.key),WAYFOLK_PUSH_CONTACT:"https://example.org/contact"})
+ const probes=[]
+ webConfig.transport=async(url,options)=>{probes.push(options);return new Response(null,{status:201})}
+ assert.equal((await testPush(db,"first",endpoint,webConfig,now)).state,"expired")
+ assert.equal((await testPush(db,"owner",endpoint+"x",webConfig,now)).state,"expired")
+ assert.equal((await testPush(db,"owner",endpoint,webConfig,now+3600000)).state,"expired")
+ const checks=await Promise.all([1,2].map(()=>testPush(db,"owner",endpoint,webConfig,now)))
+ assert.deepEqual(checks.map(r=>r.state).sort(),["accepted","wait"])
+ assert.equal(probes.length,1)
+ assert.equal(probes[0].headers.Topic,"wayfolk-test")
+ assert.equal(probes[0].body.byteLength,0)
+ const prefs={op:"pushPreferences",endpoint,categories:15,quietStart:1320,quietEnd:420}
+ assert.equal(await subscription(db,"owner",{...prefs,categories:16}),null)
+ assert.equal((await subscription(db,"first",prefs)).enabled,false)
+ assert.equal((await subscription(db,"owner",prefs)).quietEnd,420)
+ const midnight=Date.parse("2026-01-01T00:00:00+05:30")
+ const probe=async at=>{
+   await db.prepare("UPDATE trip_push SET pending=?,retry=0 WHERE account='owner'").bind(at).run()
+   await flushPush(db,webConfig,at)
+ }
+ await probe(midnight)
+ await probe(midnight-7200000)
+ assert.equal(probes.length,1)
+ await probe(midnight+420*60000)
+ assert.equal(probes.length,2)
+ await subscription(db,"owner",{...prefs,quietStart:0,quietEnd:0})
  async function call(userId,a,status=200,key){
    const req=new Request('https://example.test/api/board',{method:'POST',
      headers:{'x-wayfolk':'1',...(key?{'Idempotency-Key':key}:{})},body:JSON.stringify(a)})
@@ -54,6 +81,8 @@ try {
     {...q,time:'10:31'},{...q,from:''},{...q,to:'Mar'},{...q,time:''},{...q,kind:'request'},{...q,date:day(2)}])
    assert.deepEqual(await read('first',query),[])
  assert.deepEqual(await read('outsider',q),[])
+ const near={gid:"g",kind:"request",mode:"nearby",area:[12,13],radius:2,fixAt:Date.now(),vehicle:"Car"}
+ assert.deepEqual(await read("outsider",near),[])
  const hidden=r=>assert.doesNotMatch(JSON.stringify(r),/Private |Secret gate|pins|Park|owner|guest|peer/)
  const [match]=await read('first',{...q,time:'10:30'})
  assert.equal(match.id,listing.id)
@@ -63,7 +92,25 @@ try {
  await call('first',{...join,query:undefined},400)
  await call('first',{...join,activeId:'h'},400)
  const token=crypto.randomUUID()
- const [response]=await call('first',join,200,token)
+ const tasks=[]
+ const gate=Promise.withResolvers()
+ const transport=cfg.transport
+ cfg.transport=async(...args)=>{await gate.promise;return transport(...args)}
+ const [response]=await withBackground({waitUntil:task=>tasks.push(task)},()=>call('first',join,200,token))
+ assert.equal(tasks.length,1)
+ assert.equal(sent.length,0)
+ assert.ok(await db.prepare("SELECT pending FROM trip_push WHERE account='owner'").first("pending"))
+ gate.resolve()
+ await Promise.all(tasks)
+ cfg.transport=transport
+ assert.equal(await alertIds(db,"owner"),null)
+ assert.equal(await alertIds(db,"first"),null)
+ const poll=async userId=>(await serveBoard(new Request("https://example.test/api/board",{
+   method:"POST",headers:{"x-wayfolk":"1"},body:JSON.stringify({op:"read",activityOnly:true})}),db,{userId},false)).json()
+ for(const account of ["owner","first","outsider"]){
+   const expected=(await readView(db,account,false,false)).me.activity||[]
+   assert.deepEqual(await poll(account),{events:expected.map(x=>x.id)})
+ }
  hidden(response)
  hidden(await call('first',join,200,token))
  assert.equal(sent.length,1)
@@ -77,7 +124,12 @@ try {
  await flushPush(db,cfg,now,async()=>new Response(null,{status:503}))
  await flushPush(db,cfg,now+1000)
  assert.equal(sent.length,1)
- await flushPush(db,cfg,now+60001,async()=>new Response(null,{status:410}))
+ await flushPush(db,cfg,now+60001,async()=>{
+   await db.prepare("UPDATE trip_push SET pending=?,retry=0").bind(now+60002).run()
+   return new Response(null,{status:410})
+ })
+ assert.equal(await db.prepare("SELECT pending FROM trip_push WHERE account='owner'").first("pending"),now+60002)
+ await flushPush(db,cfg,now+60003,async()=>new Response(null,{status:410}))
  assert.equal((await subscription(db,"owner",{op:"pushStatus",endpoint})).enabled,false)
  console.log("Push opt-in, signed empty delivery, replay suppression, retry and invalidation passed")
  await call('first',join,400)
@@ -164,6 +216,9 @@ try {
  assert.ok(updates.events.length>0)
  assert.doesNotMatch(JSON.stringify(updates),/Private |School|Market|Secret gate/)
  console.log("Competing parties, cancellation, seat restoration and restricted alert polling passed")
+ for(let i=0;i<24;i++)assert.equal(await allowSearch(db,"isolated","settlement"),true)
+ assert.equal(await allowSearch(db,"isolated","settlement"),false)
+ assert.equal(await allowSearch(db,"isolated","search"),true)
  const roadPost={...post,kind:"request",activeId:"i",via:"",viaMinutes:undefined,detourMinutes:undefined,date:day(4),
    pins:[[12.74,77.7],[11.96,78]],allowRouting:true}
  const [roadRide]=(await call("third",roadPost)).filter(r=>r.allowRouting)

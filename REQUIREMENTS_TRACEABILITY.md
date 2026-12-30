@@ -1,5 +1,114 @@
 # Wayfolk acceptance matrix
 
+## Customer P2 · 30 December 2026
+
+| P2 | Change and coverage | Remaining validation |
+| --- | --- | --- |
+| 23–25 Personalisation and commute | Passenger history, opt-out, forward and return searches, repeated travel days. journey.test and community-booking browser | Pilot usefulness of time suggestions |
+| 26–28 Guidance and interaction | Role guides, reduced-motion-aware transitions, optional supported search vibration | Physical device UX and haptics |
+| 29–30 Appearance and favourites | System, dark and light settings. Private saved routes. ride-planner browser and location-d1 | Manual visual review on phones |
+| 31 Costs and receipts | Trip and monthly downloads by role with separate budgets and shares. journey.test | Live receipts depend on payment processing |
+| 32 Trust | Explain existing document review and minimum rating sample | No inferred on-time guarantee. Reliability metrics require evidence |
+| 33 Languages | Tamil and Kannada preferences, guidance and report controls. journey.test | Remaining English surfaces and native speaker review |
+| 34 Resource use | Optional slower idle refresh and reduced decoration, unchanged active polling | Measure battery and network usage on phones |
+| 35 Feedback | One editable topic and score per verified account. location-d1 | Pilot samples and trend evaluation |
+| 36 Native | My rides links and stop haptics in companions, Android night theme. Native CI | Full native booking clients, signing, distribution and device testing |
+
+## Customer P1 · 30 December 2026
+
+| P1 | Change and coverage | Remaining validation |
+| --- | --- | --- |
+| 09–11 Booking and search | Direct result stage followed by automatic alternatives on empty searches. Slow-search feedback. community-booking browser | Measure real search latency and local supply |
+| 12–13 Pending and cancellation | Countdown warning and per-ride opt-in replacement lookup. No automatic booking | Pilot remote cancellation |
+| 14 Pickup | Entrance question alongside meeting point, existing directions and signals | On-site landmark accuracy |
+| 15 ETA | Estimated traffic model and in-view warning at five minutes late. maps.test | Live traffic and device validation |
+| 16 Pricing | Total arithmetic, zero platform and cancellation fees before confirmation. community-booking browser | Live collections disabled |
+| 17–18 Recovery | Failed search retry on reconnect and tab-only booking reference checked on reload | Physical interruption checks |
+| 19 Notifications | Per-subscription categories and quiet hours. privacy-d1 and community-booking browser | Device delivery |
+| 20–21 Language and access | Expanded Tamil and Kannada, focus support, forced colors, touch targets, reduced motion | Full screen coverage, native review, assistive devices |
+| 22 Support | Filter authorized complaints, track status and find trip help. community-booking browser | Operational staffing |
+
+## Customer P0 · 30 December 2026
+
+| P0 | Implementation and evidence | Still required |
+| --- | --- | --- |
+| 1 Background GPS | Device status rechecks authorized segment and reports first fix. location-d1 | Independent hosted cleanup and locked phone validation |
+| 2 Number privacy | Relay-only voice, mute and microphone release. community-booking browser | TURN service and real audio |
+| 3 Notifications | Expiry and active notification inspection. push.test and synthetic browser | Real closed-app delivery on both platforms |
+| 4 Payments | Dev-only checkout with existing reference recovery. settlement-d1 | Approved merchant integration and payout operations |
+| 5 Refunds | Verify refund acknowledgement, recover without repeating debit or refund. settlement-d1 | Provider and settlement reconciliation sign-off |
+| 6 Two parties | Two isolated browser contexts on disposable D1 | Authorized separate physical participants |
+| 7 Driver availability | Alerts now include scheduled intermediate stops. route-alerts-d1 | Measure real driver coverage and acceptance |
+| 8 Emergency help | Local on-demand location, planned trip details and dialler link during board outage. community-booking browser | Physical workflow and support drill without calling emergency services |
+
+## Search recovery and trip notices · 30 December 2026
+
+| Customer issue | Change | Evidence |
+| --- | --- | --- |
+| Lost search | Save and restore one private draft including rounded stops | location-d1, community-booking browser |
+| Re-entering map pins | Repeat and return preserve ordered endpoints | community-booking browser |
+| Missed pickup conversation | Closed chat indicator, My rides badge and generic opt-in push | location-d1, push.test, community-booking browser. Physical push pending |
+| Language gaps | Tamil and Kannada labels for drafts, chat and voice | journey.test. Native speaker review pending |
+
+## Device alerts and voice · 30 December 2026
+
+| Requirement | Implementation | Evidence and remaining check |
+| --- | --- | --- |
+| Closed-app alerts | Authenticated device test and opt-in subscription | privacy-d1, community-booking browser, real delivery pending |
+| Number privacy | Foreground audio call with relay-only ICE | location-d1, synthetic browser media, actual TURN and audio pending |
+| Locked-screen tracking | Fail closed on missing cleanup and invalidate interrupted pairing | location-d1, scheduled-drill, hosted ticks and devices pending |
+| Physical verification | Android and iPhone steps in SPRINT_HANDOVER | Requires physical devices |
+
+## Trip chat and route matching · 30 December 2026
+
+| Request | Implementation | Evidence or remaining gate |
+| --- | --- | --- |
+| Private messages | Confirmed segment chat with expiry and retry protection | location-d1.mjs, community-booking.browser.mjs, scheduled-drill.mjs, restore-drill.mjs |
+| Remove ten-person cutoff | Set-based route matching with a fresh visibility check on read | route-alerts-d1.mjs, physical push delivery checks pending |
+| Mask phone numbers | Personal numbers remain hidden | Voice relay unavailable |
+
+## Route alerts and trip recovery
+
+| Request | Implementation | Evidence or remaining gate |
+| --- | --- | --- |
+| Map | Direct entry and first missing stop selection | ride-planner.browser.mjs |
+| Availability after leaving Explore | Persistent route watch and optional payload-free push | route-alerts-d1.mjs, physical device delivery pending |
+| Driver workflow | Reverse stops and select destination-free mode without going online | ride-planner.browser.mjs |
+| Pickup coordination | One-tap status and acknowledgement | community-booking.browser.mjs |
+| Cancellation | Preview another eligible ride in My rides, then run a fresh search | community-booking.browser.mjs |
+| Tracking | Respect the server deadline for a driver update | Live scheduler and physical devices outstanding |
+
+## First visit and repeat journeys
+
+| Need | Implementation | Browser coverage |
+| --- | --- | --- |
+| Understand the service before sign-in | Optional localized guide without sending an SMS | mobile.browser.mjs |
+| Paste a formatted verification code | Validate all six digits after removing spaces or hyphens | mobile.browser.mjs |
+| Fewer repeated inputs | Saved destinations and same-community return search | ride-planner.browser.mjs and community-booking.browser.mjs |
+| Understand an empty search | Route, group, time window and next action above alternative times | ride-planner.browser.mjs and community-booking.browser.mjs |
+
+## Customer experience · Search and pickup
+
+| Customer issue | Change | Evidence |
+| --- | --- | --- |
+| Search lost on community switch | Restore the group's own stops, selected public pins, filters and schedule in memory | community-booking.browser.mjs checks destination isolation |
+| Departure silently moved | Ask for a new time before opening the editor | ride-planner.browser.mjs |
+| Uncertainty during approval | Countdown to the actual deadline and role-specific prompt | community-booking.browser.mjs |
+| Early or missed pickup | Preserve early codes at departure and permit either person to close a failed meetup after the applicable wait | sprint14.test.mjs and journey.test.mjs |
+| Cannot locate the other member | Meeting point reminder, quick message and additional presets | community-booking.browser.mjs checks visibility |
+| Overconfident travel times | Label estimates in results and details and distinguish default, entered and road times in the editor | Visual review on phones pending |
+
+## Current priority review
+
+| Priority | Change and evidence | Remaining gate |
+| --- | --- | --- |
+| Explore | Localized stop fields, three IST departure shortcuts, distinct map control. ride-planner.browser.mjs | Physical usability review across languages and full product design review |
+| Expiry | Initial board access and map fallback share a lease. scheduled-drill.mjs | Independent hosted ticks and idle expiry proof |
+| Native | Both drivers see the expiry of the acknowledged sample. location-d1.mjs | Full native booking flows, signing and device trials |
+| Updates and scale | Bounded authenticated stream and active-trip index. platform.test.mjs | Hosted timing, sustained load, shared cache or fan-out service if needed |
+| Settlement and safety | Ambiguous captures halt credit, returned checkouts refresh, access changes end watches. settlement-d1.mjs and platform.test.mjs | Provider onboarding, operational incident response and end-to-end review |
+| Verification | Browser automation and native build jobs on Dev | Two consenting roles, real phones, loss of signal and screen lock |
+
 Master Sprint 13 remains open. This checkpoint combines 13.3 service work and 13.4 product review. Local means a controlled test, partial means unfinished and open means the acceptance evidence is outstanding. A later milestone extends the baseline. It cannot excuse a failing current requirement. Keep IDs stable and record each new defect, test, revision and remaining blocker before closing a row.
 
 ## Current work and evidence
@@ -79,6 +188,67 @@ GitHub dev only. Local tests use synthetic accounts and simulated providers. The
 | 15-02 | app/Safety.jsx and app/trust.js add driver review, private preset updates, reciprocal blocking, shared-leg checks and completed-trip ratings. tests/sprint15.test.mjs and tests/privacy-d1.mjs exercise role separation, expiry, revocation, blocking and account cleanup. tests/reviewers.mjs covers escalation. | Conduct an in-person review drill. Vehicle type alone cannot prevent substitution. Assess repeat registration abuse and operating procedures for appeals. No telephone relay is provided. |
 | 15-03 | app/TripSharing.jsx and app/deviation.js implement consent-based car route checks. tests/community-booking.browser.mjs checks the dialler link, ratings and contact code. tests/privacy-d1.mjs exercises limited sharing, revocation and deletion. tests/scheduled-drill.mjs and tests/restore-drill.mjs check cleanup and restore. | Test real road thresholds, physical phones, consent withdrawal and end-to-end deletion including backup reconciliation. Run a supervised safety exercise without calling emergency services. No background deviation monitor. |
 
+## Sprint 16 development evidence · 28 December 2026
+
+Partial on dev. Node 24 verification passed 246 unit tests, local D1, load, build, restore and cleanup checks. tests/community-booking.browser.mjs passed in Chromium with two synthetic participants viewing a completed trip budget and a passenger reopening the saved dispute. All Sprint 13–15 acceptance gates remain in force. The application collects no money. A passenger budget and a listed seat price are proposals. Neither establishes an agreed charge or proves payment.
+
+| ID | Implementation and local evidence | Remaining acceptance |
+|---|---|---|
+| 16-01 | app/contribution.js and app/Reports.jsx distinguish seat totals, budgets and missed pickups. tests/sprint16.test.mjs exercises offline INR fixtures in scripts/settlement-simulation.mjs, including duplicate delivery, failure, retry, late capture, cancellation and full reversal. | See the sandbox checkpoint below. External verification, pricing policy and disbursements remain open. |
+| 16-02 | app/incidents.js stores a server-derived dispute amount independently of safety reports. tests/incidents.test.mjs covers authorization, concurrent categories, duplicate prevention and independent resolution. | Existing eligible reviewers handle disputes. Validate dedicated support access, cancelled-trip intake, resolution reasons, service levels and transaction monitoring. Closing a case cannot transfer money. |
+| 16-03 | No payment endpoints, credentials or payment links added. | Obtain operating-area review of transport, insurance, tax, eligibility, fee model, terms, consent and record retention. Record decisions and verify enforcement before a pilot. |
+
+### Sprint 16 payment sandbox checkpoint
+
+- 16-01. app/api/board/settlement.js, app/api/payment-events/route.js, drizzle/0008_test_settlements.sql and app/Settlement.jsx add two-party amount confirmation, a dev-only Razorpay standard link, signed notifications, authenticated status checks, receipts, driver earnings and full refund accounting. tests/settlement-d1.mjs verifies access, competing writes, missing responses, tampering, duplicate events and reversal against a simulated gateway. tests/community-booking.browser.mjs exercises the two-account ₹75 checkout, receipt and dispute with a local D1 database. The browser fixture bypasses hosted authentication and provider networking.
+- 16-02. The private summary and transition log support monitoring and reconciliation. PAYMENT_SANDBOX.md documents investigation and recovery. No direct payout, external statement match, production monitoring or live support drill is claimed.
+- 16-03. Development account restrictions and test-key checks are active in code. Real provider exercise, UPI validation, approved commercial terms, legal review and paid use remain open. No hosted migration or release performed.
+
+## Sprint 17 development checkpoint
+
+Dev only. Earlier acceptance gates remain open. Node 24 verification passed 248 unit tests, D1, load, build, recovery and cleanup. Chromium passed community booking, ride planner and mobile sign-in checks using synthetic accounts and simulated providers.
+
+| ID | Change and measured evidence | Open checks |
+|---|---|---|
+| 17-01 | Migration 0009 indexes pending owners and guests. app/api/board/store.js reads alert IDs directly when no pending trip can generate an expiry event. Private discovery selects the requested community while preserving participant and trusted trips. tests/privacy-d1.mjs checks isolation and pending fallback. | Hosted cold starts, spatial workload, cache and queue sizing, sustained concurrent traffic, device battery and network profiling. No shared cache of personal results. |
+| 17-02 | Separate settlement limit of 24 requests per account per minute. tests/hosted-gate.test.mjs and tests/privacy-d1.mjs check session binding, rejection and separation from search limits. Development workflow includes a production dependency audit. | Confirm online audit outcome, native dependency review, key management, infrastructure permissions and independent security review. |
+| 17-03 | tests/restore-drill.mjs restores a disposable SQLite backup, clears transient sessions and test checkout data, then rolls back a deliberately failed schema change and checks retained rows. | Hosted recovery, deletion reconciliation, application rollback, recovery objectives, provider costs and environment sign-off. |
+| 17-04 | Tracker and payment callbacks emit bounded HTTP telemetry. tests/telemetry.test.mjs verifies redaction and single-error escalation in the local dashboard. OPERATIONS.md documents response and rollback. | External alert delivery, staffing, agreed objectives, production crash collection and witnessed incident response. |
+
+### Local performance sample
+
+tests/scale.mjs ran 36 synthetic accounts across three groups with 720 initial rides. Each run used 100 sequential activity polls without pending trips and 100 sequential matching searches. A separate burst combined 12 reads and 12 writes. The final run retained all 12 writes without conflicts and verified replay and visibility parity. The first search measures a local handler after seeding, not an infrastructure cold start.
+
+| Measurement | Before | Verification run |
+|---|---:|---:|
+| Alert p95, ms | 17.02 | 6.42 |
+| Alert requests per second | 82.1 | 195.3 |
+| Matching search p95, ms | 28.77 | 26.41 |
+| Matching searches per second | 52.5 | 51.4 |
+| First search, ms | 37.39 | 45.07 |
+| Burst write p95, ms | 452.80 | 411.88 |
+
+Local timing varies with other workloads. These samples support faster alert polling. Search throughput and first-request timing did not improve. Repeat under controlled hosted conditions before setting capacity targets.
+
+## Sprint 18 development checkpoint
+
+Hold enrollment and distribution. Existing acceptance gates remain open. Development changes start from GitHub dev 42263b0. The previous production dependency audit reported zero vulnerabilities after the lockfile update. Repeat it for every release candidate.
+
+| ID | Evidence | Open acceptance |
+|---|---|---|
+| 18-01 | tests/community-booking.browser.mjs drops both replies after a committed seat request, checks the repeated key, disables status checks offline, reloads after reconnect and verifies exactly one booking. tests/mobile.browser.mjs exercises 320 px portrait and 740 px landscape, rejected codes, a simulated suspended timer and recovery in three languages. The dev workflow runs mobile sign-in in Chromium and WebKit. | Independent QA, physical device and accessibility trials, real carrier behavior, witnessed safety drills, consent, approved cohort and measured pilot outcomes. |
+| 18-02 | BETA_REVIEW.md separates pilot entry from release review. scripts/beta-review.mjs checks private evidence references and aggregate totals offline. tests/beta-review.test.mjs rejects stale candidates, missing evidence, open blockers and inconsistent totals. | Verify actual evidence, store and legal approval, support staffing, test sign-off and separate production authorization. No enrollment or promotion occurred. |
+
+## Sprint 19 development checkpoint
+
+Launch remains on hold. Preserve every earlier release requirement. This checkpoint starts from dev abd74a1 and makes no change to deployment or enrollment.
+
+| ID | Local evidence | Remaining acceptance |
+|---|---|---|
+| 19-01a | app/Directory.jsx and app/directory.js add exact IST expiry, replacement checks and manager revocation for single-use applications. test-communities.mjs, tests/pilot.mjs and tests/ride-planner.browser.mjs exercise authorization, stale changes, replay, invalidated codes and narrow-screen controls. | Verify manager training, independent approval and support handling in the approved cohort. |
+| 19-01b | scripts/launch-review.mjs consumes a private release summary and cohort totals. tests/launch-review.test.mjs checks seat demand, supply, bookings, retention, referral and partner activation, feedback, support load and economics. The report blocks missing approvals, safety cases, overdue support and missed operator targets. | Reconcile real records and obtain approved targets. Synthetic fixtures provide no business performance evidence. |
+| 19-01c | LAUNCH_REVIEW.md defines review stages, stop conditions and partner onboarding. | Earlier acceptance, witnessed pilot, approved budget, regional review and explicit authorization for each expansion. |
+
 ## Follow-up scope and acceptance
 
 These items remain open. Each row identifies the milestone responsible for extending and rechecking the current work.
@@ -101,3 +271,126 @@ These items remain open. Each row identifies the milestone responsible for exten
 | 18-01 | Independent regression, security, device compatibility, poor connectivity and controlled beta | Record consent, pilot feedback, booking success, cancellations, device evidence and blocker resolution. |
 | 18-02 | Store distribution, legal, support and operational readiness | Require release sign-off, promotion approval and rollback rehearsal. |
 | 19-01 | Progressive launch, driver supply, demand, retention, referrals and partnerships | Monitor safety, support load, satisfaction and unit economics before geographic expansion. |
+
+## Readiness remediation checkpoint
+
+| Area | Reproducible evidence | Still required before external use |
+|---|---|---|
+| 17-03 | tests/upgrade-d1.mjs and tests/restore-drill.mjs cover upgrade, abort and recovery | Verify hosted migration ledger, protected restore and deletion reconciliation |
+| 14 and 18-01 | tests/beta-review.test.mjs and tests/community-booking.browser.mjs cover consent, rounded search area disclosure and withdrawal | Two physical phones, accessibility, lock and reconnect, independent safety review |
+| 17-04 | tests/operations.test.mjs and tests/scheduled-drill.mjs cover cleanup failures, silence and expiry | Recurring hosted sweep, real alert acknowledgement and staffed escalation |
+| 18-02 and 19-01 | BETA_REVIEW.md and scripts/launch-review.mjs govern separate reviews | Hold pending verified evidence, consent, operating approvals and explicit cohort authorization. Payments remain sandbox only. |
+
+## Sprint 20 — Explore and request handoff
+
+| Journey | Implementation | Verification | Boundary |
+|---|---|---|---|
+| Search near departure | Explore starts 15 minutes ahead in IST and offers a quick reset alongside editable scheduling | ride-planner.browser.mjs checks the initial time and narrow layouts. community-booking.browser.mjs explicitly schedules tomorrow's trip. | Time is a search preference, never a guaranteed arrival. |
+| Explore to post | A selected public pin follows its stop into the editor. Review and remove pins before publishing. Changing a stop invalidates its pin. GPS centering never selects a stop. | ride-planner.browser.mjs checks both pins, the immediate request option, editing and loss of eligibility | Community approval and consent still apply. Hosted sharing stays disabled pending reliable expiry. |
+| Mobile hierarchy | Community switcher, stacked stops, optional map tools, one primary search action and secondary posting controls | Synthetic previews and browser scenarios at 320, 375, 768 and 1280 pixels | Physical devices pending. Unified suggestions, estimated trip duration and pricing remain future work. |
+
+## Sprint 21 · From public stops to a ride plan
+
+| Journey | Implementation | Verification | Boundary |
+|---|---|---|---|
+| Choose stops | Opt-in Indian place lookup beside local suggestions in Explore and the editor. Selecting an online result sets a public pin. GPS remains separate. | ride-planner.browser.mjs selects an inline result and checks ordered route pins with a stub provider | Live provider and physical keyboard checks remain separate. |
+| Estimate and post | Explicit car preview or estimate uses the existing maps endpoint. Ordered public pins bind the result to the draft. Manual time takes priority. | roads.test.mjs and ride-planner.browser.mjs cover bounds, edits, bike exclusion, and preview handoff | No live traffic. Bike travel time, stop offsets and detour remain manual. |
+| Cost share | Optional ₹3/km car planning assumption rounded to ₹5, minimum ₹5. Suppress amounts above ₹999. Defaults to zero until chosen. | Browser fixture 12.3 km, 28 minutes, ₹35. Removing the pickup clears automatic values. | Provisional assumption for private evaluation. No payment or market pricing. |
+
+## Sprint 22 · Ride discovery and approvals
+
+| Journey | Implementation | Verification | Boundary |
+|---|---|---|---|
+| Match an exact route | Rank eligible legs by pickup difference before keeping 20. Prefer a full route, smaller reported detour and shorter duration on ties. | ranking.test.mjs checks order independence, hidden stops, capacity, reviews, group boundaries and a connecting leg. | Same community, exact ordered stops and same IST pickup date within 30 minutes. Driver mode is unchanged. Price and duration sorts apply to returned matches. |
+| Compare results | Cards show planned pickup and arrival, time difference, seat share or passenger budget, and driver document review when supplied. | community-booking.browser.mjs checks document label and redaction before approval. Synthetic card review at narrow widths. | A document review is not a safety guarantee. No live traffic. A detour on the full route can extend beyond the displayed leg. |
+| Recover from no matches | Clear filters or explicitly search an adjacent hour with the same stops. | ranking.test.mjs checks date rollover. ride-planner.browser.mjs exercises a retry and pin handoff. | No background expansion or invented availability. |
+| Confirm a booking | The review shows party cost and required approver. Pending and confirmed states remain separate. | community-booking.browser.mjs covers two seats, lost-response recovery, approval and cancellation. | Hosted handset trials pending. Sharing stays disabled until reliable cleanup is proven. |
+
+## Sprint 23 · Bookings and pickup
+
+| Journey | Implementation | Verification | Boundary |
+|---|---|---|---|
+| Find a trip | My rides groups active pickups, pending approvals, upcoming trips, listings and history. Pending requests sort by deadline. | journey-summary.test.mjs checks roles, ordering, missed pickups and expired requests. | The active group follows scheduled times and booking events. No GPS is implied. |
+| Know who is coming | Both booking roles see the other member after approval. The meeting point, timeline and progress actions appear together. | community-booking.browser.mjs covers private pending views, confirmed roles and pickup code ownership. | No new access to identity, ratings or coordinates. |
+| Coordinate pickup | Preset updates are tied to the booking ID in the recipient's activity. Open pending and confirmed details refresh. | sprint15.test.mjs checks throttling and scope. Browser scenario exercises message delivery. | Requires network access. Notifications remain generic. |
+| Change plans | Review before withdrawal, decline or cancellation. Passengers can reuse public stop names after a successful withdrawal without resending a booking. | Browser scenario checks keep, withdraw, recovery control and released availability. | No automatic booking. Hosted two-person and handset trials are pending. |
+
+## Sprint 24 · Driver matching
+
+| Journey | Implementation | Verification | Boundary |
+|---|---|---|---|
+| Plan a drive | Selected pickup window and vehicle filter. Full and intermediate routes identified. | sprint14.test.mjs covers tomorrow, vehicle mismatch and pickup window. | Named stops require travel order. |
+| Find nearby riders | Rank opted-in requests by 1, 2 or 5 km band before limiting results. Hide expired responses. | sprint14.test.mjs covers ranking, scope, expiry and privacy. community-booking.browser.mjs checks dashboard, ignore, restore and alerts. | Rounded area only. Foreground sessions end after 30 minutes. |
+| Assess a car detour | Estimated first leg from route start and additional minutes. | maps.test.mjs and sprint14.test.mjs exercise leg validation, rounding and consent. | Optional provider metrics. No live ETA. Real-device two-person verification and scheduled cleanup remain open. |
+
+## Sprint 25 · Trip coordination and safety
+
+| Journey | Implementation | Verification | Boundary |
+|---|---|---|---|
+| Recover booking updates | Foreground polling every six seconds, last successful check, retry without resubmission. Stale pickup codes hidden and progress paused on refresh failure. | community-booking.browser.mjs simulates a 503 and retry. | No delivery guarantee in the background. |
+| Coordinate privately | Three recent incoming presets per booking, acknowledgement, stop request and sender cooldown. | sprint15.test.mjs checks scope and throttling. Browser flow checks two-way updates. | Presets only. An acknowledgement is manually sent. |
+| Get help and stop GPS | Dialler link above progress, explicit unavailable state, stop browser sharing on disconnect. | Browser scenarios check the link during failure, simulated GPS, offline event and revocation. | No automatic emergency dispatch. Failed revocations rely on server expiry. Hosted cleanup heartbeat absent, sharing stays disabled. Two-person physical trial pending. |
+
+## Sprint 26 · After the trip
+
+| Journey | Implementation | Verification | Boundary |
+|---|---|---|---|
+| Review a completed ride | Recorded boarding and finish times, seat amount or passenger budget, zero fees, missed pickup and rating status. | community-booking.browser.mjs exercises both roles and a private rating. | Recorded duration depends on the members' actions. A booking summary does not confirm payment. |
+| Check a test settlement | Version-bounded event history, debit, earnings, hold, reversal and downloadable plain text test receipt. | settlement-d1.mjs checks role isolation and reversal history. Browser test inspects the receipt with a synthetic gateway. | Sandbox only. Real provider webhook, refunds, live collection and payouts remain unverified. |
+| Dispute an amount | Preset issue, case number, escalation and reviewer outcome alongside the booking. | incidents.test.mjs covers validation and conflicts. Browser scenario checks the selected issue. | Review does not alter settlement. Older clients can close a case without a reason. |
+
+Live GPS remains disabled pending hosted cleanup. Physical two-person verification remains open.
+
+## Sprint 27 · Mobile navigation and accessibility
+
+| Journey | Implementation | Verification | Boundary |
+|---|---|---|---|
+| Navigate on a phone | Centre post action, active destination, separate update count, safe-area padding and consistent touch targets. | ride-planner.browser.mjs checks navigation geometry, current destination, narrow Drive, Directory and My rides, and three languages. | Primary navigation and key actions translated. Full localization and physical-device visual QA remain open. |
+| Review a booking | My rides puts updates and bookings ahead of settings. Update links resolve only against pending or confirmed bookings on the current member's board. Persistent close control and Drive offline action. | community-booking.browser.mjs opens a completed trip from updates and checks the close control after scrolling. | Older updates without a booking reference stay informational. |
+| Change sign-in language | Language picker preserves the current verification step. | mobile.browser.mjs checks a synthetic code survives language changes with one SMS request in Chromium and WebKit. | No real SMS sent. Hosted cleanup and physical two-person verification still pending. |
+
+## Sprint 28 · Customer journey audit
+
+| Friction | Change | Verification | Boundary |
+|---|---|---|---|
+| Failed search retried a generic read. Returning to Explore discarded the submitted route. | Retry the exact search, refresh a returning search against the current community, and rerun after stop disambiguation. | ride-planner.browser.mjs compares the failed, retried and resumed queries and verifies pins still reach post review. | Read only. Changing the route or community invalidates the previous search. |
+| Switching driver modes erased stop names and forced Car after leaving road mode. | Separate planned and mapped stops, restore preferred vehicle, offer explicit route reuse from Explore. | ride-planner.browser.mjs checks mode changes and tab returns. community-booking.browser.mjs checks community isolation. | Named drafts stay in memory within one membership. Mapped pins survive mode changes only. No GPS session or consent restored. |
+| Expired pickup windows looked like an empty market. | Validate the last eligible minute in IST and offer quick time selection. | calendar.test.mjs covers invalid and expired slots and midnight. | No automatic booking, posting or matching session. |
+
+The audit used code review and synthetic rider and driver flows. Physical two-person usability, hosted cleanup and live payment verification remain open.
+
+## Sprint 29 · Ride discovery
+
+| Journey | Implementation | Verification | Boundary |
+|---|---|---|---|
+| Find another time | Check up to two adjacent windows and the next three weekly dates in one authorized snapshot. Return one matching time per window and recheck before review. | sprint14.test.mjs covers membership, seats, driver review, price, vehicle, direction and date. community-booking.browser.mjs checks the D1 response and selecting a replacement. | Same destination and community. Weekly results are separate departures. No reservation until approval. |
+| Try another pickup | Compare a selected public pin locally with up to three stop names within 1.5 km from community landmarks and the viewer's own completed bookings. | sprint14.test.mjs checks missing pins, scope, distance and trip state. | Straight-line distance to a known stop, no walking guidance. No other member's coordinates are returned. |
+| Watch an empty search | Opt in to a one-time in-app notice using the visible Explore refresh. Reset for changed searches, filters or screen exits. | ride-planner.browser.mjs simulates an offer appearing and disappearing. | Foreground only. Normally 30 seconds between refreshes. No closed-app notification. |
+
+Hosted location cleanup, physical two-person verification and live payment verification remain open.
+
+## Architecture revision after Sprint 29
+
+| ID | Implementation | Evidence | Remaining acceptance |
+| --- | --- | --- | --- |
+| A01 | Board queries, matching, commands and D1 adapter separated. Shared account continuity and bounded board input. | architecture.test.mjs, privacy-d1.mjs, hosted-gate.test.mjs | Browser and real-device journeys |
+| A02 | Notification delivery uses request lifetime extension after durable pending state. Guard stale lease invalidation. | privacy-d1.mjs, architecture.test.mjs | Hosted retry, slow provider and closed-app checks |
+| A03 | Fixed matching, query and command spans and aggregate reporting | telemetry.test.mjs, architecture.test.mjs, TEST_STATUS.md | Hosted timing, incident routing and sustained capacity |
+| A04 | Target service ownership, data handling, overload and recovery design | ARCHITECTURE.md and DEPENDENCY_MAP.md | Distributed dispatch, regional recovery and production operations remain open |
+
+## Architecture continuation
+
+| ID | Implemented | Verification | Remaining boundary |
+| --- | --- | --- | --- |
+| A05 | Bounded account-scoped trip watch and fresh receipt projection | platform.test.mjs, privacy-d1.mjs | Cross-device latency and large persistent fan-out |
+| A06 | Server-side geographic filtering with indexed latitude and final exact eligibility | platform.test.mjs, driver-d1.mjs | Fleet-scale presence and cross-region matching |
+| A07 | Transactional operational outbox, guarded drain, retry quarantine and settlement review | platform.test.mjs, scheduled-drill.mjs, settlement-d1.mjs | Hosted scheduler, alert delivery, real provider reconciliation |
+| A08 | Internal Google Cloud event consumer, Terraform, IAM, dead letters, monitoring and recovery configuration | consumer.test.mjs and credential-free Terraform checks | No project apply, cross-cloud bridge or production traffic |
+| A09 | Companion access to the configured browser and masked Android pairing | Android and iOS build jobs | Full native rider and driver journeys, signing, physical lock and reconnect checks |
+
+| ID | Booking continuity change | Test | Remaining acceptance |
+| --- | --- | --- | --- |
+| C01 | Scoped Explore shortcut, trip priority and multilingual status | next-trip.test.mjs, community-booking.browser.mjs | Physical usability review |
+| C02 | Pending refresh failure and approval lock until retry | community-booking.browser.mjs | Real carrier interruption |
+| C03 | Authenticated expiry fallback and capability recheck | maps.test.mjs, scheduled-drill.mjs | Independent hosted scheduler evidence |
+| C04 | Alternate macOS runner for iPhone simulator compilation | Dev workflow iphone job | Device execution and signing |

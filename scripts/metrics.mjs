@@ -3,8 +3,8 @@ import {pathToFileURL} from "node:url"
 import {outcomes} from "../app/dispatch-health.js"
 
 const clientSignals=["render_exception","unhandled_error","unhandled_rejection","slow_render"]
-const stages=["identity","verification","board","mobile"]
-const endpoints=["board","mobile","maps","other"]
+const stages=["identity","verification","board","matching","query","command","mobile"]
+const endpoints=["board","mobile","maps","tracker","payment","other"]
 const tracePattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const traceLimit=8192, lineLimit=512
 const counters=keys=>Object.fromEntries(keys.map(key=>[key,0]))
@@ -26,6 +26,7 @@ export function decode(line){
   const count=Object.keys(row).length
   if(line.split(":").length!==count+1)return
   const {event,signal,durationMs,traceId}=row
+  if(event==="wayfolk.cleanup")return count===2&&["ok","failed"].includes(signal)&&row
   if(event==="wayfolk.dispatch")return count===2&&outcomes.includes(signal)&&row
   if(event==="wayfolk.client")return count===2&&clientSignals.includes(signal)&&row
   if(typeof traceId!=="string"||!tracePattern.test(traceId)||
@@ -65,11 +66,13 @@ function summarize(rows,endpoint){
 
 export async function report(lines){
   const traces=new Map()
+  const cleanup=counters(["ok","failed"])
   const dispatch=counters(outcomes),client=counters(clientSignals)
   let invalid=0,duplicates=0,overflow=0,orphanSpans=0,correlated=0
   for await(const line of lines){
     const row=decode(line)
     if(!row){invalid++;continue}
+    if(row.event==="wayfolk.cleanup"){cleanup[row.signal]++;continue}
     if(row.event==="wayfolk.dispatch"){dispatch[row.signal]++;continue}
     if(row.event==="wayfolk.client"){client[row.signal]++;continue}
     const key=row.traceId.toLowerCase()
@@ -91,7 +94,7 @@ export async function report(lines){
   const grouped=Object.fromEntries(endpoints.map(endpoint=>[endpoint,[]]))
   for(const trace of traces.values()){
     if(!trace.endpoint){orphanSpans+=trace.spans.size;continue}
-    const allowed=trace.endpoint==="board"?["identity","verification","board"]:
+    const allowed=trace.endpoint==="board"?["identity","verification","board","matching","query","command"]:
       trace.endpoint==="mobile"?["identity","mobile"]:[]
     for(const stage of trace.spans.keys()){
       if(!allowed.includes(stage)){
@@ -110,7 +113,7 @@ export async function report(lines){
   if(dispatch.retry>=10)flags.push("inspect_repeated_retries")
   if(client.render_exception||client.unhandled_error||client.unhandled_rejection)flags.push("inspect_client_errors")
   if(client.slow_render>=10)flags.push("inspect_slow_render")
-  return {http,dispatch,client,correlated,orphanSpans,invalid,duplicates,overflow,flags}
+  return {http,dispatch,client,cleanup,correlated,orphanSpans,invalid,duplicates,overflow,flags}
 }
 
 // Bound the input buffer even for an arbitrarily long line without a newline.

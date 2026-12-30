@@ -43,9 +43,73 @@ export const tripCleanup = sqliteTable("trip_cleanup", {
 
 // One current device per account. The endpoint never enters a board projection.
 export const tripPush = sqliteTable("trip_push", {
+  categories: integer("categories").notNull().default(15),
+  quietStart: integer("quiet_start").notNull().default(0),
+  quietEnd: integer("quiet_end").notNull().default(0),
   account: text("account").primaryKey(),
   endpoint: text("endpoint").notNull().unique(),
   expires: integer("expires").notNull(),
   pending: integer("pending").notNull().default(0),
   retry: integer("retry").notNull().default(0),
 }, table => [index("push_due").on(table.retry,table.pending)]);
+
+export const routeWatch = sqliteTable("route_watch", {
+  account: text("account").primaryKey(),
+  watchRoute: text("watch_route").notNull(),
+  watchAt: integer("watch_at").notNull(),
+  watchHit: text("watch_hit"),
+  expires: integer("expires").notNull(),
+}, table => [index("route_alerts").on(table.watchRoute,table.watchAt),index("route_expiry").on(table.expires)]);
+
+// Anonymous operational events are committed with domain writes.
+export const eventOutbox = sqliteTable("event_outbox", {
+  id: text("id").primaryKey(),
+  kind: text("kind").notNull(),
+  created: integer("created").notNull(),
+  due: integer("due").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  lease: text("lease"),
+},table=>[index("wf_event_due").on(table.due,table.created)])
+export const eventTotals = sqliteTable("event_totals", {
+  bucket: text("bucket").primaryKey(),
+  count: integer("count").notNull(),
+})
+
+export const tripMessage=sqliteTable("trip_message",{
+  id:text("id").primaryKey(),
+  ride:text("ride").notNull(),
+  sender:text("sender").notNull(),
+  body:text("body").notNull(),
+  created:integer("created").notNull(),
+  expires:integer("expires").notNull()
+},t=>[index("chat_ride").on(t.ride,t.created),index("chat_expiry").on(t.expires)])
+
+export const tripCall=sqliteTable("trip_call",{
+  ride:text("ride").primaryKey(),
+  token:text("token").notNull(),
+  caller:text("caller").notNull(),
+  offer:text("offer").notNull(),
+  answer:text("answer"),
+  expires:integer("expires").notNull()
+},t=>[index("call_expiry").on(t.expires)])
+
+export const searchDraft=sqliteTable("search_draft",{
+  account:text("account").primaryKey(),
+  gid:text("gid").notNull(),
+  data:text("data").notNull(),
+  expires:integer("expires").notNull()
+},t=>[index("draft_expiry").on(t.expires)])
+
+export const favouriteRoute=sqliteTable("favourite_route",{
+  id:text("id").primaryKey(),
+  account:text("account").notNull(),
+  gid:text("gid").notNull(),
+  details:text("details").notNull()
+},t=>[index("route_owner").on(t.account,t.gid)])
+
+export const appFeedback=sqliteTable("app_feedback",{
+  account:text("account").primaryKey(),
+  score:integer("score").notNull(),
+  topic:text("topic").notNull(),
+  updated:integer("updated").notNull()
+})

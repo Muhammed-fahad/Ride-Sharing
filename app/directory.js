@@ -123,10 +123,16 @@ export function govern(s,u,a,admin){
  need(admin&&g?.status==='Pending');g.reason=reason();g.status='Rejected'
  for(let t of s.links.filter(t=>t.gid===g.id)){t.status='Declined';t.reason=g.reason}
  break
+ case 'revokeInvite':
  case 'invite':{
  need(g?.status==='Approved'&&(admin||manages(s,u,g.id)))
- s.invites=(s.invites||[]).filter(i=>i.gid!==g.id&&i.expires>Date.now())
- s.invites.push({gid:g.id,code:uid().slice(0,18),expires:Date.now()+86400000})
+ const now=Date.now()
+ const existing=(s.invites||[]).find(i=>i.gid===g.id&&i.expires>now)
+ need((existing?(existing.ref??existing.expires):null)===(a.ref??null)&&
+   (a.op==='invite'||existing),'This invite changed or expired. Refresh before continuing.')
+ s.invites=(s.invites||[]).filter(i=>i.gid!==g.id&&i.expires>now)
+ if(a.op==='revokeInvite')break
+ s.invites.push({gid:g.id,ref:uid(),code:uid().slice(0,18),expires:now+86400000})
  break
  }
  case 'endorse':{

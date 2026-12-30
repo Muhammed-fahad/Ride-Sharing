@@ -11,6 +11,12 @@ struct WayfolkTrips: App {
         WindowGroup {
             NavigationStack {
                 Form {
+                    if let board = trip.boardURL {
+                        Link("Open Wayfolk in browser", destination: board)
+                        if let rides = URL(string: "/#my-rides", relativeTo: board)?.absoluteURL {
+                            Link("My rides", destination: rides)
+                        }
+                    }
                     Section("Confirmed driver trip") {
                         Text("Pair while parked. Share rounded location with the passenger even when locked. Your trip’s ETA permission applies.")
                         SecureField("16-character phone code", text: $code)
@@ -23,7 +29,14 @@ struct WayfolkTrips: App {
                     }
                     Section {
                         Text(trip.message)
-                        Button("Stop sharing", role: .destructive) { trip.stop() }
+                        if let until = trip.validUntil {
+                            TimelineView(.periodic(from: .now, by: 1)) { tick in
+                                let seconds = max(0, Int(until.timeIntervalSince(tick.date)))
+                                Label(seconds > 0 ? "Last update expires in \(seconds)s" : "Waiting for a fresh update", systemImage: "clock")
+                                    .font(.subheadline.monospacedDigit())
+                            }
+                        }
+                        Button("Stop sharing", role: .destructive) { trip.stop(); UISelectionFeedbackGenerator().selectionChanged() }
                             .disabled(!trip.active)
                     } footer: {
                         Text("You can also disconnect this phone from the confirmed booking. A previous fix can remain visible for up to 45 seconds.")
@@ -45,6 +58,7 @@ final class NoRedirect: NSObject, URLSessionTaskDelegate {
 @MainActor
 final class Trip: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published private(set) var message = "Sharing off"
+    @Published private(set) var validUntil: Date?
     @Published private(set) var active = false
     private let manager = CLLocationManager()
     private let session = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
@@ -54,6 +68,9 @@ final class Trip: NSObject, ObservableObject, CLLocationManagerDelegate {
     private var sending = false
     private var last = Date.distantPast
     private var started = Date.distantFuture
+    var boardURL: URL? {
+        endpoint?.deletingLastPathComponent().deletingLastPathComponent()
+    }
     private var endpoint: URL? {
         guard let host = Bundle.main.object(forInfoDictionaryKey: "WayfolkHost") as? String,
               !host.hasSuffix(".invalid"),
@@ -142,6 +159,7 @@ final class Trip: NSObject, ObservableObject, CLLocationManagerDelegate {
         manager.allowsBackgroundLocationUpdates = false
         if let key = token { revoke(key) }
         token = nil
+        validUntil = nil
         active = false
         sending = false
         last = .distantPast
@@ -179,10 +197,14 @@ final class Trip: NSObject, ObservableObject, CLLocationManagerDelegate {
         Task {
             guard generation == attempt else { return }
             do {
-                _ = try await post(["op":"fix","token":key,"point":point,"sampled":sampled,"accuracy":accuracy])
+                let reply = try await post(["op":"fix","token":key,"point":point,"sampled":sampled,"accuracy":accuracy])
                 guard generation == attempt else { return }
+                guard let expiry = reply["expires"] as? NSNumber else { throw URLError(.badServerResponse) }
+                let until = Date(timeIntervalSince1970: expiry.doubleValue / 1000)
+                guard until > Date(), until.timeIntervalSince(date) <= 45.1 else { throw URLError(.badServerResponse) }
+                validUntil = until
                 sending = false
-                message = "Sharing trip location"
+                message = "Location update accepted"
                 armTimeout()
             } catch {
                 if generation == attempt { stop("Sharing stopped. Check the trip and reconnect.") }

@@ -1,0 +1,52 @@
+# Engineering handover
+
+## Customer P2 · 30 December 2026
+
+Verify dark mode, large type, vibration, downloads and translated support on both phones. Check favourite reversal with public pins and delete a saved route. Test native browser handoff with a configured build. Keep location heartbeat, payment and release gates. For feedback trend review use only grouped results with a sufficient sample, for example SELECT topic,COUNT(*),AVG(score) FROM app_feedback GROUP BY topic HAVING COUNT(*) >= 5. Counts reflect current responses, not a historical time series.
+
+## Customer P1 · 30 December 2026
+
+Keep migration 0016 on rollback. Verify cancellation and replacement consent with a real pilot, quiet hours across midnight on a subscribed phone, and offline recovery without replay. Validate large text, screen readers and Tamil and Kannada wording on real devices. Check support staffing before promising a response time. Road estimates need a live traffic source for real-time delays.
+
+## Customer P0 · 30 December 2026
+
+For device sign-off, test a notification on Android and an iPhone Home Screen installation, then close the app and confirm delivery and the My rides link. The active notification check can also see other recent Wayfolk alerts. On a staging relay verify bidirectional audio, mute, hang-up and phone lock. With independent cleanup ticks verified, check fresh, stale, revoked and stopped location updates using both native apps. Use simulated coordinates and inspect the emergency link without dialling. No emergency call is part of QA.
+
+Keep live collections disabled. Require merchant onboarding, approved handling of driver payouts, reconciliation and refund operations before any live rollout. No environment promotion or invitations are implied.
+
+## Search recovery and trip notices · 30 December 2026
+
+Keep 0015 on rollback. Check saving in one group, refreshing, restoring and deleting. Check a return trip with pins. With physical phones, verify generic alerts open My rides after sign-in, permission revocation prevents delivery and active trip indicators clear on read. Maintain owner-only access and independent cleanup gating.
+
+## Device alerts and voice · 30 December 2026
+
+Keep migration 0014 during a code rollback. Store WAYFOLK_PUSH_JWK and WAYFOLK_PUSH_CONTACT outside source. Use a P-256 private JWK and an HTTPS contact URL or mailto URI. For voice, provision a reviewed coturn service with TLS, access limits, private network exclusions and a shared secret of at least 32 characters. Set WAYFOLK_TURN_URL (turns:hostname:port?transport=tcp) and WAYFOLK_TURN_SECRET only after review.
+
+On Android Chrome and an iPhone Home Screen installation open My rides, enable alerts and send a test. Check the notification centre for a generic notice, then verify delivery of a real update with Wayfolk closed and disable alerts. With authorized separate accounts and a relay, open the same confirmed Trip chat, test answer, decline, microphone release, network loss and expiry. Keep GPS disabled until independent cleanup ticks are established. After that, check pairing, lock, freshness, stop and revocation on each native device. No production sign-off from simulations.
+
+## Trip chat and route matching · 30 December 2026
+
+Keep migration 0013 in place during rollback. Test Trip chat on both sides of a confirmed booking, then close the trip and verify access loss. Use synthetic participants until a separate device pilot is approved. Validate scheduled cleanup independently of requests.
+
+## Route alerts and trip recovery
+
+Keep the 0012 table during code rollback. Verify the in-app alert after leaving Explore. Real device notifications require configured push credentials and explicit subscription. Inspect independent scheduled cleanup before enabling location sharing. Do not treat the foreground expiry fallback as scheduler evidence.
+
+## First visit and repeat journeys
+
+Check the current workflow before private release. On devices, test switching languages before sign-in and searching back from a completed commute. Verify the time shown, keyboard position and compact layouts. No schema change.
+
+## Customer experience · Search and pickup
+
+Check the Dev workflow, then verify switching between communities, rescheduling after a missed time, and an early arrival followed by on-time boarding. A missed pickup closes the booking without assigning fault. The existing reporting path remains separate. This change adds no schema migration.
+
+Start with PROJECT_STATE.md. Check the current Dev head, latest private site source and live version independently. Apply migration 0011 before the streaming Worker. Keep the additive index on application rollback. Preserve the existing Worker bindings and all notification receipts.
+
+1. Verify the Dev workflow on the exact revision. Check Chromium booking, ride planning, mobile sign-in and WebKit sign-in results, dependency audit and native builds individually.
+2. In an approved isolated environment verify Worker lifetime extension with delayed delivery, monitor timing for query, matching and command stages, and inspect heartbeat freshness. Do not include location, phone or notification endpoints in logs.
+3. Before splitting dispatch, compare proposed candidates against the existing eligibility decisions. Require zero unauthorized results across the five-group fixture and zero duplicate reservations during cancel, retry and last-seat races. Test provider timeouts and loss of connectivity.
+4. Keep device, privacy, payment, operational and scale gates open until their own evidence is captured. See ARCHITECTURE.md for release reversal and the migration sequence.
+
+For the architecture continuation, keep migration 0010 in place when rolling back application code. The older Worker does not drain event_outbox, so monitor queue growth and restore a compatible consumer promptly. Verify the real scheduler separately. Neither a successful foreground drain nor a local drill proves that hosted cleanup runs. For cloud integration refer to cloud/google/README.md. No paid resources or public access are authorized.
+
+Booking continuity release checks include switching from community A to B and back, reopening a pending response from Explore, simulating a failed refresh, retrying before approval and verifying the card disappears after completion. No new migration, provider or paid infrastructure is required. Verify the scheduled-only heartbeat separately. Do not change the audience or permit live tracking to compensate for missing scheduled execution.

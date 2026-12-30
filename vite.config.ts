@@ -61,6 +61,7 @@ export default defineConfig(async ({ command }) => {
         inspectorPort: false,
         config: {
           ...localBindingConfig,
+          ...(command === "build" && d1 ? { triggers: { crons: ["* * * * *"] } } : {}),
           ...(command === "serve"
             ? {
                 services: [

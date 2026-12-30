@@ -2,11 +2,12 @@
 import React, {forwardRef,useEffect,useId,useImperativeHandle,useMemo,useRef,useState} from "react"
 import {createPortal} from "react-dom"
 import {Bookmark,BookmarkCheck,MapPin} from "lucide-react"
+import {mapsCall} from "./maps-client.js"
 import {key} from "./model.js"
 import {moveOption,popupGeometry,stopOptions} from "./stop-input.js"
 
 const StopInput = forwardRef(function StopInput({
-  suggestions, saved=[], onSave, onRemove, value="", maxLength=50,
+  onlineRequest,onPlace,suggestions, saved=[], onSave, onRemove, value="", maxLength=50,
   onFocus,onBlur,onClick,onChange,onKeyDown,...inputProps
 }, ref) {
   const id=useId()
@@ -15,9 +16,25 @@ const StopInput = forwardRef(function StopInput({
   const [choice,setChoice]=useState("")
   const active=!!box
   useImperativeHandle(ref,()=>input.current,[])
-  const rows=useMemo(()=>active?stopOptions(value,suggestions,saved,maxLength):[],
+  const [typed,type]=useState("")
+  const [remote,setRemote]=useState(null)
+  // Focus, saved stops and programmatic form updates never trigger lookup.
+  const query=onlineRequest&&active&&typed===value&&typed.trim().length>=3?typed:""
+  useEffect(()=>{
+    if(!query)return
+    const controller=new AbortController()
+    const timer=setTimeout(()=>{
+      mapsCall(onlineRequest,{op:"suggest",text:query},controller.signal).then(({places})=>{
+        if(!controller.signal.aborted)setRemote({query,places})
+      }).catch(()=>{if(!controller.signal.aborted)setRemote({query,places:[],failed:true})})
+    },450)
+    return ()=>{clearTimeout(timer);controller.abort()}
+  },[query,onlineRequest])
+  const local=useMemo(()=>active?stopOptions(value,suggestions,saved,maxLength):[],
     [active,value,suggestions,saved,maxLength])
-  const index=rows.findIndex(row=>row.label===choice)
+  const results=query&&remote?.query===query?remote:null
+  const rows=[...local,...(results?.places||[])]
+  const index=rows.findIndex(row=>JSON.stringify([row.label,row.point])===choice)
   const text=value.trim()
   const existing=saved.find(label=>key(label)===key(text))
   const action=existing?onRemove:onSave
@@ -29,7 +46,7 @@ const StopInput = forwardRef(function StopInput({
     if(rect.bottom<top||rect.top>top+height)return setBox(null)
     setBox(popupGeometry(rect,{top,height,width:window.innerWidth}))
   }
-  function close(){setBox(null);setChoice("")}
+  function close(){type("");setRemote(null);setBox(null);setChoice("")}
   useEffect(()=>{
     if(!active)return
     function adjust(e){
@@ -52,7 +69,9 @@ const StopInput = forwardRef(function StopInput({
   useEffect(()=>{
     if(index>=0)document.getElementById(id+"-"+index)?.scrollIntoView({block:"nearest"})
   },[index,id])
-  function select(label){
+  function select(row){
+    if(row.point){onPlace(row);close();return}
+    const {label}=row
     const el=input.current
     el.focus({preventScroll:true})
     if(el.value!==label){
@@ -71,10 +90,11 @@ const StopInput = forwardRef(function StopInput({
       e.preventDefault()
       position()
       const options=active?rows:stopOptions(value,suggestions,saved,maxLength)
-      setChoice(options[moveOption(index,options.length,e.key==="ArrowDown"?1:-1)]?.label||"")
+      const row=options[moveOption(index,options.length,e.key==="ArrowDown"?1:-1)]
+      setChoice(row?JSON.stringify([row.label,row.point]):"")
     }else if(active&&e.key==="Enter"&&index>=0){
       e.preventDefault()
-      select(rows[index].label)
+      select(rows[index])
     }else if(active&&e.key==="Escape"){
       e.stopPropagation()
       e.preventDefault()
@@ -97,7 +117,7 @@ const StopInput = forwardRef(function StopInput({
       aria-activedescendant={index<0?undefined:id+"-"+index}
       onFocus={e=>{position();onFocus?.(e)}} onBlur={blur}
       onClick={e=>{position();onClick?.(e)}} onKeyDown={keys}
-      onChange={e=>{setChoice("");position();onChange(e)}}/>
+      onChange={e=>{setChoice("");type(onlineRequest?e.target.value:"");setRemote(null);position();onChange(e)}}/>
     {active&&createPortal(<div className="stop-pop" ref={popup} style={box}>
       {canSave&&<button type="button" ref={saveButton} className="stop-save" onMouseDown={e=>e.preventDefault()}
         onBlur={e=>{if(e.relatedTarget!==input.current)close()}}
@@ -119,12 +139,13 @@ const StopInput = forwardRef(function StopInput({
       <div role="status" className={rows.length?"stop-sr":""}>
         {rows.length?rows.length+" places suggested. Use arrow keys to choose.":"No suggestions. You can type a stop."}
       </div>
+      {query&&<div role="status">{!results?"Finding places…":results.failed?"Online search unavailable. Type a stop.":results.places.length?"Geoapify · select to pin":"No online matches"}</div>}
       <div id={id} role="listbox" aria-label="Place suggestions">
-        {rows.map((row,i)=><div role="option" id={id+"-"+i} key={row.label}
+        {rows.map((row,i)=><div role="option" id={id+"-"+i} key={i+row.label}
           aria-selected={i===index} aria-label={row.label}
-          onMouseDown={e=>e.preventDefault()} onClick={()=>select(row.label)}>
+          onMouseDown={e=>e.preventDefault()} onClick={()=>select(row)}>
           {row.saved?<BookmarkCheck size={17} aria-hidden="true"/>:<MapPin size={17} aria-hidden="true"/>}
-          <span>{row.label}</span>{row.saved&&<small>Saved</small>}
+          <span>{row.label}</span>{row.point&&<small>Pin</small>}{row.saved&&<small>Saved</small>}
         </div>)}
       </div>
     </div>,document.body)}

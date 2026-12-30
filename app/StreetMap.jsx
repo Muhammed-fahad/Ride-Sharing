@@ -96,15 +96,15 @@ function Lookup({request,choose}){
 }
 
 export function StreetMap(props){
-  const [open,toggle]=useState(false)
+  const [open,toggle]=useState(!!props.initiallyOpen)
   return <div className="wf-street">
     <button type="button" className="wf-open" aria-expanded={open} onClick={()=>toggle(!open)}>{open?"Close street map":"Open street map"}</button>
     {!open?<>{legal}{props.watch&&<small>The view follows the driver. The tile provider can infer their approximate area.</small>}</>:<Planner {...props}/>}
   </div>
 }
 
-function Planner({points,fields=[],apply,request,centre,driver,watch}){
-  const [field,pick]=useState(fields[0]),[focus,move]=useState(null),[route,show]=useState(null)
+function Planner({points,fields=[],apply,request,centre,driver,watch,onPreview}){
+  const [field,pick]=useState(()=>fields.find((_,i)=>!points[i])||fields[0]),[focus,move]=useState(null),[route,show]=useState(null)
   const [places,enable]=useState(false),[notice,say]=useState(""),[waiting,wait]=useState(false)
   const generations=useRef({route:0,gps:0})
   const signature=JSON.stringify(points)
@@ -141,7 +141,7 @@ function Planner({points,fields=[],apply,request,centre,driver,watch}){
     wait(true);say("")
     try{
       const result=await mapsCall(request,{op:"route",points})
-      if(id===generations.current.route)show(result)
+      if(id===generations.current.route){show(result);onPreview?.(points,result)}
     }catch{if(id===generations.current.route)say("No road estimate available. Keep your manual schedule.")}
     finally{if(id===generations.current.route)wait(false)}
   }
@@ -169,7 +169,7 @@ function Planner({points,fields=[],apply,request,centre,driver,watch}){
   </>
 }
 
-export function PlaceSearch({request,apply,from,to}){
+export function PlaceSearch({request,apply,from,to,selectedPins,onPreview,initialMap=false}){
   const [pins,setPins]=useState({})
   const [draft,setDraft]=useState(null)
   function applyStop(side,place){
@@ -181,7 +181,7 @@ export function PlaceSearch({request,apply,from,to}){
     choose("")
   }
   const [side,choose]=useState(""),[enabled,enable]=useState(false)
-  const [showMap,setShowMap]=useState(false)
+  const [showMap,setShowMap]=useState(initialMap)
   function changeTool(next){
     setDraft(null)
     setShowMap(next==="map"&&!showMap)
@@ -192,7 +192,7 @@ export function PlaceSearch({request,apply,from,to}){
     mapsCall(request,{op:"capabilities"}).then(c=>{if(alive)enable(c.places)}).catch(()=>{})
     return ()=>{alive=false}
   },[request])
-  const points=[pins.start?.name===from?pins.start.point:null,pins.end?.name===to?pins.end.point:null]
+  const points=selectedPins?[selectedPins.start??null,selectedPins.end??null]:[pins.start?.name===from?pins.start.point:null,pins.end?.name===to?pins.end.point:null]
   return <>
     <div className="wf-tools">
       <div className="wf-tool-row">
@@ -202,8 +202,8 @@ export function PlaceSearch({request,apply,from,to}){
           aria-expanded={side===k} onClick={()=>changeTool(k)}>{labels[k]} lookup</button>)}
       </div>
       {showMap?<div className="wf-street">
-        <Planner fields={["start","end"]} request={request} points={points} apply={applyStop}/>
-        <small>Search uses stop names. Pins help preview the road route.</small>
+        <Planner fields={["start","end"]} request={request} points={points} apply={applyStop} onPreview={onPreview}/>
+        <small>Search uses stop names. Public pins follow your route into the ride editor. Review before posting.</small>
       </div>:side?<div className="wf-street">
         <Lookup key={side} request={request} choose={place=>applyStop(side,place)}/>
         <small>Powered by Geoapify. Matching uses public stop names.</small>

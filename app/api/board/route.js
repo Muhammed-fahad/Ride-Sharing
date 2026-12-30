@@ -1,3 +1,9 @@
+import {afterCommit} from "../background.js"
+import {cleanupReady,expireOnAccess} from "../maps/cleanup.js"
+import {waitForTrip,tripStream} from "./watch.js"
+import {readAction} from "./input.js"
+import {viewerFor} from "../session.js"
+import {settle} from "./settlement.js"
 import {pushConfig} from "./push.js"
 import {provider} from "../maps/provider.js"
 import { observe } from "../telemetry.js";
@@ -5,7 +11,7 @@ import {isVerified} from "../mobile/service.js";
 import { canReview } from "./roles.js";
 import { getChatGPTUser } from "../../chatgpt-auth";
 import { env } from "cloudflare:workers";
-import { serveBoard } from "./store.js";
+import { serveBoard,allowSearch } from "./store.js";
 export async function POST(req) {
   return observe("board", span => serve(req,span));
 }
@@ -19,14 +25,31 @@ async function serve(req,span) {
   // Bind requests to a random tab nonce. This is a continuity check only.
   const nonce=req.headers.get("X-Wayfolk-Session")
   const previous=req.headers.get("X-Wayfolk-Viewer")
-  let viewer
-  if(nonce){
-    if(!/^[a-f0-9-]{36}$/.test(nonce))return new Response(null,{status:401})
-    const bytes=await crypto.subtle.digest("SHA-256",
-      new TextEncoder().encode(JSON.stringify(["wayfolk.viewer",nonce,user.userId])))
-    viewer=Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,"0")).join("")
-  }
+  const viewer=nonce?await viewerFor(nonce,user.userId):undefined
+  if(nonce&&!viewer)return new Response(null,{status:401})
   if(previous&&previous!==viewer)return new Response(null,{status:401})
+  if(req.headers.get("X-Wayfolk-Watch")==="1"){
+    if(!viewer||!previous)return new Response(null,{status:403})
+    if(!await allowSearch(env.DB,user.userId,"watch"))return new Response(null,{status:429})
+    let input
+    try{input=await readAction(req)}catch{return new Response(null,{status:400})}
+    if(req.headers.get("X-Wayfolk-Stream")==="1")return tripStream(env.DB,user.userId,input,req.signal,viewer)
+    const status=await waitForTrip(env.DB,user.userId,input,req.signal)
+    return new Response(null,{status,headers:{"Cache-Control":"private, no-store",
+      "X-Wayfolk-Viewer":viewer,...(status===200?{"X-Wayfolk-Changed":"1"}:{})}})
+  }
+  if(req.headers.get("X-Wayfolk-Test-Settlement")==="1"){
+    if(!previous||!viewer||Number(req.headers.get("Content-Length"))>512)return new Response(null,{status:403})
+    try{
+      const raw=await req.text()
+      if(raw.length>512)return new Response(null,{status:413})
+      const input=JSON.parse(raw)
+      if(!await allowSearch(env.DB,user.userId,"settlement"))
+        return new Response(null,{status:429,headers:{"Retry-After":"60"}})
+      const result=await span("board",()=>settle(env,user.userId,input))
+      return Response.json(result||{},{status:result?200:403,headers:{"X-Wayfolk-Viewer":viewer,"Cache-Control":"private, no-store"}})
+    }catch{return new Response(null,{status:503})}
+  }
   const digest = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(user.email.trim().toLowerCase()),
@@ -37,7 +60,10 @@ async function serve(req,span) {
     ).join("") ===
     "352b3dbbd2f7c710705cde95003d9c9b21adf40ffb4e98b1c2f7f7bdade70902";
   const response=await span("board",()=>serveBoard(req, env.DB, user, admin, admin || canReview(user.userId, env.WAYFOLK_REVIEWER_IDS),
-    env.WAYFOLK_GEOAPIFY_KEY?job=>provider(job,env.WAYFOLK_GEOAPIFY_KEY):undefined,pushConfig(env),env.WAYFOLK_WORK_DOMAINS));
+    env.WAYFOLK_GEOAPIFY_KEY?job=>provider(job,env.WAYFOLK_GEOAPIFY_KEY):undefined,pushConfig(env),env.WAYFOLK_WORK_DOMAINS,span));
+  if(response.ok&&viewer&&!previous)await afterCommit(async()=>{
+    if(!await cleanupReady(env.DB))await expireOnAccess(env.DB)
+  })
   if(viewer&&response.ok)response.headers.set("X-Wayfolk-Viewer",viewer)
   return response
 }

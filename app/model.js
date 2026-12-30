@@ -55,7 +55,7 @@ export function futureDate(date,time){
  departure({date,time})>Date.now()&&new Date(date+'T00:00:00Z').toISOString().slice(0,10)===date
 }
 function activity(p,r,message,id=crypto.randomUUID(),at=Date.now()){
- return [{id,at,message,route:r.start+' → '+r.end,date:r.date,time:r.time},...(p.activity||[])].slice(0,30)
+ return [{id,at,message,...(r.parentRide?{bookingId:r.id}:{}),route:r.start+' → '+r.end,date:r.date,time:r.time},...(p.activity||[])].slice(0,30)
 }
 function notify(s,user,r,message){
  if(!user)return
@@ -69,7 +69,7 @@ function expiryActivity(p,r,owner){
 }
 function release(r){
  if(r.parentRide)r.archived=true
- for(const k of ['guest','peer','from','to','status','pendingUntil','pickupCode','codeIssuedAt','codeAttempts','arrivedAt'])delete r[k]
+ for(const k of ['guest','peer','from','to','status','pendingUntil','pickupCode','pickupGrace','codeIssuedAt','codeAttempts','arrivedAt'])delete r[k]
  r.revision=(r.revision||0)+1
 }
 // Reads project the same revision that the next successful write will persist.
@@ -205,6 +205,7 @@ export function update(s,u,a,admin=false,safety=admin,sweepTime){
    const random=new Uint32Array(1)
    do {crypto.getRandomValues(random)} while(random[0]>=4294000000)
    r.pickupCode=String(random[0]%1000000).padStart(6,"0")
+   r.pickupGrace=now<departure(r)
    r.codeIssuedAt=now
    r.codeAttempts=0
   }
@@ -219,6 +220,7 @@ export function update(s,u,a,admin=false,safety=admin,sweepTime){
   }
   if(a.op==="board"||a.op==="noShow"){
    delete r.pickupCode
+   delete r.pickupGrace
    delete r.codeIssuedAt
    delete r.codeAttempts
   }

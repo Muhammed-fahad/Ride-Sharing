@@ -1,0 +1,70 @@
+# Backend dependency map
+
+## Customer P2 · 30 December 2026
+
+Premium.jsx consumes commute.js, journey.js and the session-bound maps client. Maps personal operations use migration 0017, existing membership predicates and mobile verification. Repository removes favourites on membership loss and both personal tables on account erasure. Restore drills strip both tables. Native shortcuts use the existing My rides URL fragment.
+
+## Customer P1 · 30 December 2026
+
+Availability requests scoped alternatives after an empty exact search. page.jsx restores a permitted booking from its reference and supports consent for a replacement lookup. Maps drive requests use estimated congestion. DeviceControls → pushPreferences → trip_push and notification delivery filters. Reports searches only the already authorized incident projection.
+
+## Customer P0 · 30 December 2026
+
+Safety.TripHelp → device geolocation and local display. DeviceControls → browser notification list and deviceStatus → segment access. TripVoice → local microphone track enablement. Settlement → recover → provider lookup by existing reference. Route alerts → timetable offsets, segment capacity and privateBoard.
+
+## Search recovery and trip notices · 30 December 2026
+
+SearchDraft → draftRead, draftSave, draftClear → search_draft. Repeat and return reuse the passenger segment endpoints. TripNotice and TripChat → chatPeek. Accepted messages and call invitations → queueTripNotice → trip_push. The notification link contains only a generic My rides fragment.
+
+## Device alerts and voice · 30 December 2026
+
+TripVoice → authenticated maps route → voice → trip_call and a configured TURN relay. DeviceControls → pushTest → trip_push and mobile_verification → Web Push. A stale cleanup check revokes the presenting native session or pairing code.
+
+## Trip chat and route matching · 30 December 2026
+
+TripChat → mapsCall → authenticated chatRead/chatSend → shared segment access SQL → trip_message. Both cleanup paths and restore sanitization include this table. Route claims use current records and route_watch, then enqueue existing opt-in subscriptions.
+
+## Route alerts and trip recovery
+
+Explore and My rides use the authenticated maps route for routeOn, routeStatus and routeOff. New offer commits call notifyRoutes. The ordinary board projection verifies eligibility. Expiry runs in the scheduled worker and foreground fallback. Erasure and recovery remove watch rows. Apply migration 0012 before the new worker.
+
+## First visit and repeat journeys
+
+The sign-in and Explore labels use the journey dictionary. The trip shortcuts reuse the existing recent trip projection, search form and board read. No additional storage, telemetry or provider dependency.
+
+## Customer experience · Search and pickup
+
+Explore and RideEditor share departure and route inputs. Bookings uses the existing private update allowlist and cooldown. The model enforces pickupDeadline and canReportAbsence from trip-progress.js. No database migration is needed.
+
+The booking watch depends on migration 0011 (wf_trip_watch), mobile verification and community records. Apply the index before the Worker. The native clients use the existing expires value returned by a successful fix. Server checks and the cleanup heartbeat remain authoritative.
+
+| Entry | Direct dependencies | Contract tests |
+| --- | --- | --- |
+| worker/index.ts | Request lifetime, Vinext, scheduled maintenance | architecture.test.mjs, scheduled-drill.mjs |
+| app/api/board/route.js | Hosted identity, mobile verification, session, roles, settlement, store | hosted-gate.test.mjs, settlement-d1.mjs |
+| app/api/board/store.js | Input limit, protocol, matching, queries, execute | architecture.test.mjs, privacy-d1.mjs |
+| matching.js | Scoped repository, quota, detours and injected provider | privacy-d1.mjs, matching-parity.test.mjs |
+| queries.js | Read projections, alternatives and receipts | scoped.test.mjs, recovery-d1.mjs |
+| execute.js | Private update, domain model, guarded repository and background delivery | retry.test.mjs, privacy-d1.mjs, contention.mjs |
+| repository.js | Snapshot hydration, SQL, parallel reservations and command selection | d1.mjs, parallel.mjs, snapshot.mjs |
+| maps/route.js | Shared session, independent quota, provider, position and pairing | maps.test.mjs, location-d1.mjs |
+| telemetry.js | Fixed stage names consumed by scripts/metrics.mjs and dashboard.mjs | telemetry.test.mjs, architecture.test.mjs |
+
+Board filenames are relative to app/api/board. The store exports legacy test and migration interfaces. Hosted routes must use serveBoard for projection. Matching and query code must never commit booking changes. Only the worker owns request lifetime extension.
+
+## New paths
+
+| Entry | Authority or dependency | Verification |
+| --- | --- | --- |
+| app/trip-watch.js | Existing authenticated board session, waitForTrip and periodic read fallback | platform.test.mjs |
+| app/api/board/region.js | Community-scoped partial index, exact nearby filter and original authorization | platform.test.mjs, privacy-d1.mjs |
+| app/api/events.js | Booking and ledger triggers, guarded lease, daily totals and scheduled review | platform.test.mjs, scheduled-drill.mjs, restore-drill.mjs |
+| cloud/google/publish.mjs | Optional short-lived token source and Pub/Sub | consumer/consumer.test.mjs |
+| cloud/google/consumer/server.mjs | IAM-gated push endpoint and create-only Firestore access | consumer/consumer.test.mjs, controls.tftest.hcl |
+
+| Booking continuity component | Depends on | Regression coverage |
+| --- | --- | --- |
+| ResumeTrip.jsx | next-trip.js, booking-status.js, journey.js and the current board projection | next-trip.test.mjs, community-booking.browser.mjs |
+| Pending sheet | Controlled board refresh, account-bound watch and existing approval command | community-booking.browser.mjs |
+| Location availability retry | Verified maps API and scheduler heartbeat | maps.test.mjs |
+| Request-driven expiry | D1 receipt reservation and expired-only predicates | scheduled-drill.mjs |

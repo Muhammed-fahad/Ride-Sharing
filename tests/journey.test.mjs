@@ -50,6 +50,8 @@ for(const kind of ["offer","request"])test(kind+" lifecycle checks participants,
   assert.throws(()=>run(driver,"board"))
   assert.throws(()=>run(passenger,"board",1))
   now=start
+  assert.throws(()=>run(driver,"renewPickup"))
+  now=start+300000
   run(driver,"renewPickup")
   run(passenger,"board")
   assert.throws(()=>run("guest","leave"))
@@ -61,4 +63,22 @@ for(const kind of ["offer","request"])test(kind+" lifecycle checks participants,
   assert.throws(()=>run(driver,"finish"))
   assert.equal(s.users[passenger].activity.length,3)
   assert.equal(s.users.outsider.activity,undefined)
+})
+
+import {routine,statements} from "../app/commute.js"
+test("Private suggestions use distinct completed passenger dates and never include another community",()=>{
+  const now=Date.parse("2026-12-30T09:00:00+05:30")
+  const a={parentRide:"x",date:"2026-12-01",time:"08:30",boardedAt:now-4000,finishedAt:now-1000,
+    start:"A",from:"B",to:"C",end:"D",p:{gid:"g"},kind:"offer",status:"Confirmed",joined:true,cost:35,seats:2}
+  const b={...a,date:"2026-12-12"}
+  for(const change of [{date:a.date},{mine:true,joined:false},{p:{gid:"h"}},{noShowAt:now},{finishedAt:0},{finishedAt:now-60*86400000}]){
+    assert.equal(routine([a,{...b,...change}],"g",now),null)
+  }
+  assert.deepEqual(routine([a,b],"g",now),{start:"B",end:"C",date:"2026-12-31",time:"08:30"})
+  const rows=statements([a,{...b,kind:"request",joined:false,mine:true},{...b,noShowAt:now},{...a,joined:false,mine:true}])
+  assert.equal(rows.length,2)
+  assert.equal(rows[0].shares,70)
+  assert.equal(rows[0].budgets,35)
+  assert.equal(rows[0].lines.length,2)
+  assert.equal(rows[1].role,"Driver")
 })

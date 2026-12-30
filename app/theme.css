@@ -178,3 +178,67 @@ body .wf-notifications .wf-prefs label:has(input[type=time]){flex-wrap:wrap}
 @media(max-width:380px){
   .wf-journey .wf-schedule .wf-time input::-webkit-calendar-picker-indicator{margin:0;padding:0;width:14px}
 }
+
+/* Keep the first decision to route, date and time. Everything below is optional. */
+.wf-shortcuts summary,.wf-more summary{
+  cursor:pointer;min-height:44px;padding:11px 0;color:var(--link);font-size:15px;line-height:1.5;font-weight:600;overflow-wrap:anywhere
+}
+.wf-shortcuts>summary{display:flex;align-items:center;gap:10px;list-style:none}
+.wf-shortcuts>summary::-webkit-details-marker{display:none}
+.wf-shortcuts>summary svg{flex:none}
+.wf-shortcuts>summary svg:last-child{margin-left:auto}
+.wf-shortcuts[open]>summary svg:last-child{transform:rotate(180deg)}
+.wf-shortcuts .wf-quick,.wf-shortcuts .wf-destinations{margin-bottom:12px}
+.wf-shortcuts .wf-repeat{margin:12px 0}
+.wf-map-tools .wf-map-choices{margin:6px 0}
+.wf-more{grid-column:1/-1;min-width:0}
+.wf-more[open]{display:grid;gap:12px}
+.wf-more .wf-flex-head{border-block:1px solid var(--line);padding-block:14px;gap:10px}
+.wf-more .wf-flex-head button{justify-self:start}
+.wf-more small{display:block;margin-block:6px}
+.wf-time-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-block:8px}
+.wf-time-actions .wf-alternatives{margin:0;flex-wrap:wrap}
+.wf-time-actions button{white-space:normal}
+.wf-flex[data-compact=false]{display:block;padding:8px 18px}
+.wf-flex[data-compact=false]>.wf-slots{padding:8px 0}
+.wf-flex[data-compact=false]>small{display:block;padding:10px 0}
+.wf-plan .filter-toggle,.wf-plan .primary,.wf-plan .wf-time,.wf-plan .when span,.wf-plan .switcher button{min-width:0;overflow-wrap:anywhere}
+.wf-plan .filter-toggle{max-width:44%;white-space:normal}
+.wf-plan .wf-submit svg{flex:none}
+.wf-plan .wf-submit button{padding-block:9px}
+.wf-plan .wf-schedule .when b{overflow-wrap:anywhere}
+.wf-journey .wf-schedule label:not(:lang(en)){line-height:1.4}
+@media(max-width:850px) and (max-height:740px){
+  body .bar{height:54px;min-height:0;padding-block:4px}
+  main.wrap .wf-journey{margin-top:6px}
+  .wf-journey .wf-heading{min-height:0;gap:4px;padding:6px 12px 8px}
+  .wf-journey .wf-heading .wf-scene,.wf-journey .wf-heading h1{display:none}
+  .wf-journey .wf-heading .group-picker{max-width:100%;min-height:44px}
+  .wf-journey .wf-plan{margin:0;padding:10px 12px}
+  .wf-journey .wf-plan .switcher{margin-bottom:8px;padding:2px}
+  .wf-journey .wf-route.search .loc{padding-block:6px;min-height:64px}
+  .wf-journey .wf-route.search .loc:first-child:after{height:40px}
+  .wf-journey .wf-route.search .swap{top:42px}
+  .wf-journey .wf-schedule{padding:8px 0 0}
+  .wf-journey .wf-schedule label{min-height:60px;padding:6px 8px}
+  .wf-journey .wf-submit{margin-top:10px}
+}
+@media(min-width:600px) and (max-width:950px) and (max-height:490px){
+  body .bar{height:50px;min-height:0;padding-block:2px}
+  main.wrap .wf-journey{display:block;margin:4px auto}
+  .wf-journey .wf-heading{min-height:0;display:block;padding:0;overflow:visible}
+  .wf-journey .wf-heading :is(h1,.wf-scene,.ride-tools){display:none}
+  .wf-journey .wf-heading .group-picker{position:absolute;left:8px;top:8px;max-width:35%;height:44px;z-index:1}
+  .wf-journey .wf-plan{margin:0;padding:6px 10px;border-radius:18px}
+  .wf-journey .wf-plan .switcher{width:60%;margin:0 0 6px auto;padding:2px}
+  .wf-journey .wf-route.search{grid-template-columns:1fr 1fr;gap:8px}
+  .wf-journey .wf-route.search .loc{grid-column:auto;border:0;border-radius:12px;gap:6px;min-height:62px;padding:6px 22px 6px 10px}
+  .wf-journey .wf-route.search .loc:nth-child(3){padding:6px 10px 6px 22px;border:0;border-radius:12px}
+  .wf-journey .wf-route.search .loc:first-child{border-radius:12px}
+  .wf-journey .wf-route.search .loc:first-child:after{display:none}
+  .wf-journey .wf-route.search .swap{top:9px;right:calc(50% - 22px)}
+  .wf-journey .wf-route.search .swap svg{transform:none}
+  .wf-journey .wf-schedule{padding:0}
+  .wf-journey .wf-schedule label{padding:4px 10px;min-height:56px}
+  .wf-journey .wf-submit{margin-top:6px}
+}

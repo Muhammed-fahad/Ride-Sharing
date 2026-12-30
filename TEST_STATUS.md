@@ -1,5 +1,9 @@
 # Architecture verification · 29 December 2026
 
+## P0 booking usability · 30 December 2026
+
+P0 usability checks in ride-planner.browser cover 320×568, 360×640, 375×667, 844×390 and 390×844 in English, Tamil and Kannada. Synthetic Chromium at 320×568 places the search button bottom at 453 CSS pixels and the navigation top at 497. Journey tests cover translated pickup roles, signal wording and placeholders.
+
 ## Customer interface · 30 December 2026
 
 UI regression coverage includes both themes, contrast of trip alert copy and route controls, checkbox dimensions, text inset and primary button visibility. Inspected synthetic layouts from 320 to 1280 CSS pixels. At 390 pixels wide the search button ends at 604 pixels instead of 852.

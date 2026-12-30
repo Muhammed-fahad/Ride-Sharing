@@ -1,5 +1,9 @@
 # Wayfolk · 29 December 2026
 
+## P0 booking usability · 30 December 2026
+
+The booking screen prioritizes stops, date, time and the search action. Saved and repeated trips are under Time shortcuts and saved trips. Empty results guide riders to correct a stop, remove blocking filters or post a request. Driver and passenger pickup guidance is consistent.
+
 ## Customer interface · 30 December 2026
 
 UI pass for Explore, My rides, shared navigation, forms, ride cards and settings. Booking operations and permissions are unchanged.

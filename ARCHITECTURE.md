@@ -1,5 +1,9 @@
 # Wayfolk architecture · Dev
 
+## P0 booking usability · 30 December 2026
+
+The optional shortcuts panel keeps the existing form state and account-bound components mounted. Availability still checks alternatives on an empty result. The expandable time and alert controls require explicit actions. Localized display strings leave place names, option values, signal messages on the wire and booking authorization unchanged.
+
 ## Customer interface · 30 December 2026
 
 Customer surfaces use paired text and background variables for light and dark themes. Native form controls inherit the active color scheme. Map imagery keeps its source palette.

@@ -1,5 +1,9 @@
 # Backend dependency map
 
+## P0 booking usability · 30 December 2026
+
+Explore and Availability share the time controls. BookingHeader, JourneySummary, MatchCard, MyTrips, PickupUpdates and EndBooking consume journey translations. The trip progress model still determines who shows and enters the code.
+
 ## Customer interface · 30 December 2026
 
 layout.tsx loads theme.css after component styles. Premium sets data-theme on the root. TripAlerts groups push and background controls separately. Shared contrast assertions live in tests/visual-checks.mjs.

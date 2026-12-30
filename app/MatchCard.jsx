@@ -20,8 +20,8 @@ export default function MatchCard({ride:r,query,onOpen,time,language}){
   const reviewed=offer&&r.reviewed===true
   return <button type="button" lang={language} className="trip wf-match" onClick={onOpen}>
     <span className="wf-match-top">
-      <span><Icon size={19}/>{r.vehicle}{offer?" · "+r.available+(r.available===1?" seat":" seats"):" · Request"}</span>
-      <span className="wf-share-price"><b>{offer&&!r.cost?"Free":"₹"+r.cost}</b>{t(offer?"per seat":"budget")}</span>
+      <span><Icon size={19}/>{t(r.vehicle)} · {offer?r.available+" "+t(r.available===1?"seat":"seats"):t("Request")}</span>
+      <span className="wf-share-price"><b>{offer&&!r.cost?t("Free"):"₹"+r.cost}</b>{t(offer?"per seat":"budget")}</span>
     </span>
     <span className="wf-match-times">
       <span><time>{time(r.time)}</time><b>{r.start}</b></span>
@@ -29,11 +29,11 @@ export default function MatchCard({ride:r,query,onOpen,time,language}){
     </span>
     <span className="wf-match-notes">
       <strong>{delta===0?t("At your time"):Math.abs(delta)+" "+t(delta<0?"min earlier":"min later")}</strong>
-      <span>Est. {r.durationMinutes} min</span>
+      <span>{t("Est.")} {r.durationMinutes} {t("min")}</span>
       {r.partial&&<span>{t("Part of a longer trip")}</span>}
       {detourText(r)&&<span>{detourText(r)}</span>}
-      {r.instant&&<span>Ready now</span>}
-      {r.foldingSpace&&<span>Driver reports room for a folded wheelchair</span>}
+      {r.instant&&<span>{t("Ready now")}</span>}
+      {r.foldingSpace&&<span>{t("Driver reports room for a folded wheelchair")}</span>}
     </span>
     <span className="wf-match-footer">
       {reviewed?<ShieldCheck size={19}/>:<Users size={19}/>}

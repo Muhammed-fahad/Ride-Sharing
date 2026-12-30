@@ -1,5 +1,9 @@
 # Release risks
 
+## P0 booking usability · 30 December 2026
+
+Browser viewport tests cannot reproduce all native keyboard, font and safe-area behaviour. Additional language work remains outside the primary booking flow, including some maps, service errors and support messages.
+
 ## Customer interface · 30 December 2026
 
 The visual checks cover selected solid surfaces in simulated browsers. They do not certify every state, map, device, text scaling or screen reader.

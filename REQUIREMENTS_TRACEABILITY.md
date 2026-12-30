@@ -1,5 +1,15 @@
 # Wayfolk acceptance matrix
 
+## P0 booking usability · 30 December 2026
+
+| Customer issue | Change | Verification |
+| --- | --- | --- |
+| Search covered by navigation | Compact and landscape layouts with an unobstructed search action | ride-planner.browser checks geometry and hit testing |
+| Too many choices | Time shortcuts, saved stops, drafts and repeats below the form | ride-planner and community-booking browsers |
+| No matches | One primary next step with automatic alternate rides and expandable time and alert options | Both browser journeys, including filters and spelling recovery |
+| Pickup confusion | Driver shows a code in person. Passenger enters it after boarding. Sign-in codes stay private | journey.test and community-booking browser |
+| Booking language | Tamil and Kannada search, cost, approval, pickup and cancellation text | journey.test, mobile and ride-planner browser. Physical and linguistic review still needed |
+
 ## Customer interface · 30 December 2026
 
 | Customer UI | Implementation | Evidence |

@@ -82,3 +82,22 @@ test("Private suggestions use distinct completed passenger dates and never inclu
   assert.equal(rows[0].lines.length,2)
   assert.equal(rows[1].role,"Driver")
 })
+
+import {progress} from "../app/trip-progress.js"
+import {signals} from "../app/trust.js"
+test("The driver shows the code and only a boarded passenger enters it, with localized instructions",()=>{
+  const now=Date.now()
+  const trip={parentRide:"test",status:"Confirmed",arrivedAt:now,codeIssuedAt:now,durationMinutes:30}
+  const driver=progress(trip,true,now,now),passenger=progress(trip,false,now,now)
+  assert.equal(driver.op,undefined)
+  assert.equal(passenger.op,"board")
+  assert.match(driver.hint,/Show this pickup code/)
+  assert.match(passenger.hint,/only after boarding/)
+  for(const lang of ["ta","kn"]){
+    for(const key of [driver.hint,passenger.hint,passenger.button,"Pickup code","Confirm cancellation","Seats to reserve","Other times and alerts","Time shortcuts and saved trips",...signals])
+      assert.notEqual(translate(lang,key),key)
+    assert.match(translate(lang,passenger.hint),/SMS/)
+    for(const key of words.en)
+      assert.deepEqual(translate(lang,key).match(/\{\w+\}/g)?.sort(),key.match(/\{\w+\}/g)?.sort())
+  }
+})

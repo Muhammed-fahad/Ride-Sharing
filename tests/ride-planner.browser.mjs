@@ -86,6 +86,23 @@ try{
     })
     assert(layout.visible&&layout.inset>=24&&layout.surface==="rgba(0, 0, 0, 0)",JSON.stringify(layout))
   }
+  async function checkSearchAccess(){
+    for(const [width,height] of [[320,568],[360,640],[375,667],[844,390],[390,844]]){
+      await page.setViewportSize({width,height})
+      await page.evaluate(()=>window.scrollTo(0,0))
+      const result=await page.evaluate(()=>{
+        const button=document.querySelector(".wf-submit .primary")
+        const box=button.getBoundingClientRect()
+        const nav=document.querySelector(".wf-nav").getBoundingClientRect()
+        return {visible:box.top>=0&&box.bottom<=nav.top&&button.contains(document.elementFromPoint(box.left+8,box.bottom-5)),
+          bottom:box.bottom,nav:nav.top,width:document.documentElement.scrollWidth,lang:document.querySelector("nav").lang}
+      })
+      assert(result.width<=width&&result.visible,JSON.stringify(result))
+    }
+  }
+  await checkSearchAccess()
+  assert.equal(await page.locator(".wf-destinations").isVisible(),false)
+  await page.locator(".wf-shortcuts>summary").click()
   const timeValue=await page.getByLabel("Pickup time (IST)").inputValue()
   const dateValue=await page.getByLabel("Departure date").inputValue()
   const minutes=(Date.parse(dateValue+"T"+timeValue+":00+05:30")-Date.now())/60000
@@ -155,6 +172,8 @@ try{
   await click("Explore")
   assert.deepEqual((await resumed).postDataJSON().query,rejected)
   await page.getByText("No matches yet",{exact:true}).waitFor()
+  assert.equal(await page.locator(".wf-watch").isVisible(),false)
+  await page.locator(".wf-more>summary").click()
   await page.getByText("Get an alert after leaving Explore").click()
   await click("Alert me after I leave")
   await page.getByText(/Watching one route until/).waitFor()
@@ -169,6 +188,7 @@ try{
   await page.getByText(/A matching ride is available/).waitFor()
   board.rides=[]
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")))
+  await page.locator(".wf-more>summary").click()
   await page.getByRole("button",{name:"Notify me here"}).waitFor()
   assert.equal(await page.getByRole("button",{name:"Notify me here"}).getAttribute("aria-pressed"),"false")
   const nextWindow=page.locator(".wf-alternatives button").filter({hasText:/^Try /}).last()
@@ -299,6 +319,7 @@ try{
     await page.locator("nav button").first().click()
     assert.equal(await page.locator("nav").getAttribute("lang"),lang)
     await checkNavigation()
+    await checkSearchAccess()
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Language overflow "+lang)
   }
   await page.route("**/api/maps",route=>route.fulfill({status:503,json:{}}))

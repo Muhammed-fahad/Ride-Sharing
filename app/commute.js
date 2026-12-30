@@ -50,3 +50,24 @@ export function downloadStatement(row){
   a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
+
+// Preserve both endpoints and avoid splitting Tamil/Kannada graphemes or emoji.
+// The existing favourites API accepts at most 24 UTF-16 code units.
+export function routeLabel(from,to){
+  const parts=[from,to].map(x=>x?.trim().replace(/\s+/g," "))
+  if(!parts.every(Boolean))return ""
+  if(parts.join(" → ").length<=24)return parts.join(" → ")
+  const segmenter=Intl.Segmenter?new Intl.Segmenter(undefined,{granularity:"grapheme"}):null
+  function shorten(value,limit){
+    if(value.length<=limit)return value
+    let prefix=""
+    for(const segment of segmenter?Array.from(segmenter.segment(value),s=>s.segment):Array.from(value)){
+      if(prefix.length+segment.length>=limit)break
+      prefix+=segment
+    }
+    return prefix.trimEnd()+"…"
+  }
+  const [a,b]=parts
+  const start=shorten(a,21-Math.min(11,b.length))
+  return start+" → "+shorten(b,21-start.length)
+}

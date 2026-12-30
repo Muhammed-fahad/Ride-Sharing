@@ -39,7 +39,7 @@ export function SafetyCenter({data:{trust={}},act,busy}){
   const contactCode=trust.contactCode?.expires>now?trust.contactCode:null
   const queue=reviews.filter(t=>!t.mine&&["Pending","Approved"].includes(t.status))
   const stop=id=>act({op:"stopShare",ref:id},"Sharing stopped")
-  return <details className="wf-safety">
+  return <details id="safety-settings" className="wf-safety">
     <summary>Safety & driver checks {following.length>0&&" · Shared trips ("+following.length+")"}</summary>
     <h3>Trusted trips</h3>
     <p>Give a one-use code privately to someone you trust. They can share their stops and trip status with you. Refresh to check for updates.</p>

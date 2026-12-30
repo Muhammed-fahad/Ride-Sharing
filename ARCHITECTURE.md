@@ -1,5 +1,9 @@
 # Wayfolk architecture · Dev
 
+## P1 customer usability · 30 December 2026
+
+Header and Profile share usePreferences. A settings link dismisses the sheet and navigates to the existing screen before focusing the destination. The alerts and safety controls retain their existing state owners. PlaceSearch starts with the map closed. The countdown uses the existing booking deadline. No schema, permission or service changes.
+
 ## P0 booking usability · 30 December 2026
 
 The optional shortcuts panel keeps the existing form state and account-bound components mounted. Availability still checks alternatives on an empty result. The expandable time and alert controls require explicit actions. Localized display strings leave place names, option values, signal messages on the wire and booking authorization unchanged.

@@ -1,8 +1,8 @@
 "use client"
 import React,{useEffect,useState} from "react"
-import {Star,ArrowLeftRight,Download} from "lucide-react"
+import {Star,ArrowLeftRight,Download,Sun,Moon,SunMoon,ChevronDown} from "lucide-react"
 import {mapsCall} from "./maps-client.js"
-import {routine,statements,downloadStatement} from "./commute.js"
+import {routine,statements,downloadStatement,routeLabel} from "./commute.js"
 import {translate} from "./journey.js"
 
 const defaults={theme:"System",save:false,suggest:true,touch:false}
@@ -35,15 +35,25 @@ export function pulse(enabled){
   if(enabled)try{navigator.vibrate?.(12)}catch{}
 }
 
+export function ThemePicker({prefs,update,language,compact=false}){
+  const t=x=>translate(language,x)
+  const Icon=prefs.theme==="Dark"?Moon:prefs.theme==="Light"?Sun:SunMoon
+  return <label className={compact?"wf-theme-quick":"wf-theme-choice"}>
+    {compact&&<Icon size={18} aria-hidden="true"/>}
+    <span>{t("Theme")}</span>
+    {compact&&<ChevronDown size={14} aria-hidden="true"/>}
+    <select aria-label={t("Theme")} value={prefs.theme} onChange={e=>update({theme:e.target.value})}>
+      {["System","Light","Dark"].map(x=><option key={x} value={x}>{t(x)}</option>)}
+    </select>
+  </label>
+}
+
 export function Preferences({prefs,update,language,request}){
   const t=x=>translate(language,x)
   const [feedback,show]=useState(false)
   return <>
     <details className="wf-extra">
-      <summary>{t("Display and preferences")}</summary>
-      <label>{t("Theme")}<select aria-label={t("Theme")} value={prefs.theme} onChange={e=>update({theme:e.target.value})}>
-        {["System","Light","Dark"].map(x=><option key={x} value={x}>{t(x)}</option>)}
-      </select></label>
+      <summary>{t("Travel preferences")}</summary>
       {Object.entries({suggest:"Suggest repeat journeys",save:"Reduce idle refreshes",...("vibrate" in navigator?{touch:"Tap vibration"}:{})}).map(([k,v])=>
         <label key={k}><input type="checkbox" checked={prefs[k]} onChange={e=>{update({[k]:e.target.checked});pulse(k==="touch"&&e.target.checked)}}/>{t(v)}</label>)}
       <small>{t("On this device only")}</small>
@@ -106,12 +116,13 @@ export function Favourites({query,points,request,rides,go,language,disabled,sugg
     wait(true);say("")
     try{
       const r=await mapsCall(request,remove?{op:"favouriteRemove",slot,gid}:
-        {op:"favouriteSave",slot,gid,label:label.trim()||"Home → Office",from:query.from,to:query.to,pins:points})
+        {op:"favouriteSave",slot,gid,label:label.trim()||suggested,from:query.from,to:query.to,pins:points})
       set(r.routes);name("");say(remove?"Removed":"Route saved")
     }catch{say("Could not save. Try again.")}
     finally{wait(false)}
   }
   const next=suggest&&routine(rides,gid)
+  const suggested=routeLabel(query.from,query.to)
   const free=[0,1,2].find(i=>!routes.some(r=>r.slot===i))
   return <section className="wf-commutes">
     {next&&<button type="button" disabled={disabled} onClick={()=>go(next,false,next)}>
@@ -127,7 +138,7 @@ export function Favourites({query,points,request,rides,go,language,disabled,sugg
       <p>{t("Private to you in this community. Tap a route to search without booking.")}</p>
       {routes.map(r=><button type="button" key={r.slot} disabled={disabled||pending} onClick={()=>change(r.slot,true)}>{t("Remove")} · {r.label} · {r.start} → {r.end}</button>)}
       {ready&&free!==undefined&&<>
-        <label>{t("Route name")}<input aria-label={t("Route name")} maxLength={24} value={label} placeholder="Home → Office" onChange={e=>name(e.target.value)}/></label>
+        <label>{t("Route name")}<input aria-label={t("Route name")} maxLength={24} value={label} placeholder={suggested||t("Choose both stops")} onChange={e=>name(e.target.value)}/></label>
         <p>{query.from||"…"} → {query.to||"…"}</p>
         <button type="button" disabled={disabled||pending||!query.from.trim()||!query.to.trim()||query.from.trim().toLowerCase()===query.to.trim().toLowerCase()} onClick={()=>change(free,false)}>{t("Save route")}</button>
       </>}

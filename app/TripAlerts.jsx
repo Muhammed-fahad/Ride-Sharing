@@ -42,8 +42,8 @@ export default function TripAlerts({request,activity,onReview,language}){
     document.addEventListener("visibilitychange",poll)
     return ()=>{ctrl.abort();clearInterval(timer);close();document.removeEventListener("visibilitychange",poll)}
   },[enabled,activity,request])
-  return <section className="activity wf-notifications">
-    <h2><Bell size={19} aria-hidden="true"/>{translate(language,"Trip alerts")}</h2>
+  return <section id="trip-alerts" className="activity wf-notifications">
+    <h2 tabIndex={-1}><Bell size={19} aria-hidden="true"/>{translate(language,"Trip alerts")}</h2>
     <div className="wf-push-settings">
     <PushControl request={request} onReview={onReview}/>
     </div>

@@ -101,3 +101,14 @@ test("The driver shows the code and only a boarded passenger enters it, with loc
       assert.deepEqual(translate(lang,key).match(/\{\w+\}/g)?.sort(),key.match(/\{\w+\}/g)?.sort())
   }
 })
+
+import {routeLabel} from "../app/commute.js"
+test("favourites suggest both real stops within the saved name limit",()=>{
+  assert.equal(routeLabel("  A   B "," C "),"A B → C")
+  assert.equal(routeLabel("","C"),"")
+  for(const stop of ["Gopalan School","சென்னை மத்திய நிலையம்","ಬೆಂಗಳೂರು ನಿಲ್ದಾಣ"]){
+    const label=routeLabel(stop,"HSR Layout")
+    assert.ok(label.length<=24)
+    assert.ok(label.endsWith("… → HSR Layout"))
+  }
+})

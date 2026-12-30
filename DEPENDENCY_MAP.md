@@ -1,5 +1,9 @@
 # Backend dependency map
 
+## P1 customer usability · 30 December 2026
+
+page.jsx uses ThemePicker from Premium, LanguagePicker and focus targets in TripAlerts and Safety. StreetMap uses journey translations. Favourites derives the editable name suggestion from commute.routeLabel. The server continues to enforce the saved name limit and approval deadline.
+
 ## P0 booking usability · 30 December 2026
 
 Explore and Availability share the time controls. BookingHeader, JourneySummary, MatchCard, MyTrips, PickupUpdates and EndBooking consume journey translations. The trip progress model still determines who shows and enters the code.

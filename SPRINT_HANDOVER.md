@@ -1,5 +1,9 @@
 # Engineering handover
 
+## P1 customer usability · 30 December 2026
+
+Check large text and platform picker behavior on physical Android and iOS devices. Review Tamil and Kannada with native speakers. Keep Dev owner-only. Test and production remain gated.
+
 ## P0 booking usability · 30 December 2026
 
 Test short landscape and portrait with real mobile keyboards, text scaling and safe areas. Review Tamil and Kannada booking copy with native speakers. Keep private deployment and payment gates.

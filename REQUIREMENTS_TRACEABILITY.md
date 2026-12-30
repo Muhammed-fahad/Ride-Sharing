@@ -1,5 +1,17 @@
 # Wayfolk acceptance matrix
 
+## P1 customer usability · 30 December 2026
+
+| P1 issue | Change | Verification |
+| --- | --- | --- |
+| 1–2 Theme and language | Shared theme picker and language in Profile | ride-planner browser |
+| 3–4 Scroll and duplicate map actions | Adjacent shortcuts and a single map entry with explicit tile loading | ride-planner browser, responsive review |
+| 5–6 Explanations and button hierarchy | Expandable matching help and quieter secondary controls | Contrast checks and visual review |
+| 7 Profile organization | Account, preferences and links to notifications and safety | ride-planner focus checks |
+| 8 Empty screen | Compact My rides with Explore action, suppressed on errors or offline in live mode | ride-planner browser and visual review |
+| 9 Approval clarity | Timer, deadline and role-specific guidance before trip details | community-booking browser |
+| 10 Favourite names | Both actual stops with an optional custom label | journey unit tests and community-booking browser |
+
 ## P0 booking usability · 30 December 2026
 
 | Customer issue | Change | Verification |

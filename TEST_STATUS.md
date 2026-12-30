@@ -1,5 +1,9 @@
 # Architecture verification · 29 December 2026
 
+## P1 customer usability · 30 December 2026
+
+289 unit tests passed including real stop name suggestions and the 24 character storage limit. Chromium checks exercise theme synchronization, keyboard focus, language switching, map failure recovery, the pending approval prompt and favourite route naming. Synthetic screenshots covered light and dark layouts from 320 to 1280 CSS pixels.
+
 ## P0 booking usability · 30 December 2026
 
 P0 usability checks in ride-planner.browser cover 320×568, 360×640, 375×667, 844×390 and 390×844 in English, Tamil and Kannada. Synthetic Chromium at 320×568 places the search button bottom at 453 CSS pixels and the navigation top at 497. Journey tests cover translated pickup roles, signal wording and placeholders.

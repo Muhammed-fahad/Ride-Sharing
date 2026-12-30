@@ -1,5 +1,6 @@
 "use client"
 import React,{useEffect,useRef,useState} from "react"
+import {translate} from "./journey.js"
 import {coarsePoint} from "./geo.js"
 import {mapsCall} from "./maps-client.js"
 
@@ -169,7 +170,8 @@ function Planner({points,fields=[],apply,request,centre,driver,watch,onPreview})
   </>
 }
 
-export function PlaceSearch({request,apply,from,to,selectedPins,onPreview,initialMap=false}){
+export function PlaceSearch({request,apply,from,to,selectedPins,onPreview,language}){
+  const t=x=>translate(language,x)
   const [pins,setPins]=useState({})
   const [draft,setDraft]=useState(null)
   function applyStop(side,place){
@@ -181,7 +183,7 @@ export function PlaceSearch({request,apply,from,to,selectedPins,onPreview,initia
     choose("")
   }
   const [side,choose]=useState(""),[enabled,enable]=useState(false)
-  const [showMap,setShowMap]=useState(initialMap)
+  const [showMap,setShowMap]=useState(false)
   function changeTool(next){
     setDraft(null)
     setShowMap(next==="map"&&!showMap)
@@ -196,10 +198,10 @@ export function PlaceSearch({request,apply,from,to,selectedPins,onPreview,initia
   return <>
     <div className="wf-tools">
       <div className="wf-tool-row">
-        <button type="button" aria-label={showMap?"Close map":"Open street map"} aria-expanded={showMap}
-          onClick={()=>changeTool("map")}>{showMap?"Close map":"Map"}</button>
-        {enabled&&["start","end"].map(k=><button type="button" key={k} aria-label={labels[k]+" lookup"}
-          aria-expanded={side===k} onClick={()=>changeTool(k)}>{labels[k]} lookup</button>)}
+        <button type="button" aria-expanded={showMap}
+          onClick={()=>changeTool("map")}>{t(showMap?"Close map":"Pick stops on map")}</button>
+        {enabled&&["start","end"].map(k=><button type="button" key={k} aria-label={t(labels[k]+" lookup")}
+          aria-expanded={side===k} onClick={()=>changeTool(k)}>{t(labels[k]+" lookup")}</button>)}
       </div>
       {showMap?<div className="wf-street">
         <Planner fields={["start","end"]} request={request} points={points} apply={applyStop} onPreview={onPreview}/>
@@ -207,7 +209,8 @@ export function PlaceSearch({request,apply,from,to,selectedPins,onPreview,initia
       </div>:side?<div className="wf-street">
         <Lookup key={side} request={request} choose={place=>applyStop(side,place)}/>
         <small>Powered by Geoapify. Matching uses public stop names.</small>
-      </div>:legal}
+      </div>:null}
+      {!showMap&&<small>{t("OpenStreetMap receives the map area and IP")}</small>}
     </div>
     {draft&&<form className="wf-pin-name" onSubmit={e=>{
       e.preventDefault()

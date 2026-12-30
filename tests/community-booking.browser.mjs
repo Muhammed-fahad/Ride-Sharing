@@ -238,6 +238,8 @@ try{
   await driver.locator(".trip").filter({hasText:"Pending"}).click()
   await driver.getByText("2 passenger seats · ₹80 total").waitFor()
   await driver.getByRole("timer").filter({hasText:/min .* s left/}).waitFor()
+  await driver.locator(".wf-countdown progress").waitFor()
+  await driver.getByText("Review the trip below, then accept or decline.").waitFor()
   assert.equal(await driver.locator(".wf-steps [aria-current=step]").innerText(),"Pending")
   assert.doesNotMatch(await driver.locator(".wf-counterpart").innerText(),/Test rider/)
   await rider.evaluate(()=>{
@@ -554,6 +556,7 @@ try{
   await rider.getByText("Draft deleted",{exact:true}).waitFor()
   console.log("Private draft reload, pins and deletion passed")
   await rider.getByText(/^Favourite routes/).click()
+  assert.match(await rider.getByLabel("Route name",{exact:true}).getAttribute("placeholder"),/^Gopalan.* → HSR Layout$/)
   await rider.getByLabel("Route name",{exact:true}).fill("Morning commute")
   await click(rider,"Save route")
   await rider.getByText("Route saved",{exact:true}).waitFor()

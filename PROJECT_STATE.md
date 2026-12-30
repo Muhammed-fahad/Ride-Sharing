@@ -1,5 +1,9 @@
 # Wayfolk · 29 December 2026
 
+## P1 customer usability · 30 December 2026
+
+The header provides System, Light and Dark. Profile now contains language and appearance, account details, links to trip alerts and safety, and travel preferences. Explore has a compact Shortcuts menu and one Map & places entry. Booking details explain whose turn it is to act.
+
 ## P0 booking usability · 30 December 2026
 
 The booking screen prioritizes stops, date, time and the search action. Saved and repeated trips are under Time shortcuts and saved trips. Empty results guide riders to correct a stop, remove blocking filters or post a request. Driver and passenger pickup guidance is consistent.

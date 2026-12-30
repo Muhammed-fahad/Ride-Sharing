@@ -1,5 +1,9 @@
 # Release risks
 
+## P1 customer usability · 30 December 2026
+
+The narrow header uses a theme icon. The full label is in Profile. Some account, map and safety text remains English. Browser simulations cannot establish actual device keyboard, system picker or notification behavior.
+
 ## P0 booking usability · 30 December 2026
 
 Browser viewport tests cannot reproduce all native keyboard, font and safe-area behaviour. Additional language work remains outside the primary booking flow, including some maps, service errors and support messages.

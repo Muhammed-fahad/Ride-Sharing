@@ -32,7 +32,7 @@ import {boardSession} from "./board-session.js"
 import { sendBoard } from "./board-client.js"
 
 import {isDriver} from "./booking-status.js"
-import {Favourites,History,Preferences,usePreferences,pulse} from "./Premium.jsx"
+import {Favourites,History,Preferences,ThemePicker,usePreferences,pulse} from "./Premium.jsx"
 import {SearchDraft} from "./SearchDraft.jsx"
 import {TripChat} from "./TripChat.jsx"
 import {ReplacementPreview,TripSummary,MyTrips,BookingHeader,PickupUpdates,EndBooking} from "./Bookings.jsx"
@@ -278,6 +278,18 @@ export default function Page() {
   const resultsRef=useRef(null)
   const dialogRef=useRef(null)
   const opener=useRef(null)
+  const [settingsTarget,goToSettings]=useState("")
+  useEffect(()=>{
+    if(!settingsTarget||modal)return
+    const node=document.getElementById(settingsTarget)
+    if(node){
+      if(node.tagName==="DETAILS")node.open=true
+      const focus=node.querySelector("summary,h2")
+      focus?.focus({preventScroll:true})
+      node.scrollIntoView({block:"start"})
+    }
+    goToSettings("")
+  },[settingsTarget,modal])
   const [recheck,setRecheck]=useState(false)
   useEffect(()=>{
     if(!modal||modal==='post')return
@@ -312,7 +324,6 @@ export default function Page() {
   const groupId=member?.gid, limit=0
   // Only explicit public map selections travel with a stop. Never persist GPS fixes.
   const [toolsOpen,setToolsOpen]=useState(false)
-  const [mapFirst,setMapFirst]=useState(false)
   const [pins,setPins]=useState({})
   // Keep an unfinished search only for the current tab, account and group.
   const drafts=useRef(new Map())
@@ -835,6 +846,11 @@ export default function Page() {
       setResumeSearch(query)
     }
   }
+  function jumpToSettings(target){
+    goToSettings(target)
+    open("")
+    navigate(member?"My rides":"Directory")
+  }
   if(entry)return <main className="wf-entry" lang={language}>
     <section aria-label="Community sign in">
       <div className="wf-welcome"><strong><Route aria-hidden="true"/> Wayfolk</strong>
@@ -879,9 +895,7 @@ export default function Page() {
           </strong>
           <MainNav {...{language,member,navigate}} current={currentScreen}
             count={me?.activity?.length||0} compose={()=>open("compose")}/>
-          <button className="demo" onClick={() => open("board")}>
-            {live ? "Community board" : "Demo board"} <ChevronDown size={15} />
-          </button>
+          <ThemePicker {...{prefs,language}} update={updatePrefs} compact/>
           <button
             className="avatar"
             aria-label={tr("Your profile")}
@@ -1060,12 +1074,15 @@ export default function Page() {
                   <button className="primary" onClick={()=>setFilterOpen(false)}>{tr("Done")}</button>
                 </div>}
                   </div>
-                  <p className="wf-rule">{tr("Exact stops within 30 minutes of pickup")}</p>
-                  <p className="wf-rule">{tr("Names and meeting points stay private until approval.")}</p>
+                  <details className="wf-search-info">
+                    <summary className="wf-rule">{tr("How matching works")}</summary>
+                    <p>{tr("Exact stops within 30 minutes of pickup")}</p>
+                    <p>{tr("Names and meeting points stay private until approval.")}</p>
+                  </details>
                 </div>
                 <div className="wf-map-tools">
                 <details className="wf-shortcuts" key={"shortcuts-"+groupId}>
-                  <summary><CalendarDays size={17}/>{tr("Time shortcuts and saved trips")}<ChevronDown size={16}/></summary>
+                  <summary><CalendarDays size={17}/>{tr("Shortcuts")}<ChevronDown size={16}/></summary>
                 <div className="wf-quick">
                   <button type="button" onClick={()=>leaveSoon()}><CalendarDays size={16}/>{tr("In 15 min")}</button>
                   <button type="button" onClick={()=>leaveSoon(30)}>{tr("In 30 min")}</button>
@@ -1104,12 +1121,9 @@ export default function Page() {
                 </details>}
                 </details>
                 <div className="wf-quick wf-map-choices">
-                  {live&&<button type="button" aria-controls="wf-location" aria-expanded={toolsOpen} onClick={()=>{setMapFirst(false);setToolsOpen(!toolsOpen)}}><MapPinned size={16}/>{tr("Map & places")}<ChevronDown size={15}/></button>}
-                  {live&&!toolsOpen&&<button type="button" className="wf-direct-map" onClick={()=>{setMapFirst(true);setToolsOpen(true)}}>
-                    <MapPin size={16}/><span>{tr("Pick stops on map")}<small>{tr("OpenStreetMap receives the map area and IP")}</small></span>
-                  </button>}
+                  {live&&<button type="button" aria-controls="wf-location" aria-expanded={toolsOpen} onClick={()=>setToolsOpen(!toolsOpen)}><MapPinned size={16}/>{tr("Map & places")}<ChevronDown size={15}/></button>}
                 </div>
-                {live&&toolsOpen&&<div id="wf-location"><OnlinePlaces enabled={onlinePlaces} setEnabled={setOnlinePlaces}/><PlaceSearch initialMap={mapFirst} onPreview={(p,r)=>setEstimate(driveQuote(p,r))} key={member.gid} from={from} to={to} request={channel.current} selectedPins={pins} apply={(side,name,point)=>{
+                {live&&toolsOpen&&<div id="wf-location"><OnlinePlaces enabled={onlinePlaces} setEnabled={setOnlinePlaces}/><PlaceSearch language={language} onPreview={(p,r)=>setEstimate(driveQuote(p,r))} key={member.gid} from={from} to={to} request={channel.current} selectedPins={pins} apply={(side,name,point)=>{
                   const pin=coarsePoint(...point)
                   if(side==="start"){F(name,pin);setExactFrom(false)}else{O(name,pin);setExactTo(false)}
                 }}/></div>}
@@ -1209,7 +1223,7 @@ export default function Page() {
             {!mine&&<section className="grid rides" aria-label={tab==="offer"?"Available rides":"Ride requests"}>
               {active.map(r=><MatchCard language={language} key={r.id} ride={r} query={query} time={time} onOpen={()=>details(r)}/>)}
             </section>}
-            {mine && !looking && !active.length && !choices.length && (
+            {mine && !looking && !active.length && !choices.length && !error && (!live||!offline) && (
               <section className="empty">
                   <MapPinned className="wf-empty-symbol" />
                   <h2>{tr("No rides yet")}</h2>
@@ -1280,8 +1294,6 @@ export default function Page() {
             {modal === "board" && (
               <>
                 <h2>Choose a board</h2>
-                <label>Language<LanguagePicker language={language} onChange={changeLanguage}/></label>
-                <small>Search and key actions are translated. Some steps remain in English.</small>
                 {!live&&<>                <p>
                   Sign in and verify your mobile number. Then create your profile and join a group to offer a seat or request a ride.
                 </p>
@@ -1300,8 +1312,15 @@ export default function Page() {
               </>
             )}
             {modal === "profile" && (
-              <form className="wf-profile" onSubmit={submit}>
-                <h2 lang={language}>{tr("Your profile")}</h2>
+              <div className="wf-settings" lang={language}>
+                <h2>{tr("Your profile")}</h2>
+                <div className="wf-settings-pickers">
+                  <ThemePicker {...{prefs,language}} update={updatePrefs}/>
+                  <label><span>{tr("Language")}</span><LanguagePicker language={language} onChange={changeLanguage}/></label>
+                </div>
+                <details className="wf-account" open={!me}>
+                  <summary>{tr("Account")}<small>{me?.name}</small></summary>
+                  <form className="wf-profile" onSubmit={submit}>
                 <p>
                   Use a name other members will recognize. Community membership does not verify identity.
                 </p>
@@ -1319,11 +1338,18 @@ export default function Page() {
                 </label>
                 <button className="primary" disabled={busy||!!networkNotice} lang={language}>{tr("Save profile")}</button>
                 {networkNotice}
-                {me&&<button type="button" className="outline" disabled={busy} onClick={()=>{open("");exitDrive();showDir(true)}}>{tr("Directory")} · {list.length}</button>}
-              </form>
+                  </form>
+                  {live&&me&&<DeleteAccount {...{act,busy}}/>}
+                </details>
+                {live&&me&&member&&<button className="wf-settings-link" type="button" disabled={busy} onClick={()=>jumpToSettings("trip-alerts")}>
+                  {tr("Notifications")}<ChevronDown size={16}/></button>}
+                {live&&me&&<button className="wf-settings-link" type="button" disabled={busy} onClick={()=>jumpToSettings("safety-settings")}>
+                  {tr("Safety and driver checks")}<ChevronDown size={16}/></button>}
+                {me&&<Preferences prefs={prefs} update={updatePrefs} language={language} request={live?channel.current:null}/>}
+                {me&&(!live||process.env.NODE_ENV==="development")&&<button className="wf-settings-link" type="button" onClick={()=>open("board")}>
+                  {live?"Community board":"Demo board"} <ChevronDown size={16}/></button>}
+              </div>
             )}
-            {me&&modal==="profile"&&<Preferences prefs={prefs} update={updatePrefs} language={language} request={live?channel.current:null}/>}
-            {live&&me&&modal==="profile"&&<DeleteAccount {...{act,busy}}/>}
             {modal==="ride"&&networkNotice}
             {modal === "ride" && selected && (
               <Ride {...{autoReplace,setAutoReplace}} seen={seenMessages} key={selected.id} sync={live&&watching&&syncState?.id===watching?syncState:null} retry={()=>refreshTrip.current?.()} offline={offline} request={live?channel.current:null} {...{data,live,language}} busy={busy||!!networkNotice} r={selected} act={act} from={selected.pickup||selected.start} to={selected.drop||selected.end} />
@@ -1396,6 +1422,14 @@ function Ride({ autoReplace,setAutoReplace,seen, request, r, sync, retry, offlin
   return (
     <>
       <BookingHeader language={language} r={r} now={now}/>
+      {r.status==="Pending" && <section className="wf-approval wf-countdown" data-urgent={r.pendingUntil-now<=120000} lang={language}>
+        <b>{translate(language,r.mine?"Your approval is needed":driver?"Waiting for the passenger":"Waiting for the driver")}</b>
+        {r.pendingUntil-now<=120000&&<strong role="status">{translate(language,"Approval window closing soon")}</strong>}
+        <span role="timer" aria-live="off">{tr("{m} min {s} s left").replace("{m}",Math.max(0,Math.floor((r.pendingUntil-now)/60000))).replace("{s}",Math.max(0,Math.floor((r.pendingUntil-now)/1000)%60))}</span>
+        <progress max={HOLD_MINUTES*60000} value={Math.max(0,r.pendingUntil-now)} aria-label={tr("Time left for approval")}/>
+        <small>{tr("Awaiting approval until")} {new Date(r.pendingUntil).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})} IST. {tr("No seat is reserved until approval.")}</small>
+        <b>{tr(r.mine?"Review the trip below, then accept or decline.":"No action needed. Check My rides for a response.")}</b>
+      </section>}
       {live&&(phase||r.status==="Pending")&&!r.finishedAt&&<>
         {phase&&<TripHelp key={r.id} ride={r}/>}
         <section className="wf-trip-sync" data-stale={!!sync?.failed||offline} aria-label="Booking connection">
@@ -1444,12 +1478,6 @@ function Ride({ autoReplace,setAutoReplace,seen, request, r, sync, retry, offlin
       {r.seats&&r.kind==="offer"&&<p>{r.seats} {tr(r.seats>1?"passenger seats":"passenger seat")} · ₹{r.cost*r.seats} {tr("total")}</p>}
       {!r.mine&&!r.joined&&<small>{tr("Wayfolk charges no fees or cancellation penalty. Agree on any shared cost before travelling.")}</small>}
       {r.capacity>1&&<p>{r.capacity} {tr("passenger seats per leg")}</p>}
-      {r.status==="Pending" && <section className="wf-approval">
-        <b>{translate(language,r.mine?"Your approval is needed":driver?"Waiting for the passenger":"Waiting for the driver")}</b>
-        {r.pendingUntil-now<=120000&&<strong role="status">{translate(language,"Approval window closing soon")}</strong>}
-        <span role="timer" aria-live="off">{tr("{m} min {s} s left").replace("{m}",Math.max(0,Math.floor((r.pendingUntil-now)/60000))).replace("{s}",Math.max(0,Math.floor((r.pendingUntil-now)/1000)%60))}</span>
-        <small>{tr("Awaiting approval until")} {new Date(r.pendingUntil).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})} IST. {tr("No seat is reserved until approval.")}</small>
-      </section>}
       {r.boardedAt?null:r.past||elapsed?(phase?null:<p>{tr("Departure time has passed. This record is read-only.")}</p>):<>
       {!r.mine && !r.joined && (
         <>

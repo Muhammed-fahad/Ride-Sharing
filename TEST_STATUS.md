@@ -1,5 +1,9 @@
 # Architecture verification · 29 December 2026
 
+## P2 customer experience · 30 December 2026
+
+289 unit tests passed. Planner browser checks cover explicitly opening maps, returning focus, deferred tiles, stale card suppression during a delayed search and location failure. Community booking checks cover duration, editing without losing pickup, and a repeat search from Explore.
+
 ## P1 customer usability · 30 December 2026
 
 289 unit tests passed including real stop name suggestions and the 24 character storage limit. Chromium checks exercise theme synchronization, keyboard focus, language switching, map failure recovery, the pending approval prompt and favourite route naming. Synthetic screenshots covered light and dark layouts from 320 to 1280 CSS pixels.

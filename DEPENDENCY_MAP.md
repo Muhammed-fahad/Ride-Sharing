@@ -1,5 +1,9 @@
 # Backend dependency map
 
+## P2 customer experience · 30 December 2026
+
+page.jsx owns map visibility, focus restoration, loading and the return search. StreetMap.jsx defers tiles in Data saver and uses a single set of address controls on Explore. Premium.jsx and journey.js provide the preference label. MatchCard.jsx consumes the projected leg. theme.css defines spacing, type, transitions and reduced motion.
+
 ## P1 customer usability · 30 December 2026
 
 page.jsx uses ThemePicker from Premium, LanguagePicker and focus targets in TripAlerts and Safety. StreetMap uses journey translations. Favourites derives the editable name suggestion from commute.routeLabel. The server continues to enforce the saved name limit and approval deadline.

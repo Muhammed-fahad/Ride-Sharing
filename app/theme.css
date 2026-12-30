@@ -296,3 +296,98 @@ main .empty:has(.wf-empty-symbol) button{margin-top:12px;min-height:44px}
 .dialog .wf-countdown[data-urgent=true]{background:var(--warn-soft)}
 .dialog .wf-countdown[data-urgent=true] :is([role=timer],small){color:var(--warn)}
 .dialog .wf-countdown[data-urgent=true] progress{accent-color:var(--warn)}
+
+/* Common reading rhythm and control sizes across customer screens. */
+main.wrap,.wf-sheet{
+  --wf-unit:8px;--wf-body:1rem;--wf-caption:.875rem;--wf-title:1.25rem;
+  --wf-inset:calc(2 * var(--wf-unit));
+}
+main.wrap :is(.title h1,.wf-directory h1,.drive-panel h1),.wf-sheet h2{
+  line-height:1.2;letter-spacing:-.025em;overflow-wrap:anywhere
+}
+main.wrap :is(.trip,.wf-notifications,.wf-safety,.wf-support),.wf-sheet :is(.wf-account,.wf-settings-link){
+  line-height:1.5;overflow-wrap:anywhere
+}
+main.wrap :is(.wf-actions,.wf-order,.wf-repeat>div,.wf-tool-row,.wf-options),.wf-settings-pickers{gap:var(--wf-unit)}
+main.wrap :is(.wf-actions,.wf-map-choices,.wf-shortcuts>summary,.wf-submit,.wf-repeat,.wf-rides-title) svg,
+.wf-sheet .wf-settings-link svg{width:18px;height:18px;flex:none}
+main.wrap :is(.wf-booking,.wf-notifications,.wf-repeat,.wf-recovery){padding:var(--wf-inset);border-radius:16px}
+main.wrap :is(.wf-booking,.wf-match,.wf-notifications,.wf-repeat) small{font-size:var(--wf-caption);line-height:1.45}
+main.wrap :is(.wf-booking,.wf-match,.wf-notifications,.wf-repeat) b{letter-spacing:normal}
+#wf-tile-notice{color:var(--sub);text-align:end;font-size:.8125rem;line-height:1.45}
+#wf-location,#private-search{scroll-margin-block-start:88px}
+#wf-location{max-width:880px;margin:16px auto;padding:var(--wf-inset);background:var(--panel);border-radius:20px;border:1px solid var(--line)}
+.wf-map-header h2{font-size:var(--wf-title);margin:0 0 12px}
+#wf-location .wf-street{padding:12px;background:var(--well);border:none}
+#wf-location .wf-options button{flex:1 1 auto}
+#wf-location .wf-street .wf-open,#wf-location .wf-options button[aria-pressed=true]{background:var(--action);color:white;border:0;justify-content:center}
+.wf-map-review{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding-top:12px;border-top:1px solid var(--line);background:var(--panel)}
+.wf-map-review span{flex:1 1 160px;font-weight:600;overflow-wrap:anywhere;font-size:var(--wf-caption)}
+.wf-map-review button{min-height:48px;justify-content:center}
+.wf-map-tools .wf-repeat{margin:0;gap:8px;background:var(--panel);border:1px solid var(--line)}
+.wf-map-tools .wf-repeat button{color:var(--link);border:0;background:var(--link-soft);min-height:48px}
+.wf-map-tools .wf-repeat button:first-child{background:var(--link-soft);color:var(--link)}
+.wf-map-tools .wf-repeat b{font-size:var(--wf-body)}
+main .grid.wf-comparison,.wf-loading-rides{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px;
+  max-width:1080px;margin-inline:auto
+}
+main .wf-comparison .wf-match{
+  text-align:start;white-space:normal;min-width:0;border-radius:18px;border:1px solid var(--line);
+  background:var(--panel);padding:var(--wf-inset);font-size:var(--wf-body);box-shadow:0 3px 10px #08192e0a
+}
+.wf-comparison .wf-match-top{align-items:flex-start;gap:12px}
+.wf-comparison .wf-share-price{font-size:.8125rem;flex:none;max-width:45%;font-variant-numeric:tabular-nums}
+.wf-comparison .wf-share-price b{font-size:1.375rem;line-height:1.1;color:var(--ink)}
+.wf-duration{font-size:var(--wf-caption);color:var(--sub);font-variant-numeric:tabular-nums}
+.wf-comparison .wf-match-times{padding:12px;margin:12px 0;gap:12px;background:var(--well);border-radius:12px}
+.wf-comparison .wf-match-times>span{grid-template-columns:5rem minmax(0,1fr);gap:20px}
+.wf-comparison .wf-match-times time{font-size:var(--wf-caption)}
+.wf-comparison .wf-match-times>span:before{left:5rem}
+.wf-comparison .wf-match-times>span:first-child:after{left:calc(5rem + 5px);bottom:-17px}
+.wf-comparison .wf-match-notes{margin-bottom:12px;gap:8px}
+.wf-comparison .wf-match-footer{padding-top:12px}
+.wf-comparison .wf-match-footer svg{width:20px;height:20px}
+.wf-comparison .wf-match:is(:hover,:focus-visible){border-color:var(--link)}
+.wf-loading-rides>div{display:grid;gap:16px;padding:20px;background:var(--panel);border-radius:16px;border:1px solid var(--line)}
+.wf-loading-rides span{height:16px;width:58%;background:var(--line);border-radius:8px}
+.wf-loading-rides span:nth-child(2){width:100%;height:72px}
+.wf-loading-rides span:last-child{width:38%}
+@media(max-width:760px){
+  #wf-location{padding:12px;scroll-margin-block-start:72px}
+  #wf-location .wf-map{height:clamp(235px,40svh,380px)}
+  #wf-location .wf-map-review button{flex:1 1 140px}
+  #wf-location .wf-pin-name input{scroll-margin-block:100px}
+  main.wrap :is(.wf-order select,.wf-results button,.wf-match-notes button,.wf-safety summary,.wf-support summary){min-height:48px}
+  .wf-loading-rides>div+div{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+  @keyframes wf-reveal{from{opacity:.65;transform:translateY(4px)}to{opacity:1;transform:none}}
+  @keyframes wf-pulse{to{opacity:.48}}
+  html:not([data-saver=true]) main.wrap :is(.wf-journey,.wf-rides-title,.drive-panel,.directory,.wf-match,#wf-location,.wf-booking){
+    animation:wf-reveal 160ms ease-out
+  }
+  html:not([data-saver=true]) .wf-loading-rides span{animation:wf-pulse 850ms ease-in-out alternate infinite}
+  .wf-nav button,.wf-comparison .wf-match,.wf-journey button{transition:background-color 140ms ease,border-color 140ms ease}
+}
+.wf-journey .wf-map-tools>.wf-shortcuts:not([open]),.wf-journey .wf-map-tools>.wf-map-choices{align-self:stretch}
+.wf-map-tools>.wf-shortcuts:not([open])>summary,.wf-map-tools>.wf-map-choices>button{height:100%}
+.wf-map-tools>.wf-map-choices>button svg:last-child{display:none}
+main.wrap .wf-edit-search{
+  display:flex;gap:8px;justify-content:center;align-items:center;margin:16px auto;
+  width:min(100%,400px);min-height:48px;border-radius:12px;background:var(--link-soft);
+  color:var(--link);font-weight:600;font-size:var(--wf-body)
+}
+@media(max-width:420px){
+  .wf-journey .wf-map-tools .wf-map-choices button,.wf-map-tools>.wf-shortcuts>summary{justify-content:center;padding-inline:6px;gap:4px}
+  .wf-map-tools>.wf-shortcuts>summary svg:first-child{display:none}
+  .wf-map-tools>.wf-shortcuts>summary svg:last-child{margin:0}
+}
+
+.wf-street .wf-tile-error{margin:0;padding:12px;border-radius:12px;background:var(--warn-soft);color:var(--warn);font-size:.875rem;line-height:1.45}
+#wf-location .wf-tool-row button{line-height:1.35;white-space:normal;overflow-wrap:anywhere;padding:8px;min-width:0}
+@media(max-width:480px){
+  #wf-location .wf-tool-row button{flex:1 1 0}
+  #wf-location .wf-street{padding:8px}
+  #wf-location .wf-options button{padding-inline:8px}
+}

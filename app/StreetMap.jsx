@@ -68,8 +68,10 @@ function Canvas({initial,points,legs,select,focus,driver}){
     instance.setView(driver,Math.max(14,instance.getZoom()))
     return ()=>dot.remove()
   },[map,driver])
-  return <><div className="wf-map" ref={el} aria-label="Street map" role="region" onKeyDown={e=>{if(e.key==="Enter")e.preventDefault()}}/>
-    {error&&<p role="status">{error}</p>}</>
+  return <>
+    {error&&<p className="wf-tile-error" role="status">{error}</p>}
+    <div className="wf-map" ref={el} aria-label="Street map" role="region" onKeyDown={e=>{if(e.key==="Enter")e.preventDefault()}}/>
+  </>
 }
 
 function Lookup({request,choose}){
@@ -104,7 +106,7 @@ export function StreetMap(props){
   </div>
 }
 
-function Planner({points,fields=[],apply,request,centre,driver,watch,onPreview}){
+function Planner({points,fields=[],apply,request,centre,driver,watch,onPreview,inlineLookup=true}){
   const [field,pick]=useState(()=>fields.find((_,i)=>!points[i])||fields[0]),[focus,move]=useState(null),[route,show]=useState(null)
   const [places,enable]=useState(false),[notice,say]=useState(""),[waiting,wait]=useState(false)
   const generations=useRef({route:0,gps:0})
@@ -152,7 +154,7 @@ function Planner({points,fields=[],apply,request,centre,driver,watch,onPreview})
       {fields.map(k=><button type="button" key={k} aria-pressed={active===k}
         onClick={()=>{pick(k);choose(points[fields.indexOf(k)]?{point:points[fields.indexOf(k)],centreOnly:true}:null)}}>{labels[k]}</button>)}
       <button type="button" onClick={locate}>Centre near me</button></div>
-      {places&&<Lookup request={request} key={active} choose={choose}/>}
+      {places&&inlineLookup&&<Lookup request={request} key={active} choose={choose}/>}
       <small>Tap a public stop, then drag the orange pin to adjust. GPS only centres the view. Pins are rounded to three decimals.</small></>}
     <Canvas points={points} initial={points.find(Boolean)||centre} legs={route?.legs} driver={driver} focus={focus}
       select={editable?p=>choose({point:p}):null}/>
@@ -170,7 +172,7 @@ function Planner({points,fields=[],apply,request,centre,driver,watch,onPreview})
   </>
 }
 
-export function PlaceSearch({request,apply,from,to,selectedPins,onPreview,language}){
+export function PlaceSearch({request,apply,from,to,selectedPins,onPreview,language,startOnMap=false}){
   const t=x=>translate(language,x)
   const [pins,setPins]=useState({})
   const [draft,setDraft]=useState(null)
@@ -183,7 +185,7 @@ export function PlaceSearch({request,apply,from,to,selectedPins,onPreview,langua
     choose("")
   }
   const [side,choose]=useState(""),[enabled,enable]=useState(false)
-  const [showMap,setShowMap]=useState(false)
+  const [showMap,setShowMap]=useState(startOnMap)
   function changeTool(next){
     setDraft(null)
     setShowMap(next==="map"&&!showMap)
@@ -204,7 +206,7 @@ export function PlaceSearch({request,apply,from,to,selectedPins,onPreview,langua
           aria-expanded={side===k} onClick={()=>changeTool(k)}>{t(labels[k]+" lookup")}</button>)}
       </div>
       {showMap?<div className="wf-street">
-        <Planner fields={["start","end"]} request={request} points={points} apply={applyStop} onPreview={onPreview}/>
+        <Planner inlineLookup={false} fields={["start","end"]} request={request} points={points} apply={applyStop} onPreview={onPreview}/>
         <small>Search uses stop names. Public pins follow your route into the ride editor. Review before posting.</small>
       </div>:side?<div className="wf-street">
         <Lookup key={side} request={request} choose={place=>applyStop(side,place)}/>
@@ -217,7 +219,7 @@ export function PlaceSearch({request,apply,from,to,selectedPins,onPreview,langua
       applyStop(draft.side,{...draft,name:new FormData(e.currentTarget).get("name")})
     }} key={draft.point.join()+draft.side}>
       <label>Public {labels[draft.side].toLowerCase()} name
-        <input name="name" required pattern=".*\S.*" maxLength={50} placeholder="Landmark or meeting point"/>
+        <input autoFocus name="name" required pattern=".*\S.*" maxLength={50} placeholder="Landmark or meeting point"/>
       </label>
       <button className="primary">Use stop</button>
       <button type="button" onClick={()=>setDraft(null)}>Cancel</button>

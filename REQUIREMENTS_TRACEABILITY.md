@@ -1,5 +1,17 @@
 # Wayfolk acceptance matrix
 
+## P2 customer experience · 30 December 2026
+
+| P2 opportunity | Customer change | Evidence |
+| --- | --- | --- |
+| Map-first booking | Map above search after explicit tap, optional manual entry | ride-planner browser |
+| Type, icon size and spacing | Shared control sizes, card padding and type scale | Light and dark responsive review |
+| Ride comparison | Consistent price, duration, stop times and trust footer | community-booking browser |
+| Transitions | Short reveal with reduced motion and data saver handling | theme.css and browser review |
+| Loading placeholders | Decorative placeholders with one status message and no stale cards | Delayed request in ride-planner |
+| Personal home | Last completed trip in selected community, subject to preference | community-booking browser |
+| One-handed use | Review stops and Edit search after content, both return focus to search | Both browsers, physical checks pending |
+
 ## P1 customer usability · 30 December 2026
 
 | P1 issue | Change | Verification |

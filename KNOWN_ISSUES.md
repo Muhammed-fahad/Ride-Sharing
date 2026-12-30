@@ -1,5 +1,9 @@
 # Release risks
 
+## P2 customer experience · 30 December 2026
+
+The on-device map and keyboard experience still needs physical testing. Browser checks intercept external tile requests and simulate both working and unavailable location services. Some optional map controls remain in English.
+
 ## P1 customer usability · 30 December 2026
 
 The narrow header uses a theme icon. The full label is in Profile. Some account, map and safety text remains English. Browser simulations cannot establish actual device keyboard, system picker or notification behavior.

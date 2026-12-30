@@ -1,5 +1,9 @@
 # Engineering handover
 
+## P2 customer experience · 30 December 2026
+
+Check one-handed stop selection on physical phones with native keyboards, including long translated names. Verify real tiles and centring separately on devices. Review the new Tamil and Kannada labels with native speakers. Keep Dev owner-only.
+
 ## P1 customer usability · 30 December 2026
 
 Check large text and platform picker behavior on physical Android and iOS devices. Review Tamil and Kannada with native speakers. Keep Dev owner-only. Test and production remain gated.

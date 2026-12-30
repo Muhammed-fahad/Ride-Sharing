@@ -1,5 +1,9 @@
 # Wayfolk · 29 December 2026
 
+## P2 customer experience · 30 December 2026
+
+Explore opens the map above the planner on request. Review stops returns to the populated form. Data saver defers tiles until an extra tap. Returning members can repeat or reverse the last completed trip in this community when suggestions are enabled. Ride cards group the cost, seats, duration and timetable.
+
 ## P1 customer usability · 30 December 2026
 
 The header provides System, Light and Dark. Profile now contains language and appearance, account details, links to trip alerts and safety, and travel preferences. Explore has a compact Shortcuts menu and one Map & places entry. Booking details explain whose turn it is to act.

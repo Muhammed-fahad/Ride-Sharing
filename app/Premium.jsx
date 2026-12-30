@@ -54,7 +54,7 @@ export function Preferences({prefs,update,language,request}){
   return <>
     <details className="wf-extra">
       <summary>{t("Travel preferences")}</summary>
-      {Object.entries({suggest:"Suggest repeat journeys",save:"Reduce idle refreshes",...("vibrate" in navigator?{touch:"Tap vibration"}:{})}).map(([k,v])=>
+      {Object.entries({suggest:"Suggest repeat journeys",save:"Data saver · Fewer refreshes and optional maps",...("vibrate" in navigator?{touch:"Tap vibration"}:{})}).map(([k,v])=>
         <label key={k}><input type="checkbox" checked={prefs[k]} onChange={e=>{update({[k]:e.target.checked});pulse(k==="touch"&&e.target.checked)}}/>{t(v)}</label>)}
       <small>{t("On this device only")}</small>
     </details>

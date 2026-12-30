@@ -1,5 +1,9 @@
 # Wayfolk architecture · Dev
 
+## P2 customer experience · 30 December 2026
+
+Map selection reuses PlaceSearch, the existing coarse pins and the same search form. GPS remains a separate action. The loading state suppresses old match cards. The personal shortcut reads existing account and community scoped history. No new persistence, network services, booking writes or ranking changes.
+
 ## P1 customer usability · 30 December 2026
 
 Header and Profile share usePreferences. A settings link dismisses the sheet and navigates to the existing screen before focusing the destination. The alerts and safety controls retain their existing state owners. PlaceSearch starts with the map closed. The countdown uses the existing booking deadline. No schema, permission or service changes.

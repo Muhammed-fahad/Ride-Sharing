@@ -117,6 +117,16 @@ try{
   assert.equal(queries,0)
   await destination.fill("")
   await page.keyboard.press("Escape")
+  assert.equal(await page.locator(".leaflet-container").count(),0)
+  await page.route("https://*.openstreetmap.org/**",route=>route.abort())
+  await click("Map & places")
+  await page.locator("#wf-location .leaflet-container").waitFor()
+  assert(await page.locator("#wf-tile-notice").count()===0)
+  await page.locator("#wf-location .wf-tile-error").waitFor()
+  assert(await page.evaluate(()=>document.querySelector(".wf-tile-error").getBoundingClientRect().bottom<=document.querySelector(".wf-map").getBoundingClientRect().top))
+  await click("Review stops")
+  await page.locator("#private-search:focus").waitFor()
+  assert.equal(await page.locator("#wf-location").count(),0)
   await click("Map & places")
   await click("Pickup lookup")
   await page.getByPlaceholder("Landmark and city").fill("Gopalan")
@@ -150,15 +160,22 @@ try{
   await page.getByText("12.3 km · about 28 min by car").waitFor()
   await click("Close map")
   let rejected
-  const unavailable=route=>{
+  let resume
+  const paused=new Promise(resolve=>{resume=resolve})
+  const unavailable=async route=>{
     const body=route.request().postDataJSON()
     if(!body.query)return route.fallback()
     rejected=body.query
+    await paused
     return route.fulfill({status:503,json:{}})
   }
   await page.route("**/api/board",unavailable)
   await click("Find rides")
+  await page.locator(".wf-loading-rides").waitFor()
+  assert.equal(await page.locator(".wf-match").count(),0)
+  resume()
   await page.getByRole("button",{name:"Retry search"}).waitFor()
+  assert.equal(await page.locator(".wf-loading-rides").count(),0)
   await page.unroute("**/api/board",unavailable)
   const retried=page.waitForRequest(r=>r.url().endsWith("/api/board")&&!!r.postDataJSON().query)
   await click("Retry search")
@@ -288,6 +305,8 @@ try{
   await click("Explore")
   await page.locator(".wf-theme-quick select").selectOption("Dark")
   await click("Your profile")
+  await page.getByText("Travel preferences",{exact:true}).click()
+  await page.getByLabel(/Data saver/).check()
   await page.locator(".wf-account>summary").click()
   assert.equal(await page.locator(".wf-theme-choice select").inputValue(),"Dark")
   await page.locator('html[data-theme="dark"]').waitFor()
@@ -332,7 +351,9 @@ try{
   await page.route("**/api/maps",route=>route.fulfill({status:503,json:{}}))
   await page.route("https://*.openstreetmap.org/**",route=>route.abort())
   if(!await page.locator("#wf-location").count())await click("Map & places")
+  assert.equal(await page.locator("#wf-location .leaflet-container").count(),0)
   await click("Pick stops on map")
+  await page.locator("#wf-location .leaflet-container").waitFor()
   await page.getByText(/Address lookup and road estimates are unavailable/).waitFor()
   for(const fix of [{age:20000},{accuracy:600},{latitude:91},{age:-5000}]){
     await page.evaluate(({age=0,accuracy=10,latitude=12.9})=>{

@@ -833,7 +833,20 @@ export default function Page() {
                   <button className="outline" onClick={()=>{dateRef.current?.focus();try{dateRef.current?.showPicker?.()}catch{}}}>{tr("Change date")}</button>
   </div>
   const currentScreen=directory||!member?"Directory":drive?"Drive":mine?"My rides":"Explore"
+  useEffect(()=>{
+    if(!toolsOpen)return
+    const panel=document.getElementById("wf-location")
+    panel?.focus({preventScroll:true})
+    panel?.scrollIntoView({block:"start"})
+  },[toolsOpen])
+  function reviewStops(){
+    setToolsOpen(false)
+    const form=document.getElementById("private-search")
+    form?.focus({preventScroll:true})
+    requestAnimationFrame(()=>form?.scrollIntoView({block:"start"}))
+  }
   function navigate(screen){
+    if(screen!=="Explore")setToolsOpen(false)
     window.scrollTo(0,0)
     if(screen===currentScreen)return
     if(screen==="Drive")setDrive(true)
@@ -940,6 +953,20 @@ export default function Page() {
           <>
             {!mine ? (
               <>
+                {live&&toolsOpen&&<section id="wf-location" tabIndex={-1} aria-label={tr("Map & places")} lang={language}>
+                  <div className="wf-map-header">
+                    <h2>{tr("Pick stops on map")}</h2>
+                  </div>
+                  <PlaceSearch startOnMap={!prefs.save} language={language} onPreview={(p,r)=>setEstimate(driveQuote(p,r))} key={member.gid} from={from} to={to} request={channel.current} selectedPins={pins} apply={(side,name,point)=>{
+                  const pin=coarsePoint(...point)
+                  if(side==="start"){F(name,pin);setExactFrom(false)}else{O(name,pin);setExactTo(false)}
+                }}/>
+                  <div className="wf-map-review">
+                    <span>{from||tr("From")} → {to||tr("To")}</span>
+                    <button type="button" className="primary" onClick={reviewStops}>{tr("Review stops")}</button>
+                  </div>
+                  <OnlinePlaces enabled={onlinePlaces} setEnabled={setOnlinePlaces}/>
+                </section>}
                 <section className="wf-journey" lang={language}>
                   <div className="wf-heading">
                     <span className="wf-scene" aria-hidden="true"/>
@@ -963,7 +990,7 @@ export default function Page() {
                     <button aria-pressed={tab==="offer"} onClick={()=>T("offer")}>{tr("Available rides")}</button>
                     <button aria-pressed={tab==="request"} onClick={()=>T("request")}>{tr("Ride requests")}</button>
                   </div>
-                <form id="private-search" className="search wf-route" role="search" aria-busy={looking} onSubmit={e=>{
+                <form tabIndex={-1} id="private-search" className="search wf-route" role="search" aria-busy={looking} onSubmit={e=>{
                   e.preventDefault()
 
                   if(!pickupWindowOpen(when,pickupTime)){
@@ -1095,15 +1122,6 @@ export default function Page() {
                       <MapPin size={15}/>{label}
                     </button>)}
                   </div>}
-                {!search&&tab==="offer"&&recent.length>0&&<div className="wf-repeat" lang={language}>
-                  <small>{tr("Last trip")} · {tr("In this community")}</small>
-                  <b>{recent[0].start} → {recent[0].end}</b>
-                  <div>
-                    <button disabled={busy||looking||offline} onClick={()=>repeatTrip(false)}><Search size={16}/>{tr("Search again")}</button>
-                    <button disabled={busy||looking||offline} onClick={()=>repeatTrip(true)}><ArrowLeftRight size={16}/>{tr("Find return ride")}</button>
-                  </div>
-                  <small>{calendarDay} · {pickupTime?time(pickupTime)+" IST":tr("Pickup (IST)")}</small>
-                </div>}
                 {live&&tab==="offer"&&<Favourites key={"favourites-"+groupId} {...{query,points,language,rides}} suggest={prefs.suggest} request={channel.current} go={findFavourite} disabled={busy||looking||!!networkNotice||offline}/>}
                 {live&&<SearchDraft key={"draft-"+groupId} {...{query,points,language}} request={channel.current} restore={restoreDraft} disabled={busy||looking||offline}/>}
                 {!!recent.length&&<details className="saved-stops">
@@ -1121,13 +1139,19 @@ export default function Page() {
                 </details>}
                 </details>
                 <div className="wf-quick wf-map-choices">
-                  {live&&<button type="button" aria-controls="wf-location" aria-expanded={toolsOpen} onClick={()=>setToolsOpen(!toolsOpen)}><MapPinned size={16}/>{tr("Map & places")}<ChevronDown size={15}/></button>}
+                  {live&&<button type="button" aria-describedby={!prefs.save&&!toolsOpen?"wf-tile-notice":undefined} aria-controls="wf-location" aria-expanded={toolsOpen} onClick={()=>setToolsOpen(!toolsOpen)}><MapPinned size={16}/>{tr("Map & places")}<ChevronDown size={15}/></button>}
                 </div>
-                {live&&toolsOpen&&<div id="wf-location"><OnlinePlaces enabled={onlinePlaces} setEnabled={setOnlinePlaces}/><PlaceSearch language={language} onPreview={(p,r)=>setEstimate(driveQuote(p,r))} key={member.gid} from={from} to={to} request={channel.current} selectedPins={pins} apply={(side,name,point)=>{
-                  const pin=coarsePoint(...point)
-                  if(side==="start"){F(name,pin);setExactFrom(false)}else{O(name,pin);setExactTo(false)}
-                }}/></div>}
+                {live&&!prefs.save&&!toolsOpen&&<small id="wf-tile-notice">{tr("OpenStreetMap receives the map area and IP")}</small>}
                 {live&&onlinePlaces&&!toolsOpen&&<OnlinePlaces enabled={onlinePlaces} setEnabled={setOnlinePlaces}/>}
+                {prefs.suggest&&!toolsOpen&&!looking&&!search&&tab==="offer"&&recent.length>0&&<div className="wf-repeat" lang={language}>
+                  <small>{tr("Last trip")} · {tr("In this community")}</small>
+                  <b>{recent[0].start} → {recent[0].end}</b>
+                  <div>
+                    <button disabled={busy||looking||offline} onClick={()=>repeatTrip(false)}><Search size={16}/>{tr("Search again")}</button>
+                    <button disabled={busy||looking||offline} onClick={()=>repeatTrip(true)}><ArrowLeftRight size={16}/>{tr("Find return ride")}</button>
+                  </div>
+                  <small>{calendarDay} · {pickupTime?time(pickupTime)+" IST":tr("Pickup (IST)")}</small>
+                </div>}
                 {live&&<RouteGuide key={JSON.stringify(points)} points={points} request={channel.current} quote={quote} onQuote={setEstimate}/>}
                 </div>
                 </section>
@@ -1137,6 +1161,9 @@ export default function Page() {
                     <button onClick={resetSearch}>{tr("Clear search")}</button>
                   </>}
                 </div>
+                {looking&&<div className="wf-loading-rides" aria-hidden="true">
+                  {[0,1].map(n=><div key={n}><span/><span/><span/></div>)}
+                </div>}
               </>
             ) : (
               <div className="row title wf-rides-title">
@@ -1220,9 +1247,12 @@ export default function Page() {
                 {tab==="offer"&&<option value="price">{tr("Lowest share")}</option>}
               </select></label>}
             </div>}
-            {!mine&&<section className="grid rides" aria-label={tab==="offer"?"Available rides":"Ride requests"}>
+            {!mine&&!looking&&<section className="grid rides wf-comparison" aria-label={tab==="offer"?"Available rides":"Ride requests"}>
               {active.map(r=><MatchCard language={language} key={r.id} ride={r} query={query} time={time} onOpen={()=>details(r)}/>)}
             </section>}
+            {!mine&&search&&!looking&&active.length>0&&<button className="wf-edit-search" onClick={reviewStops}>
+              <Search size={18} aria-hidden="true"/>{tr("Edit search")}
+            </button>}
             {mine && !looking && !active.length && !choices.length && !error && (!live||!offline) && (
               <section className="empty">
                   <MapPinned className="wf-empty-symbol" />

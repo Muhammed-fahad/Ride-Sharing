@@ -1,3 +1,4 @@
+import {validSettlement} from "../../domain/responses.ts"
 import {versionedBoard} from "../../domain/contract.ts"
 import {notifyRoutes} from "./route-alerts.js"
 import {afterCommit} from "../background.js"
@@ -50,6 +51,7 @@ async function serve(req,span) {
       if(!await allowSearch(env.DB,user.userId,"settlement"))
         return new Response(null,{status:429,headers:{"Retry-After":"60"}})
       const result=await span("board",()=>settle(env,user.userId,input))
+      if(result&&!validSettlement(result))return new Response(null,{status:500})
       return Response.json(result||{},{status:result?200:403,headers:{"X-Wayfolk-Viewer":viewer,"Cache-Control":"private, no-store"}})
     }catch{return new Response(null,{status:503})}
   }

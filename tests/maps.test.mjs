@@ -42,7 +42,7 @@ test("map operations require the original verified board session and omit identi
   const stubs={
     "../../chatgpt-auth":"export const getChatGPTUser=()=>({userId:'operator-private'})",
     "cloudflare:workers":"export const env={DB:{prepare:()=>({first:async()=>env.tick,bind:()=>({first:async()=>null})})}}",
-    "./position.js":"export const position=(_db,_uid,{op})=>({op})",
+    "./position.js":"export const position=(_db,_uid,{op})=>({begin:{session:'test'},watch:{point:null},fix:{expires:1},stop:{stopped:true}}[op])",
     "../mobile/service.js":"export const isVerified=()=>true"
   }
   const hook=registerHooks({resolve(id,ctx,next){
@@ -71,13 +71,13 @@ test("map operations require the original verified board session and omit identi
   assert.equal((await read()).tracking,false)
   env.tick=Date.now()
   assert.equal((await read()).tracking,true)
-  for(const op of ["begin","watch","fix"])assert.deepEqual(await mapsCall(client,{op}),{op})
+  for(const op of ["begin","watch","fix"])assert.deepEqual(await mapsCall(client,{op}),{begin:{session:"test"},watch:{point:null},fix:{expires:1}}[op])
   env.tick-=151000
   assert.equal((await read()).tracking,false)
   for(const op of ["begin","watch","fix"])await assert.rejects(()=>mapsCall(client,{op}))
-  assert.deepEqual(await mapsCall(client,{op:"stop"}),{op:"stop"})
+  assert.deepEqual(await mapsCall(client,{op:"stop"}),{stopped:true})
   env.WAYFOLK_TRIP_SHARING="disabled"
-  assert.deepEqual(await mapsCall(client,{op:"stop"}),{op:"stop"})
+  assert.deepEqual(await mapsCall(client,{op:"stop"}),{stopped:true})
   assert.doesNotMatch(logs.join(""),/operator-private|secret-place|secret-ride/)
 })
 

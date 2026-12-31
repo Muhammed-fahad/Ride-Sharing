@@ -43,12 +43,4 @@ export function validRequest(input:unknown):input is BoardRequest {
 
 type BoardReply={rides:unknown[];recorded?:boolean}
 export type Reply<K extends Operation>=K extends "read"?BoardReply|{events:string[]}|{options:unknown[]}:BoardReply
-export function validReply(action:Record<string,unknown>,data:unknown):boolean{
-  if(!record(data))return false
-  if(action.op==="read"){
-    if(action.activityOnly===true)return Array.isArray(data.events)&&data.events.every(text)
-    if(action.alternatives===true)return Array.isArray(data.options)
-    if(action.checkBooking!==undefined&&!flag(data.recorded))return false
-  }
-  return Array.isArray(data.rides)
-}
+export {validReply} from "./responses.ts"

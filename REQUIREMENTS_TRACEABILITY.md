@@ -1,5 +1,9 @@
 # Wayfolk acceptance matrix
 
+## API response checks and delayed alert testing · 31 December 2026
+
+Strict domain and provider checks run through tsconfig.domain.json. tests/architecture.test.mjs covers malformed responses and nested disclosure. tests/privacy-d1.mjs checks delayed test dispatch and cancellation. tests/community-booking.browser.mjs checks the test controls. tests/scheduled-drill.mjs verifies local cleanup only. Hosted timing and physical notification receipt remain separate checks.
+
 ## Typed board operations and active alert recovery · 31 December 2026
 
 | Area | Evidence | Scope |

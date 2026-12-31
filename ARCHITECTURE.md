@@ -1,5 +1,9 @@
 # Wayfolk architecture · Dev
 
+## API response checks and delayed alert testing · 31 December 2026
+
+The board projection still determines viewer access. The response validators in app/domain/responses.ts check allowed keys, field types, coordinates, selected bounds and pickup-code visibility before successful responses are serialized. Search can return three pickup suggestions, two time shifts and three weekly dates. Map, tracker, mobile and settlement responses have separate checks. An invalid result fails closed. These checks do not establish business authorization.
+
 ## Typed board operations and active alert recovery · 31 December 2026
 
 ### Board boundary

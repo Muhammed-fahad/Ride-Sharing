@@ -1,5 +1,9 @@
 # Engineering handover
 
+## API response checks and delayed alert testing · 31 December 2026
+
+Check the hosted cleanup heartbeat across multiple one-minute intervals without a foreground request. Keep tracking gated until independent ticks are observed. Run the delayed test on each physical platform separately. Record whether each alert arrived after closing. No new service, secrets or database migration required.
+
 ## Typed board operations and active alert recovery · 31 December 2026
 
 Use Node 24 and run npm run verify and the three browser suites. Run WAYFOLK_SOAK_MINUTES=2 node tests/scale.mjs to reproduce the extended local load check. Verify the hosted cleanup heartbeat independently of active-session recovery. During an authorized pilot, test both posting orders with separate accounts and a closed app on each OS, including opt-out, duplicate suppression and expiry. Keep the current audience private until a separate pilot decision. Existing entry points and data formats support rollback to the preceding revision.

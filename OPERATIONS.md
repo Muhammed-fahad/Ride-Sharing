@@ -1,5 +1,9 @@
 # Wayfolk development incident guide
 
+## API response checks and delayed alert testing · 31 December 2026
+
+In My rides enable alerts on the intended device. Select Test after closing and close the app as soon as the prompt appears. Check the notification centre after 30 seconds. Allow a minute between tests. The server waits 15 seconds and rechecks the active endpoint and verification before sending. A scheduled response confirms only that the test was queued. Enabling a different device replaces the first one.
+
 ## Typed board operations and active alert recovery · 31 December 2026
 
 Run WAYFOLK_SOAK_MINUTES=2 node tests/scale.mjs on Node 24 to exercise extended local traffic. The duration accepts 1 to 30 whole minutes. Each round issues 36 searches and 36 activity checks across rotating accounts, with a minimum eight seconds between round starts. Compare successful counts, p50 and p95 separately. An activity check reads event IDs and does not measure push delivery. Record hosted user journey timings independently.

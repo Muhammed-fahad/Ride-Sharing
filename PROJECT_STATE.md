@@ -1,5 +1,9 @@
 # Wayfolk · 29 December 2026
 
+## API response checks and delayed alert testing · 31 December 2026
+
+Community directory, trust, incident handling, maps, voice, verification, push and sandbox settlement now use strict TypeScript modules. API responses have nested field checks. My rides offers an optional delayed alert test. Hosted cleanup and physical delivery require independent evidence.
+
 ## Typed board operations and active alert recovery · 31 December 2026
 
 Board v1 now checks required fields for 42 operations. The application binds each verified viewer to read and write interfaces. Commands, queries, routing preparation, transaction persistence, concurrency, seat allocation, trip progress and matching use strict TypeScript. Search components and a separate ride editor hook share design tokens across themes. Match refreshes can recover deferred work during active use. No database migration or new external service is required.

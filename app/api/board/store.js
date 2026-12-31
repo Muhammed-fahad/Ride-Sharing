@@ -2,7 +2,7 @@
 /** @typedef {{userId:string,email?:string}} Principal */
 /** @typedef {(job:unknown)=>Promise<unknown>} RouteProvider */
 /** @typedef {<T>(name:string,run:()=>Promise<T>)=>Promise<T>} Measure */
-/** @typedef {{projectRead:boolean,span?:Measure,route?:RouteProvider,push?:unknown,identity:{email?:string,domains?:unknown},activityOnly?:boolean,projected?:boolean,query?:{gid?:string},action?:import("../../domain/operations.ts").BoardRequest}} Policy */
+/** @typedef {{projectRead:boolean,span?:Measure,route?:RouteProvider,push?:import("./push.ts").PushConfig|null,identity:{email?:string,domains?:unknown},activityOnly?:boolean,projected?:boolean,query?:{gid?:string},action?:import("../../domain/operations.ts").BoardRequest}} Policy */
 import {notifyRoutes} from "./route-alerts.js"
 import {drain} from "../events.js"
 import {flushPush} from "./push.js"
@@ -29,7 +29,7 @@ export {alertIds, readView, readState, commitState} from "./repository.js"
  * @param {boolean} admin
  * @param {boolean} [safety]
  * @param {RouteProvider} [route]
- * @param {unknown} [push]
+ * @param {import("./push.ts").PushConfig|null} [push]
  * @param {string} [workDomains]
  * @param {Measure} [span]
  */

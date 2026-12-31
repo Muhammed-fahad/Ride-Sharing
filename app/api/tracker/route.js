@@ -1,3 +1,4 @@
+import {validTracker} from "../../domain/responses.ts"
 import {observe} from "../telemetry.js"
 import {env} from "cloudflare:workers"
 import {submitDevice} from "./session.js"
@@ -12,7 +13,8 @@ async function serve(req){
   try{
     const raw=await req.text()
     if(raw.length>512)return deny()
-    const data=await submitDevice(env,JSON.parse(raw))
-    return data?Response.json(data,{headers:{"Cache-Control":"no-store"}}):deny()
+    const input=JSON.parse(raw)
+    const data=await submitDevice(env,input)
+    return data&&validTracker(input.op,data)?Response.json(data,{headers:{"Cache-Control":"no-store"}}):deny()
   }catch(error){return error instanceof SyntaxError?deny():new Response(null,{status:503})}
 }

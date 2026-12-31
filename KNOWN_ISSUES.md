@@ -1,5 +1,9 @@
 # Release risks
 
+## API response checks and delayed alert testing · 31 December 2026
+
+No scheduled heartbeat was observed on hosted Dev during the pre-release check. A delayed push test uses a short-lived background task that the host may interrupt. The test shares the immediate test cooldown and the last enabled device wins. An open-tab alert cannot confirm closed-app delivery.
+
 ## Typed board operations and active alert recovery · 31 December 2026
 
 The hosted trip_cleanup table was empty at preflight. Local scheduler drills and verified foreground retries cannot prove unattended delivery. Closed-app push receipt on physical Android and iPhone and sustained hosted latency remain unverified. JavaScript still implements parts of the board model, directory, trust, incidents, and non-board providers. The strict board check does not cover every legacy module. The v1 envelope guard does not validate every nested response field. The page still coordinates shared state and several components accept many props.

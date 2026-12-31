@@ -1,5 +1,9 @@
 # Architecture verification · 29 December 2026
 
+## API response checks and delayed alert testing · 31 December 2026
+
+Local Node 24 verification passed with 297 tests, D1 scenarios, scale checks, build, restore and two scheduled cleanup runs. Chromium passed ride planning, mobile verification and community booking. Tests cover nested field rejection, delayed send and opt-out before dispatch. The architecture suite also checks the eight-option search limit. Browser push uses a simulation.
+
 ## Typed board operations and active alert recovery · 31 December 2026
 
 295 local unit tests passed, including malformed request rejection before storage, denied quota before matching, architecture boundaries and theme token resolution. Local verification passed strict type checks, D1 upgrade and rollback, contention, concurrent match recovery, pending device retry, load, build, isolated restore and scheduled cleanup drills. Chromium passed planning, mobile sign-in and community booking, including both posting orders, offline replay, pickup, withdrawal and completion. A first integration run identified a missing quota dependency. The corrected gateway and matching interface passed the rerun.

@@ -45,6 +45,21 @@ try {
  assert.equal(probes.length,1)
  assert.equal(probes[0].headers.Topic,"wayfolk-test")
  assert.equal(probes[0].body.byteLength,0)
+ const probeTasks=[]
+ const schedule=async task=>{probeTasks.push(task)}
+ const pause=async ms=>assert.equal(ms,15000)
+ const delayed={...webConfig,transport:async()=>{delivered++;return new Response(null,{status:201})}}
+ let delivered=0
+ for(const [index,cancel] of [false,true].entries()){
+   const start=now+(index+1)*61000
+   const result=await testPush(db,"owner",endpoint,delayed,start,schedule,pause,()=>start+15000)
+   assert.equal(result.state,"scheduled")
+   assert.equal(delivered,index)
+   if(cancel)await subscription(db,"owner",{op:"pushOff"})
+   await probeTasks.shift()()
+   assert.equal(delivered,1)
+ }
+ await subscription(db,"owner",{op:"pushOn",endpoint})
  const prefs={op:"pushPreferences",endpoint,categories:15,quietStart:1320,quietEnd:420}
  assert.equal(await subscription(db,"owner",{...prefs,categories:16}),null)
  assert.equal((await subscription(db,"first",prefs)).enabled,false)

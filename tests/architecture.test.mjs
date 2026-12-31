@@ -136,6 +136,10 @@ test("request contracts reject malformed operations before storage access",async
     assert.equal(validReply({op},{users:{}}),false)
   }
   assert.ok(validReply({op:"read",activityOnly:true},{events:["e"]}))
+  // Three pickup choices, two adjacent windows and three weekly dates.
+  const choices=["pickup","pickup","pickup","time","time","weekly","weekly","weekly"].map(type=>({type,from:"A",date:"2027-01-01",time:"10:00"}))
+  assert.ok(validReply({op:"read",alternatives:true},{options:choices}))
+  assert.ok(!validReply({op:"read",alternatives:true},{options:[...choices,choices[0]]}))
   assert.ok(validReply({op:"read",alternatives:true},{options:[]}))
   assert.ok(!validReply({op:"read",checkBooking:"key"},{rides:[]}))
 })
@@ -162,4 +166,37 @@ test("matching consumes quota before reading the scoped board or routing",async(
   const query={gid:"group"}
   assert.equal(await prepareMatching({action:{op:"read",query},policy,allow:async()=>true}),null)
   assert.equal(policy.query,query)
+})
+
+import {validMapReply,validMobile,validSettlement,validTracker} from "../app/domain/responses.ts"
+test("board v1 rejects unprojected nested details and malformed values",()=>{
+  const read={op:"read"}
+  const ride={id:"r",kind:"offer",start:"A",end:"B",date:"2027-01-02",time:"15:10",vehicle:"Car",cost:5,
+    revision:0,p:{gid:"g",co:"Group"},durationMinutes:20,mine:false,joined:false,past:false,limit:0}
+  assert.ok(validReply(read,{rides:[ride]}))
+  for(const patch of [{owner:"u"},{p:{...ride.p,user:"u"}},{pins:[[1,2],null]},
+    {pickupCode:"123456"},{mine:true,pins:[[91,0],null]},{cost:"5"}])
+    assert.equal(validReply(read,{rides:[{...ride,...patch}]}),false)
+  for(const patch of [{me:{name:"test",groups:[{gid:"g",co:"Group",email:"private"}]}},
+    {trust:{reviews:[],blocks:[{id:"1",target:"u"}],following:[],sharing:[]}},
+    {memberships:[{id:"1",gid:"g",status:"Confirmed",mine:true,endorsements:[{}]}]},
+    {directory:[null]},{flags:[{id:"1",gid:"g",reason:"x",user:"u",mine:true}]},{invites:[{}]},
+    {incidents:[{id:"1",rideId:"r",status:"Open",category:"x",createdAt:1,updatedAt:1,mine:true,quote:{total:-1}}]}])
+    assert.equal(validReply(read,{rides:[],...patch}),false)
+  assert.ok(!validReply({...read,alternatives:true},{options:[{type:"time",from:"A",date:ride.date,time:ride.time,pins:[]}]}))
+  assert.ok(!validReply({...read,activityOnly:true},{events:[],rides:[ride]}))
+})
+
+test("non-board reply shapes fail closed on extra nested data",()=>{
+  const place={name:"A",label:"A town",point:[12,75]}
+  assert.ok(validMapReply({op:"suggest"},{places:[place]}))
+  assert.ok(!validMapReply({op:"suggest"},{places:[{...place,account:"secret"}]}))
+  assert.ok(!validMapReply({op:"chatRead"},{messages:[{body:"x",created:1,mine:1,remaining:2,sender:"x"}]}))
+  assert.ok(!validMapReply({op:"route"},{km:"1",seconds:1,minutes:1,legs:[[[0,0],[12,181]]]}))
+  assert.ok(!validMapReply({op:"routeStatus",posts:true},{matches:[{id:"1",point:"hidden"}]}))
+  assert.ok(!validTracker("claim",{token:"x",driver:"u"}))
+  assert.ok(!validMobile({verified:true,challenge:"x"}))
+  const statement={state:"paid",ref:"r",amount:100,updated:1,driver:true,agreed:true,both:true,debit:100,earnings:100,held:0}
+  assert.ok(validSettlement({...statement,history:[{state:"paid",updated:1}]}))
+  assert.ok(!validSettlement({...statement,history:[{state:"paid",updated:1,payment:"hidden"}]}))
 })

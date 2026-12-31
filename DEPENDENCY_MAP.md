@@ -1,5 +1,9 @@
 # Backend dependency map
 
+## API response checks and delayed alert testing · 31 December 2026
+
+Existing JavaScript import paths re-export directory, trust, incident and provider TypeScript implementations. app/domain/community.ts provides shared records. operations.ts exposes the board validator from responses.ts. DeviceControls sends an optional delayed flag to the maps handler. The push adapter uses the existing post-response execution context and verification store.
+
 ## Typed board operations and active alert recovery · 31 December 2026
 
 The board entry point type-checks its injected dependencies against the command, query and matching signatures. The D1 adapter calls d1-snapshot, d1-concurrency and d1-matches. Domain booking, progress, seats, segments and operations modules do not call storage or network providers. The route status endpoint calls recoverMatches after authorization and quota checks. The interaction tests use synthetic D1 and browser accounts.

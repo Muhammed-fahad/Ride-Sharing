@@ -1,3 +1,4 @@
+import {validMapReply} from "../../domain/responses.ts"
 import {personal} from "./personal.js"
 import {searchDraft} from "./draft.js"
 import {voice,voiceAvailable} from "./voice.js"
@@ -36,7 +37,7 @@ export async function POST(req){
       if(!input?.op)return fail(400)
       if(raw.length>1024&&!["voiceOffer","voiceAnswer"].includes(input.op))return fail(413)
     }catch{return fail(400)}
-    const ok=data=>Response.json(data,{headers:{"X-Wayfolk-Viewer":viewer,"Cache-Control":"private, no-store"}})
+    const ok=data=>!validMapReply(input,data)?fail(500):Response.json(data,{headers:{"X-Wayfolk-Viewer":viewer,"Cache-Control":"private, no-store"}})
     if(["favourites","favouriteSave","favouriteRemove","feedbackRead","feedbackSave","feedbackClear"].includes(input.op)){
       if(input.op.endsWith("Save")&&!await allowSearch(env.DB,uid,"personal"))return fail(429)
       const result=await personal(env.DB,uid,input)
@@ -83,7 +84,7 @@ export async function POST(req){
       return result?ok(result):fail(400)
     }
     if(input.op==="pushTest"){
-      const result=await testPush(env.DB,uid,input.endpoint,push)
+      const result=await testPush(env.DB,uid,input.endpoint,push,Date.now(),input.delayed===true?afterCommit:undefined)
       return result?ok(result):fail(400)
     }
     if(["pushOn","pushOff","pushStatus","pushPreferences"].includes(input.op)){

@@ -89,7 +89,7 @@ try{
       if(input.op==="routeStatus")return r.fulfill({json:input.posts?await postMatches(db,userId):await routeAlert(db,userId,input)})
       if(input.op==="route")return r.fulfill({json:{km:5,minutes:13,legs:[input.points]}})
       const result=/^(favourite|feedback)/.test(input.op)?await personal(db,userId,input):input.op.startsWith("draft")?await searchDraft(db,userId,input):input.op.startsWith("voice")?await voice(relay,userId,input):input.op.startsWith("chat")?await chat(db,userId,input):input.op==="capabilities"?{voice:true,places:false,tracking:true,phone:true,...(userId==="driver"?{pushKey:"simulated"}:{})}:
-        input.op==="pushTest"?{state:"accepted"}:input.op.startsWith("push")?await subscription(db,userId,input):
+        input.op==="pushTest"?{state:input.delayed?"scheduled":"accepted"}:input.op.startsWith("push")?await subscription(db,userId,input):
         ["deviceStatus","pair","disconnect"].includes(input.op)?await manageDevice(db,userId,input):await position(db,userId,input)
       await r.fulfill({json:result||{},status:result?200:403})
     })
@@ -163,6 +163,8 @@ try{
   await driver.evaluate(()=>{window.noticesForTest=[{timestamp:Date.now()}]})
   await click(driver,"Check this device")
   await driver.getByText(/This browser reports a new Wayfolk notification/).waitFor()
+  await click(driver,"Test after closing · 15 sec")
+  await driver.getByText(/Close Wayfolk now/).waitFor()
   await click(driver,"Turn off closed-app alerts")
   await driver.getByText("Closed-app alerts off.").waitFor()
   assert.equal(await db.prepare("SELECT COUNT(*) n FROM trip_push").first("n"),0)

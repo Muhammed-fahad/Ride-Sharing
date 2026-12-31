@@ -90,6 +90,7 @@ export default function Ride({ autoReplace,setAutoReplace,seen, request, r, sync
       {!r.finishedAt&&<StopNote ride={r}/>}
       {phase&&<section className="wf-progress" lang={language} aria-label="Trip progress">
         <strong lang={language} role="status">{translate(language,phase.label)}</strong>
+        {!driver&&!r.boardedAt&&!r.finishedAt&&<p>Check the driver’s name, pickup point and {r.vehicle} {r.plateEnd?"· plate ending "+r.plateEnd:"· plate unverified"}. If anything differs, stay out and report the mismatch. A code alone cannot verify identity.</p>}
         {phase.hint&&<p>{tr(phase.hint)}</p>}
         {driver&&!sync?.failed&&(!live||!offline)&&phase.label==="At pickup"&&r.pickupCode&&<p>{tr("Pickup code")} <strong data-testid="pickup-code">{r.pickupCode}</strong> · {tr("valid until")} {new Date(pickupDeadline(r,departure(r))).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})} IST</p>}
         {phase.op==="board"&&<label>{tr("Pickup code")}<input inputMode="numeric" autoComplete="off" maxLength={6} value={pickupCode} onChange={e=>setPickupCode(e.target.value.replace(/\D/g,""))}/></label>}

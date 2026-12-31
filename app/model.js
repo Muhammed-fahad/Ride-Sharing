@@ -101,6 +101,10 @@ export function view(s,u,admin=false,safety=admin){
  init(s)
  const index=viewIndex(s)
  let me=s.users[u]
+ if(s.trust?.some(t=>t.kind==="suspension"&&t.user===u)){
+   return {me:me?{name:me.name,groups:[],suspended:true}:null,rides:[],directory:[],memberships:[],invites:[],
+     admin:false,reviewer:false,flags:[],incidents:incidentsView(s,u,false)}
+ }
  const rides=[],now=Date.now()
  const trust=trustIndex(s,u,now)
  for(const stored of s.rides){

@@ -279,7 +279,7 @@ try {
  assert.equal((await reviewAction({op:"read",safety:true})).some(x=>!x.mine),false)
  const bike=(await reviewAction({op:"read"},true)).find(x=>x.vehicle==="Bike")
  assert.equal(bike.name,"Private outsider")
- const approval={op:"reviewDriver",ref:bike.id,revision:0,decision:"Approved",identity:true,licence:true,registration:true,insurance:true,until:day(30)}
+ const approval={op:"reviewDriver",ref:bike.id,revision:0,decision:"Approved",identity:true,licence:true,registration:true,insurance:true,authorized:true,plateEnd:"0123",licenceUntil:day(60),registrationUntil:day(60),insuranceUntil:day(60),until:day(30)}
  await call("outsider",{...approval,admin:true,safety:true},400)
  await reviewAction(approval,true)
  const offered=(await call("outsider",bikePost)).find(x=>x.vehicle==="Bike")

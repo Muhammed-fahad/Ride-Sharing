@@ -22,7 +22,7 @@ function board() {
 
 const cases = (s,user,safety=true) => view(s,user,false,safety).incidents;
 const act = (s,user,action,revision,safety=true) =>
-  update(s,user,{ op: "reviewIncident", fid:s.flags[0].id, action, revision },false,safety);
+  update(s,user,{ op: "reviewIncident", fid:s.flags[0].id, action, revision, outcome:"Action taken" },false,safety);
 
 test("Only a current independent safety reviewer can claim and only the assignee can resolve", () => {
   const s = board();

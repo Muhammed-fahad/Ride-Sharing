@@ -20,7 +20,7 @@ try {
   assert.equal(canReview("first",undefined),false)
   assert.equal(canReview("fir",roster),false)
   const read={op:"read",safety:true,admin:true}
-  const act=(action,revision)=>({op:"reviewIncident",fid:"case",action,revision})
+  const act=(action,revision)=>({op:"reviewIncident",fid:"case",action,revision,outcome:"Action taken"})
   const call=async(id,action=read,key=crypto.randomUUID(),config=roster)=>{
     const res=await handleBoard(new Request("https://example.test/api/board",{method:"POST",
       headers:{"x-wayfolk":"1","Idempotency-Key":key},body:JSON.stringify(action)}),

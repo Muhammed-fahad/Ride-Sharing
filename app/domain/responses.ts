@@ -26,13 +26,13 @@ const place={co:text,type:text,area:text}
 const geo={lat:num,lng:num,parent:text}
 const group=shape({gid:text,co:text},{type:text,area:text,name:text,demo:bool,hub:int,...geo})
 const activity=shape({id:text,message:text,route:text,date,time,at:int},{bookingId:text})
-const profile=shape({name:text},{groups:list(group),activity:list(activity,30),savedPlaces:list(text,12),co:text,hub:int,area:text})
+const profile=shape({name:text},{suspended:bool,groups:list(group),activity:list(activity,30),savedPlaces:list(text,12),co:text,hub:int,area:text})
 const directory=shape({id:text,...place,status:text,own:bool},{aliases:list(text),reason:text,target:text,place:text,...geo})
 const membership=shape({id:text,gid:text,status:text,mine:bool,endorsements:list(text)},
   {name:text,code:text,manager:bool,workMatch:bool,checkedAt:int,near:bool,invited:bool,note:text,reason:text})
 const quote=shape({budget:bool,missed:bool,seats:int,unit:int,total:int})
 const incident=shape({id:text,rideId:text,category:text,status:text,createdAt:int,updatedAt:int,mine:bool},
-  {reason:text,outcome:text,revision:int,assigned:bool,assignedToMe:bool,quote})
+  {hold:bool,appealed:bool,reason:text,outcome:text,revision:int,assigned:bool,assignedToMe:bool,quote})
 const trust=shape({
   reviews:list(shape({id:text,mine:bool,vehicle:text,status:text},{expires:int,revision:int,name:text})),
   blocks:list(shape({id:text},{created:int})),
@@ -43,13 +43,14 @@ const listing=shape({id:text,kind,...route,vehicle:one("Car","Bike","Either"),co
   durationMinutes:int,mine:bool,joined:bool,past:bool,limit:int},
   {via:text,via2:text,viaMinutes:int,via2Minutes:int,detourMinutes:nullable(int),point:text,pins,from:text,to:text,
    status:one("Pending","Confirmed","Expired"),peer:group,parentRide:text,legs:list(int,2,2),seats:int,capacity:int,
-   pendingUntil:int,allowRouting:bool,allowNearby:bool,instant:bool,foldingSpace:bool,reviewed:bool,rated:bool,rating:text,
+   pendingUntil:int,allowRouting:bool,allowNearby:bool,instant:bool,foldingSpace:bool,plateEnd:x=>typeof x==="string"&&/^\d{4}$/.test(x),reviewed:bool,rated:bool,rating:text,
    fullyBooked:bool,partlyBooked:bool,partial:bool,available:int,roadExtra:int,pickupKm:int,pickupMinutes:int,
    nearby:bool,fixAt:int,areaKm:num,pickupCode:text,codeAttempts:int,codeIssuedAt:int,pickupGrace:bool,
    arrivedAt:int,boardedAt:int,finishedAt:int,noShowAt:int})
 const ride:Check=x=>{
   if(!obj(x)||!listing(x))return false
   if(x.mine&&x.joined)return false
+  if(x.plateEnd!==undefined&&(!(x.mine||x.joined)||x.status!=="Confirmed"||!x.parentRide))return false
   if(!x.mine&&!x.joined&&(x.pins!==undefined||x.peer!==undefined||x.point!==undefined||x.parentRide!==undefined))return false
   if(x.pickupCode!==undefined&&(!(x.kind==="offer"?x.mine:x.joined)||x.status!=="Confirmed"||
     x.boardedAt||x.finishedAt||typeof x.pickupCode!=="string"||!/^\d{6}$/.test(x.pickupCode)))return false

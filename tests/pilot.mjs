@@ -112,7 +112,7 @@ try {
   assert.equal(status, "Open");
   await call(db, "outsider", report, 400, key);
   const review = { op: "reviewIncident", fid, status: "Reviewing" };
-  const resolve = { ...review, status: "Resolved" };
+  const resolve = { ...review, status: "Resolved", outcome:"Action taken" };
   await call(db, "steward", { ...review, admin: true }, 400);
   await call(db, "admin", resolve, 400);
   await call(db, "admin", review);

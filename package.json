@@ -17,7 +17,7 @@
     "monitor": "node scripts/dashboard.mjs",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "drizzle-kit generate",
-    "test:d1": "node tests/upgrade-d1.mjs && node tests/privacy-d1.mjs && node tests/route-alerts-d1.mjs && node tests/hosted-qa/local.mjs && node tests/d1.mjs && node tests/contention.mjs && node tests/pilot.mjs && node tests/reviewers.mjs && node tests/parallel.mjs && node tests/snapshot.mjs && node tests/mobile-d1.mjs && node tests/driver-d1.mjs && node tests/recovery-d1.mjs && node tests/location-d1.mjs && node tests/settlement-d1.mjs",
+    "test:d1": "node tests/upgrade-d1.mjs && node tests/privacy-d1.mjs && node tests/route-alerts-d1.mjs && node tests/hosted-qa/local.mjs && node tests/d1.mjs && node tests/contention.mjs && node tests/pilot.mjs && node tests/reviewers.mjs && node tests/safety-d1.mjs && node tests/parallel.mjs && node tests/snapshot.mjs && node tests/mobile-d1.mjs && node tests/driver-d1.mjs && node tests/recovery-d1.mjs && node tests/location-d1.mjs && node tests/settlement-d1.mjs",
     "test:load": "node tests/load.mjs && node tests/scale.mjs"
   },
   "dependencies": {

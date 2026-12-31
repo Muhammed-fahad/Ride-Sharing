@@ -1,5 +1,27 @@
 # Wayfolk acceptance matrix
 
+## Phase 04 · Passenger and driver safety · 31 December 2026
+
+**Open, blocks real rides.** GitHub dev baseline eb3645c. Evidence below is local with synthetic accounts on Node 24.24.0. See PHASE04.md for the no-call rehearsal.
+
+| Control | Implementation and local evidence | Still required before sign-off |
+| --- | --- | --- |
+| Driver identity | In-person adult ID and name attestation, independent role, no document images. sprint15 and privacy-d1 | Witnessed document and forgery exercises, approved verification process |
+| Driving licence | Class attestation, future calendar date and expiry checks in trust.ts | Confirm authenticity and class with authorized process |
+| Vehicle registration | Authorization and registration date, private plate suffix on confirmed active bookings. safety-d1 | Validate actual vehicle, handle changed vehicles and legacy reviews lacking suffix |
+| Insurance | Earliest of four IST cutoffs, server checks through trip end and again at pickup. sprint15 | Confirm scope and validity with insurer, operational renewal process |
+| Pickup | Existing bounded driver code, passenger confirmation and version check. pilot and progress tests | Paired physical misuse and recovery drill |
+| Wrong driver or vehicle | Mismatch closes an unstarted booking and removes code and share. sprint15 and mobile component check | Witness each mismatch and safe alternative pickup |
+| Emergency | Existing tel link, accuracy, offline guidance. Chromium inspected URI and denied location fallback | Physical dialler handoff and offline recovery, no call |
+| Trusted contact | One-use private status grants, cancellation and block. privacy-d1 and sprint15 | Paired device revocation including cached display |
+| Route deviation | Existing local off-route and recovery detection, manual report. sprint15 | Field accuracy and offline behavior. Keep live tracking gated |
+| Harassment | Concurrent categories, excludes peer and reporter from review. incidents and sprint15 | Confidential evidence, welfare follow-up and staffed channel |
+| Fraud suspension | Assigned reviewer closes bookings, revokes driving, restricts board and hands off. Independent restoration does not revive rides. safety-d1 | Staff investigation, account-holder appeal, retention approval, cross-service enforcement and active-trip welfare drill |
+| Lost belongings | Post-trip category with item type only. sprint15 and Chromium | Private ownership proof and supervised return exercise |
+| Support escalation | Manual handoff, timestamped events and one reporter appeal. reviewers and assignment | Staffed hours, measured acknowledgement, backup delivery, non-ride support and follow-up |
+| Investigation and resolution | Stored reviewer events, mandatory controlled outcome, private projection. pilot, safety-d1 and incidents | Witnessed investigation, evidence custody, audit access policy and independent sign-off |
+
+
 ## Phase 03 · Security and privacy · 31 December 2026
 
 **Open.** Baseline dev 040e8286. This section applies to the commit introducing migration 0018. Keep Dev owner-only and tracking gated. Local tests use synthetic accounts and a simulated SMS provider. No independent security sign-off has been issued.

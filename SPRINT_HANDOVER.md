@@ -1,5 +1,13 @@
 # Engineering handover
 
+## Phase 04 · Private engineering checkpoint · 31 December 2026
+
+Based on GitHub dev eb3645c. Keep Phase 04 open. See PHASE04.md and the acceptance matrix. No promotion or audience change. Keep live tracking and real rides on hold.
+
+Local npm run verify passed across development, including D1, 12 and 36 account loads, build, restore, scheduled cleanup and browser grant enforcement. The original unit run covered 303 tests. After adding independent restoration and item classification, the final release scan, domain compilation and 304 unit tests passed. Re-ran the safety, reviewer and pilot D1 exercises. A separate 375px Chromium component harness exercised GPS denial, the dial link without a call, document inputs, mismatch confirmation, item selection and required resolution. No production credentials, external messages or real documents were used in these drills.
+
+Review stored approvals created before this change. They retain the original single cutoff and lack the new plate hint. This is manual review, not registry validation. The suspension applies to board access. Check separately authorized services and review account deletion implications before use. An account hold is retained after profile deletion to prevent re-registration bypass. Approve retention and redress before collecting real information. Reviewers must use independent verification outside the case category before acting. No responder was contacted or assigned. The next gate is a private, staffed, independently witnessed exercise and remediation of all remaining matrix items.
+
 ### Verification record
 
 Node 24.24.0 on Linux. All 300 unit checks passed. D1 ran migrations, malformed access and consent cases, concurrent booking, reviewer separation, account deletion and paired location revocation. The local 12 and 36 account loads preserved projection parity. The restore and scheduled cleanup drills ran locally. The built worker exercised a synthetic provider through the real mobile, board and maps routes. Missing and revoked cookies returned 403 on both protected routes. A valid browser returned 200. The upgraded runtime originally returned 503 during SMS dispatch until the redirect compatibility flag was enabled. Keep this regression in verification.

@@ -36,7 +36,7 @@ const SQL = `WITH
  )
 SELECT id,payload FROM (
   SELECT id,payload FROM community_records WHERE id IN required OR
-    (id GLOB 'trust/*' AND json_extract(payload,'$.kind') IN ('driver','block')
+    (id GLOB 'trust/*' AND json_extract(payload,'$.kind') IN ('driver','block','suspension')
       AND json_extract(payload,'$.user') IN actors) ORDER BY rowid
 )
 UNION ALL SELECT '!sweep','1' WHERE EXISTS (

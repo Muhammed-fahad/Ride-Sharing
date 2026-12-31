@@ -46,7 +46,7 @@ function ReportForm({ride,data,act,live,busy,language,billing=false}) {
     </>;
   const active=data.incidents.filter(c=>c.mine&&c.rideId===ride.id&&c.status!=="Resolved")
   const booked=ride.parentRide&&ride.status==="Confirmed"&&(ride.mine||ride.joined)
-  const choices=categories.filter(c=>c!==costIssue&&!active.some(x=>x.category===c)&&(booked||!(mismatches.includes(c)||c===fraud||c==="Lost belongings")))
+  const choices=categories.filter(c=>(c!=="Incorrect trip completion"||booked&&ride.boardedAt&&ride.finishedAt&&!ride.noShowAt)&&c!==costIssue&&!active.some(x=>x.category===c)&&(booked||!(mismatches.includes(c)||c===fraud||c==="Lost belongings")))
   if(!choices.length)return <p>Check your cases in My rides.</p>
   return <details className="ride-report">
     <summary>{t("Report this ride")}</summary>

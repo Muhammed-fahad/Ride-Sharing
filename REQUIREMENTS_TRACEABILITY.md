@@ -1,5 +1,16 @@
 # Wayfolk acceptance matrix
 
+## Phase 05 · Booking lifecycle · 1 January 2027
+
+**Open for independent hosted and device verification.** See PHASE05.md for the local redacted state and notice counts. Phase 04 remains a release dependency.
+
+| ID | Change and evidence | Remaining verification |
+| --- | --- | --- |
+| 05A | booking-orders.mjs exercises six journey shapes in both posting orders. lifecycle-d1.mjs rejects wrong vehicle, community, time and direction. Existing segment and routing checks cover capacity and detour limits. | Compare hosted board, search, real route result and alert delivery for each shape. |
+| 05B | lifecycle-d1.mjs races approvals, checks duplicate responses, stale callbacks, expiry and overlap. parallel, recovery, upgrade and contention D1 tests cover competing writes, retries and rollback. | Hosted independent sessions, out-of-order delivery and real carrier failure. |
+| 05C | Driver cancellation after arrival, missed pickup by either party, explicit replacement, wrong code, incorrect completion review, private resolution, one rating and closure history after dismissal in lifecycle-d1.mjs. Existing safety tests cover mismatches. | Staffed, witnessed resolution and appeal, policy for correcting disputed trip records and real notification receipts. |
+| 05D | Local database reboot with an active booking. Two browser contexts, lost response and new passenger context. Mobile D1 checks expiry and revocation. | Physical phone changes, app kill, offline recovery in background, delayed reconciliation and escalation drills. |
+
 ## Phase 04 · Passenger and driver safety · 31 December 2026
 
 **Open, blocks real rides.** GitHub dev baseline eb3645c. Evidence below is local with synthetic accounts on Node 24.24.0. See PHASE04.md for the no-call rehearsal.

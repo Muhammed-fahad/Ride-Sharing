@@ -11,6 +11,7 @@ export interface Link {
 export type Group=Place & {gid:string;name?:string;parent?:string;hub?:number;demo?:boolean}
 export interface Person {
  name:string;groups?:Group[];savedPlaces?:string[]
+ closedBookings?:{id:string;date:string;time:string;outcome:string}[]
  activity?:{id:string;bookingId?:string;at:number;message:string;route:string;date:string;time:string}[]
 }
 export type Trip=Omit<Ride,"p"|"peer"> & {p:Group;peer?:Group;limit:number;vehicle:string;cost:number}

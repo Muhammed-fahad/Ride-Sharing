@@ -142,7 +142,7 @@ export function privateUpdate(s,u,a,admin=false,safety=admin,identity) {
       const parent=s.rides.find(x=>x.id===r.parentRide)
       requireThat(parent&&!parent.archived&&parent.owner===u&&departure(parent)>Date.now()&&
         segment(parent,{gid:r.p.gid,kind:r.kind,from:r.start,to:r.end,date:r.date,time:r.time}))
-      requireThat(!s.rides.some(x=>!x.archived&&x.status==='Confirmed'&&x.parentRide!==parent.id&&
+      requireThat(!s.rides.some(x=>!x.archived&&!x.noShowAt&&x.status==='Confirmed'&&x.parentRide!==parent.id&&
         [x.owner,x.guest].includes(u)&&overlaps(x,parent)),'A confirmed ride conflicts with this trip.')
       // Passengers who have blocked each other cannot share an overlapping leg.
       requireThat(!s.rides.some(x=>x.parentRide===parent.id&&!x.archived&&x.status==="Confirmed"&&

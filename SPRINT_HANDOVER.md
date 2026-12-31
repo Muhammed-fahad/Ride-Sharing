@@ -1,5 +1,13 @@
 # Engineering handover
 
+## Phase 05 · Booking lifecycle · 1 January 2027
+
+Started from the private Phase 04 checkpoint over GitHub dev eb3645c. Preserve both sets of changes. No promotion or new service. See PHASE05.md for evidence and open acceptance items. Real rides remain blocked.
+
+New stored data is optional and lives on the private member profile. Up to 30 recent closure receipts contain a booking ID, schedule and outcome only. They are independent of normal notification dismissal. No migration or historical backfill. Before rollback, preserve the current records and review the older strict response schema for compatibility with closedBookings.
+
+The local mobile-width check used a disposable React harness around RideDetails and the board client with two synthetic principals on local D1. The first successful join response was dropped. The client retried, the driver approved and arrived, the passenger verified pickup, a fresh passenger browser context recovered the active trip and both contexts displayed completion after refresh. A separate 375px component check verified offline cancellation lockout, cancellation after arrival, rejecting and accepting the finish prompt and selecting the completion report. This excludes the hosted login, background notifications and physical device lifecycle.
+
 ## Phase 04 · Private engineering checkpoint · 31 December 2026
 
 Based on GitHub dev eb3645c. Keep Phase 04 open. See PHASE04.md and the acceptance matrix. No promotion or audience change. Keep live tracking and real rides on hold.

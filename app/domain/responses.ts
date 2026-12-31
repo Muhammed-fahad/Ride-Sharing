@@ -26,7 +26,7 @@ const place={co:text,type:text,area:text}
 const geo={lat:num,lng:num,parent:text}
 const group=shape({gid:text,co:text},{type:text,area:text,name:text,demo:bool,hub:int,...geo})
 const activity=shape({id:text,message:text,route:text,date,time,at:int},{bookingId:text})
-const profile=shape({name:text},{suspended:bool,groups:list(group),activity:list(activity,30),savedPlaces:list(text,12),co:text,hub:int,area:text})
+const profile=shape({name:text},{suspended:bool,groups:list(group),closedBookings:list(shape({id:text,date,time,outcome:text}),30),activity:list(activity,30),savedPlaces:list(text,12),co:text,hub:int,area:text})
 const directory=shape({id:text,...place,status:text,own:bool},{aliases:list(text),reason:text,target:text,place:text,...geo})
 const membership=shape({id:text,gid:text,status:text,mine:bool,endorsements:list(text)},
   {name:text,code:text,manager:bool,workMatch:bool,checkedAt:int,near:bool,invited:bool,note:text,reason:text})

@@ -13,7 +13,7 @@ export const safetyOutcomes=["Action taken","No action after review","Insufficie
 export const items=["Phone","Bag","Wallet","Keys","Document","Other item"]
 export const fraud="Suspected account fraud"
 export const categories = Object.freeze([
-  "Safety concern", "Harassment", "Misleading ride", "Privacy concern", "Unsafe pickup", ...mismatches, "Unsafe driving", "Route deviation", "Lost belongings", fraud, "Verification problem", "Account deletion problem", "Pickup or cancellation problem", "Booking or app problem", costIssue,
+  "Safety concern", "Harassment", "Misleading ride", "Privacy concern", "Unsafe pickup", ...mismatches, "Unsafe driving", "Route deviation", "Lost belongings", fraud, "Verification problem", "Account deletion problem", "Pickup or cancellation problem", "Booking or app problem", "Incorrect trip completion", costIssue,
 ]);
 export const statuses = Object.freeze(["Open", "Reviewing", "Escalated", "Resolved"]);
 
@@ -66,6 +66,8 @@ export function incidentAction(s:Board, u:string, a:IncidentChange, admin = fals
     if(!stored)throw Error("Booking unavailable.")
     const mismatch=mismatches.includes(a.category)
     const participant=!!stored.parentRide&&stored.status==="Confirmed"&&(stored.owner===u||stored.guest===u)
+    if(a.category==="Incorrect trip completion"&&(!participant||!stored.boardedAt||!stored.finishedAt||stored.noShowAt))
+      throw Error("Select a completed trip.")
     if((mismatch||a.category===fraud)&&!participant)throw Error("Select a confirmed booking.")
     if(a.category==="Lost belongings"&&(!participant||!items.includes(a.reason??"")))throw Error("Choose a lost item on a confirmed trip.")
     const subject=stored.owner===u?stored.guest:stored.owner

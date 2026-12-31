@@ -1,5 +1,9 @@
 # Architecture verification · 29 December 2026
 
+## Background maintenance · 31 December 2026
+
+297 unit tests passed. The built Worker drill covered duplicate ticks, lease contention, stale heartbeat, isolated fallback and seven expiry classes. In private QA on 31 December, service requests completed at 08:25:14 and 08:26:18 UTC. Locations, calls, messages, drafts, watches, subscriptions and event rows each went from two to one with the valid row intact. One concurrent request was suppressed. A simulated 503 left a retry due at 08:26:15 UTC. After recovery, pending and retry were both zero. No physical notification or native tick was tested by these requests.
+
 ## Isolated hosted QA · 31 December 2026
 
 Hosted QA passed seven fixture checks. All 52 search requests succeeded in 13 rounds over 137 seconds. Browser p95 was 4084 ms and matching worker wall-time p95 was 232 ms. These cover a small fixture dataset and include different parts of the request path. The slower browser measurement merits investigation using a representative client network.

@@ -1,5 +1,9 @@
 # Engineering handover
 
+## Background maintenance · 31 December 2026
+
+Keep tracking off. Verify unattended service executions separately from native ticks. Collect 24 hours of consecutive native completed timestamps with no unexplained gap of 150 seconds or longer. Require an automatic failure notification and recovery before reconsidering release. Repeat on Dev without injecting customer fixtures.
+
 ## Isolated hosted QA · 31 December 2026
 
 The isolated hosted run completed all seven steps. Results persisted after redeployment. No automatic cleanup was observed on either site. Retain the independent heartbeat requirement. A larger hosted pilot needs separate scope and a reasonable workload budget.

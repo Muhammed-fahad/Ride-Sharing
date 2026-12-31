@@ -1,5 +1,9 @@
 # Wayfolk acceptance matrix
 
+## Background maintenance · 31 December 2026
+
+01A–B · Native trigger declared, no row 1 observed. Host resolution open. Worker service fallback uses row 2. 01C · Seven synthetic pairs passed on hosted QA via direct service request. Unattended proof open. 01D · Local lease interruption, duplicate, quiet hours and provider tests plus hosted duplicate and simulated provider recovery. Automatic alert, uninterrupted 24-hour run and Dev confirmation remain open. See TEST_STATUS.md and OPERATIONS.md.
+
 ## Isolated hosted QA · 31 December 2026
 
 Private hosted QA checked driver and passenger matches in both orders with one simulated alert per match, cross-community exclusion, four parallel posts with idempotent replay, and a contested seat. See tests/hosted-qa for the reproducible suite. Automatic cleanup remains unverified and independent of these checks.

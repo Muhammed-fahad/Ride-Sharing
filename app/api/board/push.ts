@@ -88,7 +88,7 @@ const runtime:RetryRuntime={pause:ms=>new Promise(resolve=>setTimeout(resolve,ms
 export async function flushPush(db:D1Database,config:PushConfig|null|undefined,now=Date.now(),request=config?.transport??fetch,
   timer:RetryRuntime|null=hasBackgroundLifetime()?runtime:null){
   if(!config)return
-  let quick=false
+  let quick=false, failures=0
   for(let page=0;page<3;page++){
     const at=timer?Math.max(now,timer.clock()):now
     const lease=at+60000
@@ -101,10 +101,11 @@ export async function flushPush(db:D1Database,config:PushConfig|null|undefined,n
       const args=[row.account,row.endpoint,row.pending,lease]
       const guard=" WHERE account=? AND endpoint=? AND pending=? AND retry=?"
       let result
-      try{result=await send(row.endpoint,config,at,request)}catch{return}
+      try{result=await send(row.endpoint,config,at,request)}catch{failures++;return}
       const {status,until}=result
       if(status===404||status===410)return db.prepare("DELETE FROM trip_push"+guard).bind(...args)
       if(status>=200&&status<300)return db.prepare("UPDATE trip_push SET pending=0,retry=0"+guard).bind(...args)
+      failures++
       // Honor provider backoff. For explicit temporary failures allow a single
       // short retry during waitUntil. Ambiguous timeouts keep the full lease.
       if(until>lease)return db.prepare("UPDATE trip_push SET retry=?"+guard).bind(until,...args)
@@ -117,6 +118,7 @@ export async function flushPush(db:D1Database,config:PushConfig|null|undefined,n
     if(statements.length)await db.batch(statements)
     if(results.length<6)break
   }
+  if(failures)console.warn(JSON.stringify({event:"wayfolk.delivery",signal:"provider_deferred",count:failures}))
   if(quick&&timer){
     await timer.pause(4000)
     await flushPush(db,config,timer.clock(),request,null)

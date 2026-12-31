@@ -1,5 +1,9 @@
 # Release risks
 
+## Background maintenance · 31 December 2026
+
+The host has not demonstrated minute triggers. Service calls, manual drills and foreground access cannot certify native scheduling. ChatGPT monitoring samples hourly. Silent outages need independent, faster detection before launch. No support resolution was verified.
+
 ## Isolated hosted QA · 31 December 2026
 
 The managed worker timer still lacks an observed run on both private sites. The QA suite simulates the push provider and account verification. Device tests remain separate. A small bounded hosted workload passed with browser p95 over four seconds. This cannot establish production capacity or attribute the delay to a particular network hop.

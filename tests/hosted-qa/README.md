@@ -15,3 +15,7 @@ The fixed suite runs in order, keeps its result across reloads and refuses to re
 The bounded search check sends 13 waves of four HTTP requests with ten seconds between waves. It checks that each account sees exactly the expected public match without private stop details. Browser latency includes transport and the host. Compare worker timings for the same request window. Treat this as a small concurrency check. It cannot establish production traffic capacity.
 
 The scheduled cleanup field reads the independent worker heartbeat. No browser action in this suite advances it.
+
+## Phase 01
+
+In the isolated site only, copy site/maintenance-worker.ts.txt to worker/index.ts and retain maintenance.mjs beside checks.mjs. Run node tests/hosted-qa/worker.mjs against the QA build. Use the service procedure from OPERATIONS.md with X-QA-Fixtures set to seed once, then read. Without this header the worker runs maintenance. Compare counts before and after and repeat after the retry timestamp. The first fixture send simulates 503. No external provider is contacted. Never run the QA handler on Dev. The seven count pairs follow the order in maintenance.mjs.

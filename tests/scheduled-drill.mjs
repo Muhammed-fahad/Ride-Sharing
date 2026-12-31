@@ -22,8 +22,39 @@ try{
   for(const [id,kind,expires] of [["code","contact",now-1],["signal","signal",now-1],["old","share",now-1],["live","share",now+120000],["review","driver",now-1]])
     await db.prepare("INSERT INTO community_records VALUES(?,?)").bind("trust/"+id,JSON.stringify({kind,expires})).run()
   await db.prepare("INSERT INTO event_outbox(id,kind,created,due) VALUES('sample','hold',?,0)").bind(now).run()
+  const scheduledTime=now-60000
+  const tables=["trip_call","route_watch","trip_push","search_draft","trip_message","trip_fix","event_outbox"]
+  const counts=()=>Promise.all(tables.map(table=>db.prepare("SELECT count(*) n FROM "+table).first("n")))
+  for(const [id,expires] of [["old",now-1],["live",now+120000]]){
+    await db.batch([
+      db.prepare("INSERT INTO trip_call VALUES(?,'token','driver','offer',NULL,?)").bind(id,expires),
+      db.prepare("INSERT INTO route_watch(account,watch_route,watch_at,expires) VALUES(?,'route',0,?)").bind(id,expires),
+      db.prepare("INSERT INTO trip_push(account,endpoint,expires) VALUES(?1,?1,?2)").bind(id,expires),
+      db.prepare("INSERT INTO search_draft VALUES(?,'group','{}',?)").bind(id,expires),
+      db.prepare("INSERT INTO event_outbox(id,kind,created,due,attempts) VALUES(?,'hold',?,0,5)").bind(id,expires-604800000),
+    ])
+  }
+  await db.prepare("INSERT INTO trip_message VALUES('live','ride','driver','fixture',?,?)").bind(now,now+120000).run()
+  assert.deepEqual(await counts(),[2,2,2,2,2,2,3])
+  const tickAt=time=>worker.scheduled({cron:"* * * * *",scheduledTime:time})
   for(let i=0;i<2;i++){
-    const result=await worker.scheduled({cron:"* * * * *"})
+    const time=scheduledTime+i*60000
+    const [result,duplicate]=await Promise.all([tickAt(time),tickAt(time)])
+    assert.equal(duplicate.outcome,"ok")
+    if(!i){
+      assert.deepEqual(await counts(),[1,1,1,1,1,1,1])
+      for(const [table,key] of [["trip_call","ride"],["route_watch","account"],["trip_push","account"],["search_draft","account"],["trip_message","id"],["event_outbox","id"]]){
+        assert.equal(await db.prepare("SELECT "+key+" FROM "+table).first(key),"live")
+        await db.prepare("DELETE FROM "+table).run()
+      }
+      await db.prepare("INSERT INTO trip_call VALUES('retry','t','d','o',NULL,0)").run()
+      await tickAt(time)
+      assert.equal(await db.prepare("SELECT count(*) n FROM trip_call").first("n"),1,"replay must skip cleanup")
+      await db.prepare("UPDATE trip_cleanup SET completed=?").bind(now-155000).run()
+      assert.equal(await cleanupReady(db),false)
+      continue
+    }
+    assert.equal(await db.prepare("SELECT count(*) n FROM trip_call").first("n"),0)
     assert.equal(result.outcome,"ok")
     assert.equal(await db.prepare("SELECT sum(count) n FROM event_totals").first("n"),1)
     assert.equal(await db.prepare("SELECT count(*) n FROM event_outbox").first("n"),0)
@@ -62,6 +93,19 @@ try{
   assert.equal(await expireOnAccess(db,check+59999),false)
   assert.equal(await expireOnAccess(db,check+60000),true)
   console.log("Concurrent foreground expiry preserved the stale heartbeat and unexpired records")
+  const request=(headers={})=>mf.dispatchFetch("https://private.invalid/internal/maintenance",{
+    method:"POST",headers:{"X-Wayfolk-Maintenance":"1",...headers}})
+  assert.equal((await request({origin:"https://private.invalid"})).status,403)
+  assert.equal((await request({"oai-authenticated-user-id":"visitor"})).status,403)
+  await db.prepare("UPDATE community_records SET payload=json_object('slot',0,'until',?) WHERE id='receipt/scheduled-maintenance'").bind(Date.now()+60000).run()
+  assert.equal((await (await request()).json()).state,"duplicate")
+  await db.prepare("UPDATE community_records SET payload=json_object('slot',0,'until',0) WHERE id='receipt/scheduled-maintenance'").run()
+  const competing=await Promise.all([request(),request()])
+  const outcomes=await Promise.all(competing.map(r=>r.json()))
+  assert.deepEqual(outcomes.map(r=>r.state).sort(),["completed","duplicate"])
+  assert.equal(await db.prepare("SELECT completed FROM trip_cleanup WHERE id=1").first("completed"),stale)
+  assert.ok(await db.prepare("SELECT completed FROM trip_cleanup WHERE id=2").first("completed"))
+  assert.equal(await cleanupReady(db),false)
   await db.prepare("DROP TABLE trip_cleanup").run()
   assert.equal(await cleanupReady(db),false)
   console.log("Built worker cleanup passed twice. Expired fix deleted, unexpired fix preserved.")

@@ -1,5 +1,9 @@
 # Architecture verification · 29 December 2026
 
+## Physical alert verification · 31 December 2026
+
+A physical Android Chrome retest on the revised build confirmed receipt after closing. An earlier iPhone test also passed while closed. These are separate single-device checks of generic push delivery. They do not prove end-to-end matching or simultaneous delivery. Hosted cleanup still has no observed heartbeat. Tracking stays gated.
+
 ## Closed-app alert diagnostics · 31 December 2026
 
 D1 tests cover pending, accepted, rejected, missing and expired test outcomes, fresh attempts and opt-out. The worker test checks the replacement tag, repeat alert request and fixed generic body. Physical delivery must be checked separately.

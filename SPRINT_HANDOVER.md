@@ -1,5 +1,9 @@
 # Engineering handover
 
+## Physical alert verification · 31 December 2026
+
+A physical Android Chrome retest on the revised build confirmed receipt after closing. An earlier iPhone test also passed while closed. These are separate single-device checks of generic push delivery. They do not prove end-to-end matching or simultaneous delivery. Hosted cleanup still has no observed heartbeat. Tracking stays gated.
+
 ## Closed-app alert diagnostics · 31 December 2026
 
 Retest after closing all older tabs so the revised service worker can activate. Check the notification shade after 30 seconds and reopen My rides for the service result. Only a received notification while closed qualifies as a pass.

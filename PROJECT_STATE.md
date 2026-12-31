@@ -1,8 +1,12 @@
 # Wayfolk · 29 December 2026
 
+## Physical alert verification · 31 December 2026
+
+A physical Android Chrome retest on the revised build confirmed receipt after closing. An earlier iPhone test also passed while closed. These are separate single-device checks of generic push delivery. They do not prove end-to-end matching or simultaneous delivery. Hosted cleanup still has no observed heartbeat. Tracking stays gated.
+
 ## Closed-app alert diagnostics · 31 December 2026
 
-Repeated closed-app updates can alert again under device settings. My rides shows the latest delayed test outcome on the device that requested it. Android closed-app delivery remains unconfirmed after a missed test.
+Repeated closed-app updates can alert again under device settings. My rides shows the latest delayed test outcome on the device that requested it. The first Android test missed the alert. The follow-up passed.
 
 ## API response checks and delayed alert testing · 31 December 2026
 

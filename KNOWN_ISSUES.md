@@ -1,8 +1,12 @@
 # Release risks
 
+## Physical alert verification · 31 December 2026
+
+A physical Android Chrome retest on the revised build confirmed receipt after closing. An earlier iPhone test also passed while closed. These are separate single-device checks of generic push delivery. They do not prove end-to-end matching or simultaneous delivery. Hosted cleanup still has no observed heartbeat. Tracking stays gated.
+
 ## Closed-app alert diagnostics · 31 December 2026
 
-A physical Android delayed test did not produce a visible notification. Prior behavior silenced and replaced updates. The new behavior respects the device alert settings. Provider acceptance alone cannot establish receipt. Hosted cleanup still showed no heartbeat over two consecutive one-minute intervals.
+An initial Android delayed test did not produce a visible notification. The follow-up passed. Prior behavior silenced and replaced updates. The new behavior respects the device alert settings. Provider acceptance alone cannot establish receipt. Hosted cleanup still showed no heartbeat over two consecutive one-minute intervals.
 
 ## API response checks and delayed alert testing · 31 December 2026
 

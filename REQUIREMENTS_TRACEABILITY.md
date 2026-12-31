@@ -1,5 +1,9 @@
 # Wayfolk acceptance matrix
 
+## Physical alert verification · 31 December 2026
+
+A physical Android Chrome retest on the revised build confirmed receipt after closing. An earlier iPhone test also passed while closed. These are separate single-device checks of generic push delivery. They do not prove end-to-end matching or simultaneous delivery. Hosted cleanup still has no observed heartbeat. Tracking stays gated.
+
 ## Closed-app alert diagnostics · 31 December 2026
 
 Closed-app delivery diagnostics are covered by tests/privacy-d1.mjs and tests/push.test.mjs. Device confirmation remains required after changes to notification behavior.

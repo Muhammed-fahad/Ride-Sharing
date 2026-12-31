@@ -1,5 +1,9 @@
 # Release risks
 
+## Isolated hosted QA · 31 December 2026
+
+The managed worker timer still lacks an observed run on both private sites. The QA suite simulates the push provider and account verification. Device tests remain separate. A small bounded hosted workload passed with browser p95 over four seconds. This cannot establish production capacity or attribute the delay to a particular network hop.
+
 ## Recovery during scheduler outages · 31 December 2026
 
 The managed site exposes no timer provisioning control in this workspace. The built worker declares a one-minute trigger. Without a scheduled invocation, progress after request termination still depends on later verified activity. The five-minute notification cutoff remains. Physical generic test pushes are separate from two-account ride matching. Local stress measurements cannot establish hosted capacity.

@@ -1,5 +1,9 @@
 # Architecture verification · 29 December 2026
 
+## Isolated hosted QA · 31 December 2026
+
+Hosted QA passed seven fixture checks. All 52 search requests succeeded in 13 rounds over 137 seconds. Browser p95 was 4084 ms and matching worker wall-time p95 was 232 ms. These cover a small fixture dataset and include different parts of the request path. The slower browser measurement merits investigation using a representative client network.
+
 ## Recovery during scheduler outages · 31 December 2026
 
 A three-minute local D1 run with 36 synthetic accounts, three groups and 720 seeded rides completed 792 activity checks and 792 scoped searches. All 12 concurrent posts persisted once and replay preserved the board. Concurrent test suites shared this machine. These results establish local correctness only.

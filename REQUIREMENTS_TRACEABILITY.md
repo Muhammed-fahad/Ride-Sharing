@@ -1,5 +1,9 @@
 # Wayfolk acceptance matrix
 
+## Isolated hosted QA · 31 December 2026
+
+Private hosted QA checked driver and passenger matches in both orders with one simulated alert per match, cross-community exclusion, four parallel posts with idempotent replay, and a contested seat. See tests/hosted-qa for the reproducible suite. Automatic cleanup remains unverified and independent of these checks.
+
 ## Recovery during scheduler outages · 31 December 2026
 
 tests/route-alerts-d1.mjs covers driver-first and passenger-first posts through the actual worker notification handler with simulated providers. It also covers revoked consent, stale job recovery, competing drains, a 16-device queue, a temporary outage and provider backoff. tests/scheduled-drill.mjs checks that foreground recovery expires stale pushes and match receipts without advancing the independent clock. tests/scale.mjs supports customer-facing burst and sustained load modes.

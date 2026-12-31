@@ -1,5 +1,9 @@
 # Wayfolk · 29 December 2026
 
+## Isolated hosted QA · 31 December 2026
+
+Seven isolated hosted checks passed for synthetic accounts. Four concurrent posts, four retries and a two-way race for one seat produced the expected records. The separate private dashboard uses its own database. No customer routes or account access changed.
+
 ## Recovery during scheduler outages · 31 December 2026
 
 Board access can recover pending notifications even without a new match. Device delivery handles up to three batches of six claims and can retry a temporary provider error during background execution. The one-minute hosted scheduler still needs independent evidence.

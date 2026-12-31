@@ -1,5 +1,9 @@
 # Wayfolk architecture · Dev
 
+## Isolated hosted QA · 31 December 2026
+
+The QA dashboard calls a fixed set of checks against an isolated QA_DB. The checks call serveBoard after the identity boundary with synthetic principals. A mock push transport counts generic alerts. Results and step leases are isolated from the application database.
+
 ## Recovery during scheduler outages · 31 December 2026
 
 The matching job is committed with the post. If its board snapshot is superseded, the handler reloads the pending job and recomputes eligibility once. A stale or completed job cannot claim a second notification. Device sends lease rows before network access and conditionally settle by account, endpoint, pending time and lease. Only a request with background lifetime may initiate a short retry for an explicit server error. The second pass rechecks expiry, opt-out and quiet hours. A provider timeout leaves the full lease in place. Provider acceptance followed by a lost acknowledgement can still yield duplicate delivery.

@@ -1,5 +1,9 @@
 # Engineering handover
 
+## Isolated hosted QA · 31 December 2026
+
+The isolated hosted run completed all seven steps. Results persisted after redeployment. No automatic cleanup was observed on either site. Retain the independent heartbeat requirement. A larger hosted pilot needs separate scope and a reasonable workload budget.
+
 ## Recovery during scheduler outages · 31 December 2026
 
 Observe consecutive increases in trip_cleanup.completed while no client is active before relying on unattended cleanup. Test matched rides in both posting orders with separately authorized, verified accounts and closed devices. Run the projected API burst against an isolated test database before any hosted performance claims. Keep the owner-only audience unchanged.

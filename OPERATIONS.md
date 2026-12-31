@@ -1,5 +1,9 @@
 # Wayfolk development incident guide
 
+## Isolated hosted QA · 31 December 2026
+
+Review the isolated dashboard and compare the scheduled cleanup field with independent hosted records. A passed ride suite cannot override a missing heartbeat. Compare browser response time against worker wall time before tuning queries. The one-time suite persists its result and the bounded search test runs against time-limited fixtures.
+
 ## Recovery during scheduler outages · 31 December 2026
 
 Use WAYFOLK_PROJECTED_BURST=1 node tests/scale.mjs for a local burst through serveBoard and WAYFOLK_SOAK_MINUTES=3 node tests/scale.mjs for sustained search and activity checks. Avoid overlapping runs for latency comparisons. During a scheduler outage, verified board requests can flush eligible pending notifications. Foreground cleanup never enables tracking. Investigate a missing heartbeat through the hosting provider.

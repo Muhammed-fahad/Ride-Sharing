@@ -1,5 +1,9 @@
 # Backend dependency map
 
+## Isolated hosted QA · 31 December 2026
+
+tests/hosted-qa/checks.mjs exercises the board, matching and notification adapters. local.mjs runs the same sequence on Miniflare. The files in tests/hosted-qa/site belong exclusively to the private QA deployment. The main application does not expose the test endpoint.
+
 ## Recovery during scheduler outages · 31 December 2026
 
 Verified board requests invoke recoverMatches on session start and during a stale cleanup heartbeat. Match recovery and expiry run independently. route-alerts.js reloads stale jobs through pendingMatches. push.ts uses the request-scoped background context and D1 claims. The scheduled worker and verified sessions share the durable queue.

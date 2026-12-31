@@ -1,3 +1,4 @@
+import {notifyRoutes} from "../app/api/board/route-alerts.js"
 import {drain,operationalReview} from "../app/api/events.js"
 import {withBackground} from "../app/api/background.js"
 import {pushConfig,flushPush} from "../app/api/board/push.js"
@@ -28,6 +29,7 @@ const worker = {
         if(warning)console.warn(line)
         else console.info(line)
         await env.DB.batch([
+          env.DB.prepare("DELETE FROM community_records WHERE id GLOB 'receipt/match-*' AND json_extract(payload,'$.until')<=?").bind(now),
           env.DB.prepare("DELETE FROM event_totals WHERE bucket < date(?/1000,'unixepoch','-30 days')").bind(now),
           env.DB.prepare("DELETE FROM event_outbox WHERE attempts>=5 AND created<?").bind(now-604800000),
           env.DB.prepare("UPDATE trip_push SET pending=0,retry=0 WHERE pending>0 AND pending<?").bind(now-300000)
@@ -35,6 +37,7 @@ const worker = {
       } catch {
         console.error("Wayfolk event processing needs review")
       }
+      await notifyRoutes(env.DB,null,pushConfig(env),now).catch(()=>console.warn("Wayfolk match retry unavailable"))
       await flushPush(env.DB,pushConfig(env),now).catch(()=>console.warn("Wayfolk push retry unavailable"))
       console.info(JSON.stringify({event:"wayfolk.cleanup",signal:"ok"}))
     } catch {

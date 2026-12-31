@@ -1,3 +1,4 @@
+import {validReply} from "../../domain/operations.ts"
 function result(body, status = 200) {
   return Response.json(body, {
     status,
@@ -13,3 +14,7 @@ async function digest(parts) {
 const requestKey=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export {result,digest,requestKey}
+
+export function projected(action,body){
+  return validReply(action,body)?result(body):result({error:"Could not load the board.",code:"INVALID_REPLY"},500)
+}

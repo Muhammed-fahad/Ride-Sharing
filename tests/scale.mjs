@@ -38,18 +38,25 @@ try {
     rows.push(put(type+"/"+row.id,row));
   while (rows.length) await db.batch(rows.splice(0,40));
 
+  // Exercise the same projection and post-commit jobs as the hosted board.
+  // Keep full internal reads for the independent parity comparison.
+  const projected=process.env.WAYFOLK_PROJECTED_BURST==="1"
   function reader(i) { return {i,action:{op:"read"}}; }
   async function call(label,{i,key,action}) {
     const req = new Request("https://example.test/api/board", {method:"POST",
       headers:{"x-wayfolk":"1",...(key?{"Idempotency-Key":key}:{})},body:JSON.stringify(action)});
     const start = performance.now();
-    const res = await handleBoard(req,db,{userId:users[i]},false);
+    const privateApi=projected&&label!=="parityRead"
+    const res = await (privateApi?serveBoard:handleBoard)(req,db,{userId:users[i]},false);
     const body = await res.json();
     const ms = performance.now()-start;
     if (label) (samples[label]??=[]).push({status:res.status,ms});
     assert.equal(res.status,200);
     assert.equal(body.me.name,users[i]);
-    assert.ok(body.rides.length>=240);
+    if(privateApi){
+      assert.ok(body.rides.length>=20)
+      assert.ok(body.rides.every(r=>r.mine))
+    }else assert.ok(body.rides.length>=240);
     assert.ok(body.rides.every(r=>r.p.gid===group(i)));
     return body;
   }
@@ -83,6 +90,19 @@ try {
   }
   const workload={firstSearch:await measure("firstSearch",false,1),
     alerts:await measure("alerts",true,100),search:await measure("search",false,100)}
+  // Use the same scoped fixture for an optional extended pilot. Keep
+  // requests within quota by rotating accounts and rate-limiting rounds.
+  const minutes=Number(process.env.WAYFOLK_SOAK_MINUTES||0)
+  assert.ok(Number.isInteger(minutes)&&minutes>=0&&minutes<=30)
+  if(minutes){
+    const start=performance.now()
+    do {
+      const tick=performance.now()
+      await Promise.all([measure("steadySearch",false,36),measure("steadyActivity",true,36)])
+      await new Promise(resolve=>setTimeout(resolve,Math.max(0,8000-(performance.now()-tick))))
+    }while(performance.now()-start<minutes*60000)
+    workload.elapsedMs=Math.round(performance.now()-start)
+  }
   await call(null,reader(0));
   const writes = Array.from({length:12},(_,i)=>({
     i,key:crypto.randomUUID(),action:{...base,op:"post",activeId:group(i),time:"21:00"}
@@ -114,7 +134,7 @@ try {
     summary[label] = {attempts:values.length,ok:values.length-conflicts,conflicts,
       p50Ms:percentile(.5),p95Ms:percentile(.95)};
   }
-  console.log(JSON.stringify({localD1:true,accounts:users.length,groups:3,bursts:1,
+  console.log(JSON.stringify({localD1:true,projected,accounts:users.length,groups:3,bursts:1,
     initialRides:seed.rides.length,finalRides:final.state.rides.length,parity:true,workload,summary}));
 } finally {
   await mf.dispose();

@@ -15,7 +15,7 @@ async function description(pc,local){
 }
 
 export function TripVoice({id,request,t}){
-  const [available,setAvailable]=useState(false)
+  const [available,setAvailable]=useState(null)
   const [incoming,ring]=useState(null)
   const [muted,setMuted]=useState(false)
   const [hasMic,setMic]=useState(false)
@@ -69,8 +69,10 @@ export function TripVoice({id,request,t}){
       }finally{if(!disposed)timer=setTimeout(poll,2500)}
     }
     call("capabilities").then(c=>{
-      if(!disposed&&c.voice){setAvailable(true);poll()}
-    }).catch(()=>{})
+      if(disposed)return
+      setAvailable(!!c.voice)
+      if(c.voice)poll()
+    }).catch(()=>{if(!disposed)setAvailable(false)})
     window.addEventListener("pagehide",stop)
     window.addEventListener("offline",stop)
     return ()=>{
@@ -125,6 +127,7 @@ export function TripVoice({id,request,t}){
       if(session.current===current)end("Call unavailable. Check microphone permission or send a message.")
     }
   }
+  if(available===false)return <small>{t("Calling unavailable. Send a trip message instead.")}</small>
   if(!available)return null
   return <div>
     <small>{t("Voice only, up to two minutes. Keep Trip chat open on both phones. Closing chat or switching apps ends the call. Use only while stopped.")}</small>

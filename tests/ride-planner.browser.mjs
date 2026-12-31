@@ -1,3 +1,4 @@
+import {checkContrast} from "./visual-checks.mjs"
 // Optional browser regression. Run against a fresh local dev server only.
 // Playwright is supplied by the browser test environment, outside the app bundle.
 import assert from "node:assert/strict"
@@ -17,16 +18,17 @@ try{
   page.on("pageerror",error=>errors.push(error.message))
   const click=name=>page.getByRole("button",{name,exact:true}).first().click()
   await page.route("**/api/mobile",route=>route.fulfill({json:{available:true,verified:true}}))
-  let queries=0
+  let queries=0,postedMatches=[],watchKind="offer"
   await page.route("**/api/maps",route=>{
     if(route.request().postDataJSON().op==="capabilities")return route.fulfill({json:{places:true}})
     const input=route.request().postDataJSON()
     if(input.op==="favourites")return route.fulfill({json:{routes:[]}})
     if(input.op==="draftRead")return route.fulfill({json:{saved:false}})
+    if(input.op==="routeStatus"&&input.posts)return route.fulfill({json:{matches:postedMatches}})
     if(input.op==="routeStatus"||input.op==="routeOff")return route.fulfill({json:{active:false}})
     if(input.op==="routeOn"){
       assert.equal(input.query.gid,group.gid)
-      assert.equal(input.query.kind,"offer")
+      assert.equal(input.query.kind,watchKind)
       return route.fulfill({json:{active:true,until:Date.now()+60000}})
     }
     if(input.op==="route"){
@@ -71,6 +73,37 @@ try{
     await checkNavigation()
   }
   assert.equal(await page.locator(".empty").count(),0)
+  for(const colorScheme of ["dark","light"]){
+    await page.emulateMedia({colorScheme})
+    await page.locator('html[data-theme="'+colorScheme+'"]').waitFor()
+    await checkContrast(page,[".loc label>span",".loc input",".wf-time input",".wf-submit .primary",".wf-rule"])
+    const layout=await page.evaluate(()=>{
+      const field=document.querySelector(".loc"),input=field.querySelector("input")
+      return {
+        inset:input.getBoundingClientRect().left-field.getBoundingClientRect().left,
+        surface:getComputedStyle(input).backgroundColor,
+        visible:document.querySelector(".wf-submit").getBoundingClientRect().bottom<document.querySelector(".wf-nav").getBoundingClientRect().top
+      }
+    })
+    assert(layout.visible&&layout.inset>=24&&layout.surface==="rgba(0, 0, 0, 0)",JSON.stringify(layout))
+  }
+  async function checkSearchAccess(){
+    for(const [width,height] of [[320,568],[360,640],[375,667],[844,390],[390,844]]){
+      await page.setViewportSize({width,height})
+      await page.evaluate(()=>window.scrollTo(0,0))
+      const result=await page.evaluate(()=>{
+        const button=document.querySelector(".wf-submit .primary")
+        const box=button.getBoundingClientRect()
+        const nav=document.querySelector(".wf-nav").getBoundingClientRect()
+        return {visible:box.top>=0&&box.bottom<=nav.top&&button.contains(document.elementFromPoint(box.left+8,box.bottom-5)),
+          bottom:box.bottom,nav:nav.top,width:document.documentElement.scrollWidth,lang:document.querySelector("nav").lang}
+      })
+      assert(result.width<=width&&result.visible,JSON.stringify(result))
+    }
+  }
+  await checkSearchAccess()
+  assert.equal(await page.locator(".wf-destinations").isVisible(),false)
+  await page.locator(".wf-shortcuts>summary").click()
   const timeValue=await page.getByLabel("Pickup time (IST)").inputValue()
   const dateValue=await page.getByLabel("Departure date").inputValue()
   const minutes=(Date.parse(dateValue+"T"+timeValue+":00+05:30")-Date.now())/60000
@@ -85,6 +118,16 @@ try{
   assert.equal(queries,0)
   await destination.fill("")
   await page.keyboard.press("Escape")
+  assert.equal(await page.locator(".leaflet-container").count(),0)
+  await page.route("https://*.openstreetmap.org/**",route=>route.abort())
+  await click("Map & places")
+  await page.locator("#wf-location .leaflet-container").waitFor()
+  assert(await page.locator("#wf-tile-notice").count()===0)
+  await page.locator("#wf-location .wf-tile-error").waitFor()
+  assert(await page.evaluate(()=>document.querySelector(".wf-tile-error").getBoundingClientRect().bottom<=document.querySelector(".wf-map").getBoundingClientRect().top))
+  await click("Review stops")
+  await page.locator("#private-search:focus").waitFor()
+  assert.equal(await page.locator("#wf-location").count(),0)
   await click("Map & places")
   await click("Pickup lookup")
   await page.getByPlaceholder("Landmark and city").fill("Gopalan")
@@ -104,7 +147,7 @@ try{
   await click("Online suggestions · On")
   await click("Estimate by car")
   await page.getByText("12.3 km · 28 min by car",{exact:true}).waitFor()
-  await click("Open street map")
+  await click("Pick stops on map")
   await page.locator(".leaflet-container").waitFor()
   const stops=()=>page.getByRole("combobox").evaluateAll(nodes=>nodes.map(n=>n.value))
   const selected=await stops()
@@ -118,15 +161,22 @@ try{
   await page.getByText("12.3 km · about 28 min by car").waitFor()
   await click("Close map")
   let rejected
-  const unavailable=route=>{
+  let resume
+  const paused=new Promise(resolve=>{resume=resolve})
+  const unavailable=async route=>{
     const body=route.request().postDataJSON()
     if(!body.query)return route.fallback()
     rejected=body.query
+    await paused
     return route.fulfill({status:503,json:{}})
   }
   await page.route("**/api/board",unavailable)
   await click("Find rides")
+  await page.locator(".wf-loading-rides").waitFor()
+  assert.equal(await page.locator(".wf-match").count(),0)
+  resume()
   await page.getByRole("button",{name:"Retry search"}).waitFor()
+  assert.equal(await page.locator(".wf-loading-rides").count(),0)
   await page.unroute("**/api/board",unavailable)
   const retried=page.waitForRequest(r=>r.url().endsWith("/api/board")&&!!r.postDataJSON().query)
   await click("Retry search")
@@ -140,11 +190,24 @@ try{
   await click("Explore")
   assert.deepEqual((await resumed).postDataJSON().query,rejected)
   await page.getByText("No matches yet",{exact:true}).waitFor()
+  assert.equal(await page.locator(".wf-watch").isVisible(),false)
+  await page.locator(".wf-more>summary").click()
   await page.getByText("Get an alert after leaving Explore").click()
   await click("Alert me after I leave")
   await page.getByText(/Watching one route until/).waitFor()
   await click("Stop route alert")
   await page.getByText(/Watching one route until/).waitFor({state:"hidden"})
+  await click("Ride requests")
+  await click("Search")
+  await page.getByText("Notify me about new ride requests").click()
+  watchKind="request"
+  await click("Alert me after I leave")
+  await page.getByText(/Watching one route until/).waitFor()
+  await click("Stop route alert")
+  await page.getByText(/Watching one route until/).waitFor({state:"hidden"})
+  await click("Available rides")
+  await click("Find rides")
+  await page.locator(".wf-more>summary").click()
   await click("Notify me here")
   await page.getByText(/Watching this search/).waitFor()
   const match={id:"mock-ride",kind:"offer",p:group,limit:0,vehicle:"Car",cost:25,available:1,
@@ -154,6 +217,7 @@ try{
   await page.getByText(/A matching ride is available/).waitFor()
   board.rides=[]
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")))
+  await page.locator(".wf-more>summary").click()
   await page.getByRole("button",{name:"Notify me here"}).waitFor()
   assert.equal(await page.getByRole("button",{name:"Notify me here"}).getAttribute("aria-pressed"),"false")
   const nextWindow=page.locator(".wf-alternatives button").filter({hasText:/^Try /}).last()
@@ -251,11 +315,14 @@ try{
   await page.getByRole("button",{name:"Go online",exact:true}).waitFor()
   await checkNavigation()
   await click("Explore")
+  await page.locator(".wf-theme-quick select").selectOption("Dark")
   await click("Your profile")
-  await page.getByText("Display and preferences",{exact:true}).click()
-  await page.getByLabel("Theme",{exact:true}).selectOption("Dark")
+  await page.getByText("Travel preferences",{exact:true}).click()
+  await page.getByLabel(/Data saver/).check()
+  await page.locator(".wf-account>summary").click()
+  assert.equal(await page.locator(".wf-theme-choice select").inputValue(),"Dark")
   await page.locator('html[data-theme="dark"]').waitFor()
-  await page.getByLabel("Theme",{exact:true}).selectOption("Light")
+  await page.locator(".wf-theme-choice select").selectOption("Light")
   await page.locator('html[data-theme="light"]').waitFor()
   await page.keyboard.press("Shift+Tab")
   assert(await page.evaluate(()=>document.activeElement.closest('[role="dialog"]')!==null))
@@ -277,18 +344,47 @@ try{
   await click("My rides")
   await page.getByText("No rides yet").waitFor()
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Trips overflow")
+  for(const kind of ["request","offer"]){
+    const own={...match,id:"listing-"+kind,mine:true,kind:kind==="offer"?"request":"offer"}
+    board.rides=[own]
+    postedMatches=[{...match,post:own.id,kind,gid:group.gid}]
+    await page.evaluate(()=>window.dispatchEvent(new Event("focus")))
+    const alert=page.locator(".wf-post-alerts button")
+    await alert.getByText(kind==="request"?"Review requests →":"Review offers →").waitFor()
+    const read=page.waitForRequest(r=>r.url().endsWith("/api/board")&&r.postDataJSON()?.query?.kind===kind)
+    await alert.click()
+    const input=(await read).postDataJSON()
+    assert.equal(input.op,"read")
+    assert.equal(input.query.gid,group.gid)
+    assert.equal(input.query.from,match.start)
+    board.rides=[];postedMatches=[]
+    await click("My rides")
+    await page.evaluate(()=>window.dispatchEvent(new Event("focus")))
+    await page.getByText("No rides yet").waitFor()
+  }
+  console.log("Bidirectional in-app notifications and review searches passed")
+  await click("Your profile")
+  await click("Notifications")
+  await page.locator("#trip-alerts h2:focus").waitFor()
+  await click("Your profile")
+  await page.locator(".wf-settings-link").filter({hasText:"Safety and driver checks"}).click()
+  await page.locator("#safety-settings[open]").waitFor()
   for(const lang of ["ta","kn","en"]){
-    await click("Community board")
+    await page.locator(".bar .avatar").click()
     await page.getByLabel("Language").selectOption(lang)
     await page.keyboard.press("Escape")
     await page.locator("nav button").first().click()
     assert.equal(await page.locator("nav").getAttribute("lang"),lang)
     await checkNavigation()
+    await checkSearchAccess()
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Language overflow "+lang)
   }
   await page.route("**/api/maps",route=>route.fulfill({status:503,json:{}}))
   await page.route("https://*.openstreetmap.org/**",route=>route.abort())
-  await page.locator(".wf-direct-map").click()
+  if(!await page.locator("#wf-location").count())await click("Map & places")
+  assert.equal(await page.locator("#wf-location .leaflet-container").count(),0)
+  await click("Pick stops on map")
+  await page.locator("#wf-location .leaflet-container").waitFor()
   await page.getByText(/Address lookup and road estimates are unavailable/).waitFor()
   for(const fix of [{age:20000},{accuracy:600},{latitude:91},{age:-5000}]){
     await page.evaluate(({age=0,accuracy=10,latitude=12.9})=>{

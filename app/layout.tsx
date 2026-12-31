@@ -11,6 +11,8 @@ import "./commute.css";
 import "./bookings.css";
 import "./mobile-shell.css";
 import "./premium.css";
+import "./tokens.css";
+import "./theme.css";
 
 export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",

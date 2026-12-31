@@ -1,3 +1,4 @@
+import {pendingMatches} from "../app/api/board/match-jobs.js"
 import { commandRows } from "../app/api/board/commands.js";
 import { reserveHead } from "../app/api/board/parallel.js";
 import test from "node:test";
@@ -115,8 +116,15 @@ test("Production booking lookup and author guard use the migrated indexes",async
   };
   await commandRows(adapter,"u1",{op:"join",id:"r3"},"receipt/k3");
   reserveHead(adapter,{post:true,owner:"u1",priorCount:10},"old-epoch|non-json","new",null,Date.now());
+  await pendingMatches(adapter,null,Date.now());
+  await pendingMatches(adapter,[{id:"r3"}],Date.now());
   t.diagnostic(plans.join("\n"));
   for(const name of ["wf_link_user","wf_ride_owner","wf_ride_guest","wf_flag_ride","wf_pending_until"])
     assert.ok(plans[0].includes(name),name);
   assert.match(plans[1],/wf_ride_owner/);
+  for(const plan of plans.slice(2)){
+    assert.match(plan,/SEARCH j USING .*INDEX/)
+    assert.match(plan,/SEARCH r USING .*INDEX/)
+    assert.doesNotMatch(plan,/SCAN [jhr]\b/)
+  }
 });

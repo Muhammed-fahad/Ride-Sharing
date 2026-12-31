@@ -1,8 +1,9 @@
+import {validMapReply} from "../../domain/responses.ts"
 import {personal} from "./personal.js"
 import {searchDraft} from "./draft.js"
 import {voice,voiceAvailable} from "./voice.js"
 import {chat,queueTripNotice} from "./chat.js"
-import {routeAlert} from "../board/route-alerts.js"
+import {recoverMatches,postMatches,routeAlert} from "../board/route-alerts.js"
 import {viewerFor} from "../session.js"
 import {manageDevice} from "../tracker/session.js"
 import {flushPush,pushConfig,subscription,testPush} from "../board/push.js"
@@ -36,7 +37,7 @@ export async function POST(req){
       if(!input?.op)return fail(400)
       if(raw.length>1024&&!["voiceOffer","voiceAnswer"].includes(input.op))return fail(413)
     }catch{return fail(400)}
-    const ok=data=>Response.json(data,{headers:{"X-Wayfolk-Viewer":viewer,"Cache-Control":"private, no-store"}})
+    const ok=data=>!validMapReply(input,data)?fail(500):Response.json(data,{headers:{"X-Wayfolk-Viewer":viewer,"Cache-Control":"private, no-store"}})
     if(["favourites","favouriteSave","favouriteRemove","feedbackRead","feedbackSave","feedbackClear"].includes(input.op)){
       if(input.op.endsWith("Save")&&!await allowSearch(env.DB,uid,"personal"))return fail(429)
       const result=await personal(env.DB,uid,input)
@@ -71,13 +72,19 @@ export async function POST(req){
         tracking:healthy&&env.WAYFOLK_TRIP_SHARING==="enabled",
         ...(phone?{phone:true}:{}),...(push?{pushKey:push.publicKey}:{})})
     }
+    if(input.op==="routeStatus"&&input.posts===true){
+      if(!await allowSearch(env.DB,uid,"postMatches"))return fail(429)
+      const matches=await postMatches(env.DB,uid)
+      await afterCommit(()=>recoverMatches(env.DB,push))
+      return ok(matches)
+    }
     if(["routeOn","routeOff","routeStatus"].includes(input.op)){
       if(input.op==="routeOn"&&!await allowSearch(env.DB,uid,"routeAlert"))return fail(403)
       const result=await routeAlert(env.DB,uid,input)
       return result?ok(result):fail(400)
     }
     if(input.op==="pushTest"){
-      const result=await testPush(env.DB,uid,input.endpoint,push)
+      const result=await testPush(env.DB,uid,input.endpoint,push,Date.now(),input.delayed===true?afterCommit:undefined)
       return result?ok(result):fail(400)
     }
     if(["pushOn","pushOff","pushStatus","pushPreferences"].includes(input.op)){

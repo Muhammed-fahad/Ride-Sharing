@@ -1,5 +1,57 @@
 # Engineering handover
 
+## Isolated hosted QA · 31 December 2026
+
+The isolated hosted run completed all seven steps. Results persisted after redeployment. No automatic cleanup was observed on either site. Retain the independent heartbeat requirement. A larger hosted pilot needs separate scope and a reasonable workload budget.
+
+## Recovery during scheduler outages · 31 December 2026
+
+Observe consecutive increases in trip_cleanup.completed while no client is active before relying on unattended cleanup. Test matched rides in both posting orders with separately authorized, verified accounts and closed devices. Run the projected API burst against an isolated test database before any hosted performance claims. Keep the owner-only audience unchanged.
+
+## Physical alert verification · 31 December 2026
+
+A physical Android Chrome retest on the revised build confirmed receipt after closing. An earlier iPhone test also passed while closed. These are separate single-device checks of generic push delivery. They do not prove end-to-end matching or simultaneous delivery. Hosted cleanup still has no observed heartbeat. Tracking stays gated.
+
+## Closed-app alert diagnostics · 31 December 2026
+
+Retest after closing all older tabs so the revised service worker can activate. Check the notification shade after 30 seconds and reopen My rides for the service result. Only a received notification while closed qualifies as a pass.
+
+## API response checks and delayed alert testing · 31 December 2026
+
+Check the hosted cleanup heartbeat across multiple one-minute intervals without a foreground request. Keep tracking gated until independent ticks are observed. Run the delayed test on each physical platform separately. Record whether each alert arrived after closing. No new service, secrets or database migration required.
+
+## Typed board operations and active alert recovery · 31 December 2026
+
+Use Node 24 and run npm run verify and the three browser suites. Run WAYFOLK_SOAK_MINUTES=2 node tests/scale.mjs to reproduce the extended local load check. Verify the hosted cleanup heartbeat independently of active-session recovery. During an authorized pilot, test both posting orders with separate accounts and a closed app on each OS, including opt-out, duplicate suppression and expiry. Keep the current audience private until a separate pilot decision. Existing entry points and data formats support rollback to the preceding revision.
+
+## Booking and match delivery refactor · 30 December 2026
+
+Verify a missed callback by running tests/route-alerts-d1.mjs. The injected trigger intentionally emits one deferred job warning. Inspect only aggregate pending counts and delivery age. Verify scheduled recovery and browser push on authorized devices before relying on unattended delivery. Continue with smaller search and compose components, typed booking persistence and per-action request and response schemas. A rollback to the previous reader ignores match receipts until expiry. It cannot recover queued matches.
+
+## Driver and passenger match alerts · 30 December 2026
+
+To verify delivery on hardware, use two authorized accounts in a pilot community. Enable closed-app alerts and Route matches, post matching trips in each order, verify one generic device notice, then review without booking. Check quiet hours, category mute and membership removal. Keep Dev owner-only until separately authorized.
+
+## Customer journey reliability · 30 December 2026
+
+Verify two consecutive hosted cleanup ticks and expired fix removal before enabling tracking. Run the mobile pilot only with approved participants, including lock, background push, missed approval, reconnection and termination. Check translated emergency and connection copy with native speakers. Keep payment sandbox, Dev privacy and release gates unchanged.
+
+## P2 customer experience · 30 December 2026
+
+Check one-handed stop selection on physical phones with native keyboards, including long translated names. Verify real tiles and centring separately on devices. Review the new Tamil and Kannada labels with native speakers. Keep Dev owner-only.
+
+## P1 customer usability · 30 December 2026
+
+Check large text and platform picker behavior on physical Android and iOS devices. Review Tamil and Kannada with native speakers. Keep Dev owner-only. Test and production remain gated.
+
+## P0 booking usability · 30 December 2026
+
+Test short landscape and portrait with real mobile keyboards, text scaling and safe areas. Review Tamil and Kannada booking copy with native speakers. Keep private deployment and payment gates.
+
+## Customer interface · 30 December 2026
+
+Check large text, native date and time pickers, on-screen keyboards, notification permission states and sticky navigation on both phones. Keep the primary search above optional map and saved-route controls.
+
 ## Customer P2 · 30 December 2026
 
 Verify dark mode, large type, vibration, downloads and translated support on both phones. Check favourite reversal with public pins and delete a saved route. Test native browser handoff with a configured build. Keep location heartbeat, payment and release gates. For feedback trend review use only grouped results with a sufficient sample, for example SELECT topic,COUNT(*),AVG(score) FROM app_feedback GROUP BY topic HAVING COUNT(*) >= 5. Counts reflect current responses, not a historical time series.

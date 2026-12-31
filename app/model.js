@@ -1,6 +1,7 @@
+import {hold,confirm,release} from "./domain/booking.ts"
 import {trustIndex,trustView} from "./trust.js"
 import {seatsLeft,reserved} from "./capacity.js"
-import {progress,progressOps,canReportAbsence,pickupDeadline,maxAttempts} from "./trip-progress.js"
+import {advance,progressOps,pickupDeadline,maxAttempts} from "./trip-progress.js"
 import { publicPins } from "./geo.js"
 import { incidentAction, incidentsView } from "./incidents.js"
 import { timetable } from "./timetable.js"
@@ -38,7 +39,7 @@ export function allowed(r,p){if(!p)return false
  return level(r.p,p)<=r.limit}
 export const departure=r=>Date.parse(r.date+'T'+r.time+':00+05:30')
 export const DEFAULT_DURATION=60
-export const HOLD_MINUTES=15
+export {HOLD_MINUTES} from "./domain/booking.ts"
 const duration=r=>r.durationMinutes??DEFAULT_DURATION
 // Full ride intervals, including travel across midnight. Adjacent trips are OK.
 export function overlaps(a,b){
@@ -66,11 +67,6 @@ function notify(s,user,r,message){
 function expiryActivity(p,r,owner){
  const message=owner?'Response expired. The seat is open again.':'Your response expired before approval.'
  return activity(p,r,message,'expiry/'+r.id+'/'+(r.revision||0),deadline(r))
-}
-function release(r){
- if(r.parentRide)r.archived=true
- for(const k of ['guest','peer','from','to','status','pendingUntil','pickupCode','pickupGrace','codeIssuedAt','codeAttempts','arrivedAt'])delete r[k]
- r.revision=(r.revision||0)+1
 }
 // Reads project the same revision that the next successful write will persist.
 // Keep past responses for participant history. Never reopen a departed ride.
@@ -196,45 +192,8 @@ export function update(s,u,a,admin=false,safety=admin,sweepTime){
  check(r&&!r.archived&&eligible(s,r.owner,r.p.gid)&&(!r.guest||eligible(s,r.guest,r.peer?.gid)),'This post is unavailable.')
  if(a.op==='join')check(p&&allowed(r,p),'This post is unavailable.')
  if(progressOps.includes(a.op)){
-  check(r.guest && r.peer?.gid===r.p.gid && (r.owner===u||r.guest===u),'This trip is unavailable.')
-  check(a.revision===r.revision,'This trip changed. Refresh My rides.')
-  const driver=r.kind==='offer'?r.owner:r.guest
-  const step=progress(r,driver===u,now,departure(r))
-  check(a.op==="noShow"?canReportAbsence(r,driver===u,now,departure(r)):step?.op===a.op,'This step is unavailable. Check the trip time and current status.')
-  if(a.op==="arrive"||a.op==="renewPickup"){
-   const random=new Uint32Array(1)
-   do {crypto.getRandomValues(random)} while(random[0]>=4294000000)
-   r.pickupCode=String(random[0]%1000000).padStart(6,"0")
-   r.pickupGrace=now<departure(r)
-   r.codeIssuedAt=now
-   r.codeAttempts=0
-  }
-  if(a.op==="board"){
-   check(typeof a.pickupCode==="string"&&/^\d{6}$/.test(a.pickupCode),"Enter the six-digit pickup code.")
-   if(a.pickupCode!==r.pickupCode){
-    r.codeAttempts++
-    if(r.codeAttempts>=maxAttempts)delete r.pickupCode
-    r.revision++
-    return s
-   }
-  }
-  if(a.op==="board"||a.op==="noShow"){
-   delete r.pickupCode
-   delete r.pickupGrace
-   delete r.codeIssuedAt
-   delete r.codeAttempts
-  }
-  if(a.op==="noShow")r.finishedAt=now
-  const [field,message]={
-   noShow:["noShowAt","Pickup missed. Trip closed without boarding."],
-   renewPickup:["codeIssuedAt","New pickup code available from the driver"],
-   arrive:['arrivedAt','Driver arrived at pickup'],
-   board:['boardedAt','Passenger confirmed boarding'],
-   finish:['finishedAt','Trip completed']
-  }[a.op]
-  r[field]=now
-  r.revision++
-  notify(s,u===r.owner?r.guest:r.owner,r,message)
+  const message=advance(r,a,u,now,departure(r))
+  if(message)notify(s,u===r.owner?r.guest:r.owner,r,message)
   return s
  }
  check(!r.boardedAt,'This trip already started.')
@@ -252,7 +211,7 @@ export function update(s,u,a,admin=false,safety=admin,sweepTime){
   check(!conflicts(u)&&!conflicts(r.owner),'A confirmed ride conflicts with this departure.')
   const from=clean(a.from),to=clean(a.to)
   check(matches(r,from,to),'Choose stops in travel order.')
-  Object.assign(r,{guest:u,peer:p,from,to,status:'Pending',pendingUntil:Math.min(departure(r),now+HOLD_MINUTES*60000),revision:(r.revision||0)+1})
+  hold(r,u,p,from,to,departure(r),now)
   for(const f of s.flags){
    if(f.kind==='ride' && f.rideId===r.id && f.status!=='Resolved' && f.user!==u){
     f.excluded=[...new Set([...(f.excluded||[]),u])]
@@ -262,8 +221,7 @@ export function update(s,u,a,admin=false,safety=admin,sweepTime){
  }else if(a.op==='approve'){
   check(r.owner===u&&r.status==='Pending'&&allowed(r,r.peer))
   check(!conflicts(u)&&!conflicts(r.guest),'A confirmed ride conflicts with this departure.')
-  delete r.pendingUntil
-  r.status='Confirmed';r.revision=(r.revision||0)+1
+  confirm(r,now)
   notify(s,r.guest,r,'Your ride is confirmed')
   for(const x of s.rides){
    if(x===r||x.id===r.parentRide||x.archived||x.status==='Confirmed'||departure(x)<=now||!overlaps(x,r))continue

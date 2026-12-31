@@ -5,9 +5,11 @@ import React,{useEffect,useState} from "react"
 import {mapsCall} from "./maps-client.js"
 import {trackPickup} from "./driver-location.js"
 import {StreetMap} from "./StreetMap.jsx"
+import {translate} from "./journey.js"
 import {departure} from "./model.js"
 
-export default function TripSharing({ride,request}){
+export default function TripSharing({ride,request,language}){
+  const t=x=>translate(language,x)
   const driver=ride.kind==="offer"?ride.mine:ride.joined
   const [phone,setPhone]=useState(false)
   const [attempt,recheck]=useState(0)
@@ -89,9 +91,20 @@ export default function TripSharing({ride,request}){
     else watch()
     return finish
   },[active,driver,end,id,request,start,routeConsent])
-  if(!enabled)return <div className="wf-share">
-    <small role="status">{enabled===null?"Checking live location availability…":"Live location is off. Use Trip chat or a pickup update to find each other."}</small>
-    {enabled===false&&<button type="button" className="outline" onClick={()=>{allow(null);recheck(n=>n+1)}}>Check location availability</button>}
+  function contact(event,target){
+    const node=event.currentTarget.closest('[role="dialog"]')?.querySelector(target)
+    if(!node)return
+    const action=node.querySelector("summary,button:not(:disabled),select")
+    if(node.tagName==="DETAILS")node.open=true
+    action?.focus({preventScroll:true})
+    node.scrollIntoView({block:"start"})
+  }
+  const inWindow=Date.now()>=start-900000&&Date.now()<end
+  if(!enabled)return <div className="wf-share wf-contact-options">
+    <small role="status">{t(enabled===null?"Checking live location availability…":"Live location is off.")}</small>
+    {enabled===false&&!ride.boardedAt&&Date.now()<end&&<button type="button" onClick={e=>contact(e,".wf-pickup")}>{t("Go to pickup updates")}</button>}
+    {enabled===false&&inWindow&&<button type="button" onClick={e=>contact(e,".wf-chat")}>{t("Open trip chat")}</button>}
+    {enabled===false&&<button type="button" className="outline" onClick={()=>{allow(null);recheck(n=>n+1)}}>{t("Check location availability")}</button>}
     {driver&&phone&&<PhoneControl request={request} id={id} disconnectOnly/>}
   </div>
   return <div className="wf-share">

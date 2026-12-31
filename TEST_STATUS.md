@@ -1,5 +1,59 @@
 # Architecture verification · 29 December 2026
 
+## Isolated hosted QA · 31 December 2026
+
+Hosted QA passed seven fixture checks. All 52 search requests succeeded in 13 rounds over 137 seconds. Browser p95 was 4084 ms and matching worker wall-time p95 was 232 ms. These cover a small fixture dataset and include different parts of the request path. The slower browser measurement merits investigation using a representative client network.
+
+## Recovery during scheduler outages · 31 December 2026
+
+A three-minute local D1 run with 36 synthetic accounts, three groups and 720 seeded rides completed 792 activity checks and 792 scoped searches. All 12 concurrent posts persisted once and replay preserved the board. Concurrent test suites shared this machine. These results establish local correctness only.
+
+## Physical alert verification · 31 December 2026
+
+A physical Android Chrome retest on the revised build confirmed receipt after closing. An earlier iPhone test also passed while closed. These are separate single-device checks of generic push delivery. They do not prove end-to-end matching or simultaneous delivery. Hosted cleanup still has no observed heartbeat. Tracking stays gated.
+
+## Closed-app alert diagnostics · 31 December 2026
+
+D1 tests cover pending, accepted, rejected, missing and expired test outcomes, fresh attempts and opt-out. The worker test checks the replacement tag, repeat alert request and fixed generic body. Physical delivery must be checked separately.
+
+## API response checks and delayed alert testing · 31 December 2026
+
+Local Node 24 verification passed with 297 tests, D1 scenarios, scale checks, build, restore and two scheduled cleanup runs. Chromium passed ride planning, mobile verification and community booking. Tests cover nested field rejection, delayed send and opt-out before dispatch. The architecture suite also checks the eight-option search limit. Browser push uses a simulation.
+
+## Typed board operations and active alert recovery · 31 December 2026
+
+295 local unit tests passed, including malformed request rejection before storage, denied quota before matching, architecture boundaries and theme token resolution. Local verification passed strict type checks, D1 upgrade and rollback, contention, concurrent match recovery, pending device retry, load, build, isolated restore and scheduled cleanup drills. Chromium passed planning, mobile sign-in and community booking, including both posting orders, offline replay, pickup, withdrawal and completion. A first integration run identified a missing quota dependency. The corrected gateway and matching interface passed the rerun.
+
+Two minutes of local D1 traffic with 36 synthetic accounts, three communities and 720 initial rides produced 540 successful searches and 540 successful activity reads. Search p95 was 174.93 ms and activity p95 was 95.29 ms. These are handler and response decoding measurements on a local fixture.
+
+## Booking and match delivery refactor · 30 December 2026
+
+292 unit tests passed locally. Domain tests exercise expired approval, overlapping and adjacent legs, withdrawal and HTTP version negotiation. Query plans verify indexed lookups of both immediate and recovery jobs. Local D1 fault injection interrupts acknowledgement, checks rollback of watch and device writes, then races two workers and observes one queued notification. Synthetic timing includes local database overhead and excludes real device transport.
+
+## Driver and passenger match alerts · 30 December 2026
+
+289 unit tests passed. route-alerts-d1 checks both posting orders, matching explicit watches, replay, coalescing, vehicle compatibility, reversal, membership removal, mute and payload-free pushes. ride-planner checks driver search watch creation and opening both notification types as read-only searches. Physical notification checks remain open.
+
+## Customer journey reliability · 30 December 2026
+
+289 unit tests passed. Synthetic two-user browser coverage includes identity-bound tab alerts after navigation, a reconnect read, suspended and failed approval checks, explicit retry, Profile dial link, absent voice and tracking capabilities, and recovery. Test notifications, location and calls use local fixtures.
+
+## P2 customer experience · 30 December 2026
+
+289 unit tests passed. Planner browser checks cover explicitly opening maps, returning focus, deferred tiles, stale card suppression during a delayed search and location failure. Community booking checks cover duration, editing without losing pickup, and a repeat search from Explore.
+
+## P1 customer usability · 30 December 2026
+
+289 unit tests passed including real stop name suggestions and the 24 character storage limit. Chromium checks exercise theme synchronization, keyboard focus, language switching, map failure recovery, the pending approval prompt and favourite route naming. Synthetic screenshots covered light and dark layouts from 320 to 1280 CSS pixels.
+
+## P0 booking usability · 30 December 2026
+
+P0 usability checks in ride-planner.browser cover 320×568, 360×640, 375×667, 844×390 and 390×844 in English, Tamil and Kannada. Synthetic Chromium at 320×568 places the search button bottom at 453 CSS pixels and the navigation top at 497. Journey tests cover translated pickup roles, signal wording and placeholders.
+
+## Customer interface · 30 December 2026
+
+UI regression coverage includes both themes, contrast of trip alert copy and route controls, checkbox dimensions, text inset and primary button visibility. Inspected synthetic layouts from 320 to 1280 CSS pixels. At 390 pixels wide the search button ends at 604 pixels instead of 852.
+
 ## Customer P2 · 30 December 2026
 
 P2 verification adds distinct-date recurrence, group isolation, role-separated expense totals, private favourite CRUD, rounded pins, feedback replacement and deletion, plus restore sanitization. Browser coverage includes theme switching and favourite reload and search. CI builds unsigned native companions. Physical checks remain separate.

@@ -1,45 +1,16 @@
+import {roadMatches,segment} from "./domain/matching.js"
+export {roadMatches,segment}
 import {comparePickup} from "./match-order.js"
 import {safetyAction,safetyOps,blocked,enforceReview} from "./trust.js"
-import {seatsLeft,allowedSeats,reserved} from "./capacity.js"
+import {seatsLeft,allowedSeats,allocate,reconcileSeats} from "./capacity.js"
 import {datesFor} from "./schedule.js"
-import {nearby,areaBand} from "./nearby.js"
+import {areaBand} from "./nearby.js"
 // The only ride projection for the HTTP API and the demo. Never spread a
 // stored ride into a search result, even if the UI doesn't display its fields.
 import {departure, groups, key, overlaps, stops, update, view} from './model.js'
 
 function requireThat(ok, message='Refresh your search. This match is unavailable.') {
   if (!ok) throw Error(message)
-}
-
-export const roadMatches=Symbol("roadMatches")
-function segment(r,q) {
-  if (!q || q.gid!==r.p.gid || q.kind!==r.kind || !q.gid)return
-  if(r.kind==="request"&&["Car","Bike"].includes(q.vehicle)&&r.vehicle!=="Either"&&r.vehicle!==q.vehicle)return
-  if(q.mode==="road"){
-    const fit=q[roadMatches]?.get(r.id)
-    if(!fit||!r.allowRouting||fit.revision!==(r.revision??0)||r.occupied?.length||departure(r)<=Date.now())return
-    return {i:0,j:1,start:r.start,end:r.end,date:r.date,time:r.time,durationMinutes:r.durationMinutes??60,roadExtra:fit.extra}
-  }
-  if(q.mode==="nearby")return nearby(r,q,Date.now(),departure(r))
-  if(q.via&&r.kind==="request"){
-    if(![q.from,q.via,q.to].every(x=>typeof x==="string"&&key(x)&&x.length<=50))return
-    const route=[q.from,q.via,q.to].map(key)
-    if(new Set(route).size!==3||route.indexOf(key(r.start))<0||route.indexOf(key(r.end))<=route.indexOf(key(r.start)))return
-    q={...q,from:r.start,to:r.end}
-  }
-  if(
-      ![q.from,q.to,q.date,q.time].every(x=>typeof x==='string'&&key(x)&&x.length<=50) ||
-      !/^\d{4}-\d\d-\d\d$/.test(q.date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(q.time)) return
-  const path=stops(r), names=path.map(key)
-  const i=names.indexOf(key(q.from)), j=names.indexOf(key(q.to))
-  if (i<0 || j<=i || !seatsLeft(r,i,j)) return
-  const times=[0,...(r.via?[r.viaMinutes]:[]),...(r.via2?[r.via2Minutes]:[]),r.durationMinutes??60]
-  if (!Number.isInteger(times[i]) || !Number.isInteger(times[j])) return
-  const pickup=departure(r)+times[i]*60000
-  const local=new Date(pickup+19800000).toISOString()
-  if (local.slice(0,10)!==q.date || !(Math.abs(pickup-departure(q))<=30*60000)) return
-  return {i,j,start:path[i],end:path[j],date:q.date,time:local.slice(11,16),
-    durationMinutes:times[j]-times[i]}
 }
 
 const alias=({gid,co,type})=>({gid,co,type,name:'Community member'})
@@ -172,10 +143,7 @@ export function privateUpdate(s,u,a,admin=false,safety=admin,identity) {
       // Passengers who have blocked each other cannot share an overlapping leg.
       requireThat(!s.rides.some(x=>x.parentRide===parent.id&&!x.archived&&x.status==="Confirmed"&&
         x.legs[0]<r.legs[1]&&r.legs[0]<x.legs[1]&&blocked(s,x.guest,r.guest)))
-      allowedSeats(r.seats??1,seatsLeft(parent,...r.legs))
-      run(a)
-      parent.occupied=[...(parent.occupied||[]),...reserved(r)]
-      parent.revision=(parent.revision||0)+1
+      allocate(parent,r,()=>run(a))
       return
     }
   }
@@ -187,25 +155,8 @@ export function privateUpdate(s,u,a,admin=false,safety=admin,identity) {
   if(a.op==="post"&&a.instant===true)s.rides[0].instant=true
   if (a.op==="post"&&a.foldingSpace===true)s.rides[0].foldingSpace=true
   if (a.op==="post"&&a.allowNearby===true)s.rides[0].allowNearby=true
-  if (release) {
-    const parent=s.rides.find(x=>x.id===r.parentRide)
-    if (parent) {
-      parent.occupied=s.rides.filter(x=>x.parentRide===parent.id&&!x.archived&&x.status==="Confirmed").flatMap(reserved)
-      parent.revision++
-    }
-  }
-  if (!['post','leave','cancel'].includes(a.op)) {
-    // Membership changes may withdraw a passenger via reconcile().
-    const booked=new Map()
-    for(const x of s.rides)if(x.parentRide&&!x.archived&&x.status==='Confirmed'){
-      if(!booked.has(x.parentRide))booked.set(x.parentRide,[])
-      booked.get(x.parentRide).push(...reserved(x))
-    }
-    for(const x of s.rides)if(x.occupied&&x.occupied.length!==(booked.get(x.id)?.length||0)){
-      x.occupied=booked.get(x.id)||[]
-      x.revision++
-    }
-  }
+  if(release)reconcileSeats(s.rides,r.parentRide)
+  else if(!['post','leave','cancel'].includes(a.op))reconcileSeats(s.rides)
   if (a.op==='cancel'&&r&&!r.parentRide) {
     for (const child of s.rides.filter(x=>x.parentRide===r.id&&!x.archived&&x.status==='Pending')) {
       run({op:'cancel',id:child.id,revision:child.revision})

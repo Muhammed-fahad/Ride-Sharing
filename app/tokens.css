@@ -1,0 +1,30 @@
+/* Shared dimensions for search, booking, account and safety controls. */
+:root {
+  --wf-space-xs:4px; --wf-space-sm:6px; --wf-space-md:8px; --wf-gap:10px; --wf-space-lg:12px; --wf-space-xl:16px;
+  --wf-small:13px; --wf-caption:14px; --wf-label:15px; --wf-body-size:16px;
+  --wf-radius-xs:10px; --wf-radius-sm:12px; --wf-radius-md:14px; --wf-radius-lg:16px; --wf-radius-xl:20px; --wf-pill:24px;
+  --wf-touch:44px; --wf-touch-md:46px; --wf-touch-lg:48px;
+}
+/* Pair surfaces with readable foregrounds. Map tiles and illustrations keep their own palettes. */
+body {
+  --wf-selected:#13355b;
+  --canvas:#f3f6fa; --panel:#fff; --well:#f0f4f8;
+  --ink:#152539; --sub:#475d73; --line:#dce4ed; --edge:#abbcce;
+  --link:#164fbb; --link-soft:#e4eeff; --action:#165bce;
+  --ok:#09604c; --ok-soft:#def5ec;
+  --warn:#814409; --warn-soft:#fff0d6;
+  --danger:#aa2539; --danger-soft:#ffeaed;
+  --blue:var(--link); --focus:#1662ce;
+  --sky:linear-gradient(155deg,#e9f5ff,#cde7f4);
+  background:var(--canvas);line-height:1.5;
+}
+html[data-theme=dark]{color-scheme:dark;background:#0d141e}
+html[data-theme=dark] body {
+  --canvas:#0d141e; --panel:#172230; --well:#202f41;
+  --ink:#f3f7fe; --sub:#b8c8db; --line:#334458; --edge:#627993;
+  --link:#a4cbff; --link-soft:#203b5b; --action:#2462d1;
+  --ok:#8ae3c6; --ok-soft:#143e39;
+  --warn:#ffd48c; --warn-soft:#47321d;
+  --danger:#ffabb6; --danger-soft:#492533;
+  --focus:#88c5ff; --sky:linear-gradient(155deg,#1d344d,#19384a 72%,#1b4958);
+}

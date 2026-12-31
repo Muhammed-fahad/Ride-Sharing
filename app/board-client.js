@@ -1,3 +1,4 @@
+import {versionHeader,boardVersion} from "./domain/contract.ts"
 import {progressOps} from "./trip-progress.js"
 import {markBooking,dismissBooking,pendingBookings} from "./recovery.js"
 // Keep only an opaque key and a digest in tab storage. Never queue a write
@@ -21,7 +22,7 @@ async function intent(body, persist) {
 
 export async function sendBoard(action, request = fetch) {
   const body = JSON.stringify(action)
-  const headers = { "Content-Type": "application/json", "x-wayfolk": "1" }
+  const headers = { "Content-Type": "application/json", "x-wayfolk": "1", [versionHeader]:boardVersion }
   // Keep even the digest of pickup codes and nearby areas out of tab storage.
   const write = action.op !== "read" && await intent(body, action.op !== "board" && action.query?.mode !== "nearby")
   if (write) headers["Idempotency-Key"] = write.key

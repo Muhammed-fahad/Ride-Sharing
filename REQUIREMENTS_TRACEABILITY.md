@@ -1,5 +1,108 @@
 # Wayfolk acceptance matrix
 
+## Isolated hosted QA · 31 December 2026
+
+Private hosted QA checked driver and passenger matches in both orders with one simulated alert per match, cross-community exclusion, four parallel posts with idempotent replay, and a contested seat. See tests/hosted-qa for the reproducible suite. Automatic cleanup remains unverified and independent of these checks.
+
+## Recovery during scheduler outages · 31 December 2026
+
+tests/route-alerts-d1.mjs covers driver-first and passenger-first posts through the actual worker notification handler with simulated providers. It also covers revoked consent, stale job recovery, competing drains, a 16-device queue, a temporary outage and provider backoff. tests/scheduled-drill.mjs checks that foreground recovery expires stale pushes and match receipts without advancing the independent clock. tests/scale.mjs supports customer-facing burst and sustained load modes.
+
+## Physical alert verification · 31 December 2026
+
+A physical Android Chrome retest on the revised build confirmed receipt after closing. An earlier iPhone test also passed while closed. These are separate single-device checks of generic push delivery. They do not prove end-to-end matching or simultaneous delivery. Hosted cleanup still has no observed heartbeat. Tracking stays gated.
+
+## Closed-app alert diagnostics · 31 December 2026
+
+Closed-app delivery diagnostics are covered by tests/privacy-d1.mjs and tests/push.test.mjs. Device confirmation remains required after changes to notification behavior.
+
+## API response checks and delayed alert testing · 31 December 2026
+
+Strict domain and provider checks run through tsconfig.domain.json. tests/architecture.test.mjs covers malformed responses and nested disclosure. tests/privacy-d1.mjs checks delayed test dispatch and cancellation. tests/community-booking.browser.mjs checks the test controls. tests/scheduled-drill.mjs verifies local cleanup only. Hosted timing and physical notification receipt remain separate checks.
+
+## Typed board operations and active alert recovery · 31 December 2026
+
+| Area | Evidence | Scope |
+| --- | --- | --- |
+| Typed booking and persistence | Strict domain configuration, booking and D1 suites | Command, query, match, seat and progress paths. Legacy feature modules remain |
+| Request and response validation | 42 board operations and four read envelopes, architecture tests | Optional and nested details still checked by features |
+| Discovery and composition | Five components, two state hooks and three browser suites | Page coordination retained |
+| Design system | Shared sizing and light and dark palette, token tests, planner widths and contrast | Existing visual treatments preserved |
+| Active retry | D1 rollback, two workers, pending push retry and consent | Unattended host and device receipt require evidence |
+| Reliability | Two-minute local workload with 1,080 successful measured reads | Hosted pilot still open |
+
+## Booking and match delivery refactor · 30 December 2026
+
+| Low-level design area | Change and evidence | Remaining work |
+| --- | --- | --- |
+| UI isolation and design tokens | Four page extractions and shared sizing and selection tokens. Ride planner browser coverage | Split search and compose state, extend token coverage |
+| Lifecycle and concurrency | Typed hold, confirm, release and centralized occupancy. Architecture, segment and D1 conflict suites | Migrate remaining progress and cancellation policies |
+| Reliable alerts | Guarded post job and atomic watch, push and acknowledgement. D1 rollback and worker race | Hosted heartbeat and two-device proof |
+| Matching and data access | Road, nearby and scheduled dispatch. Existing primary key verified by query plans | Measure backlog and contention before adding storage |
+| Contracts | Strict TypeScript check for new domain files, delivery interfaces and v1 negotiation | Expand typed adapters and per-operation schemas |
+| Reliability | Architecture guard, local load test and fault injection | Measure hosted targets and exercise recovery under sustained traffic |
+
+## Driver and passenger match alerts · 30 December 2026
+
+| Journey | Behavior | Checks |
+| --- | --- | --- |
+| Passenger posts after driver | Compatible open offer receives a request alert | route-alerts-d1 and ride-planner |
+| Driver posts after passenger | Compatible request receives an offer alert | route-alerts-d1 and ride-planner |
+| Search without posting | One optional direction-specific alert, replace or stop | route-alerts-d1 and ride-planner |
+| Privacy and consent | Same community, generic push, category mute and quiet hours | Local D1 and push tests. Physical delivery pending |
+
+## Customer journey reliability · 30 December 2026
+
+| Customer risk | Safeguard | Evidence and remaining checks |
+| --- | --- | --- |
+| Stale approval or boarding | Lock on interruption and recheck on return | community-booking browser simulates suspension, 503 and retry |
+| Lost alerts | Opt-in follows the tab across screens and checks on reconnect | Synthetic hidden notification has generic text. Physical closed-app delivery pending |
+| No live GPS or call | Pickup update and trip chat links, call fallback | Simulated outage and recheck. Scheduled cleanup and live relay still required |
+| Emergency without booking | Profile dial link and optional local coordinates | Browser checks the link without placing a call. No monitored dispatch |
+| Money or duplicate booking | Preserve sandbox and check existing booking receipts | Synthetic lost response and single pending booking. No live settlement |
+
+## P2 customer experience · 30 December 2026
+
+| P2 opportunity | Customer change | Evidence |
+| --- | --- | --- |
+| Map-first booking | Map above search after explicit tap, optional manual entry | ride-planner browser |
+| Type, icon size and spacing | Shared control sizes, card padding and type scale | Light and dark responsive review |
+| Ride comparison | Consistent price, duration, stop times and trust footer | community-booking browser |
+| Transitions | Short reveal with reduced motion and data saver handling | theme.css and browser review |
+| Loading placeholders | Decorative placeholders with one status message and no stale cards | Delayed request in ride-planner |
+| Personal home | Last completed trip in selected community, subject to preference | community-booking browser |
+| One-handed use | Review stops and Edit search after content, both return focus to search | Both browsers, physical checks pending |
+
+## P1 customer usability · 30 December 2026
+
+| P1 issue | Change | Verification |
+| --- | --- | --- |
+| 1–2 Theme and language | Shared theme picker and language in Profile | ride-planner browser |
+| 3–4 Scroll and duplicate map actions | Adjacent shortcuts and a single map entry with explicit tile loading | ride-planner browser, responsive review |
+| 5–6 Explanations and button hierarchy | Expandable matching help and quieter secondary controls | Contrast checks and visual review |
+| 7 Profile organization | Account, preferences and links to notifications and safety | ride-planner focus checks |
+| 8 Empty screen | Compact My rides with Explore action, suppressed on errors or offline in live mode | ride-planner browser and visual review |
+| 9 Approval clarity | Timer, deadline and role-specific guidance before trip details | community-booking browser |
+| 10 Favourite names | Both actual stops with an optional custom label | journey unit tests and community-booking browser |
+
+## P0 booking usability · 30 December 2026
+
+| Customer issue | Change | Verification |
+| --- | --- | --- |
+| Search covered by navigation | Compact and landscape layouts with an unobstructed search action | ride-planner.browser checks geometry and hit testing |
+| Too many choices | Time shortcuts, saved stops, drafts and repeats below the form | ride-planner and community-booking browsers |
+| No matches | One primary next step with automatic alternate rides and expandable time and alert options | Both browser journeys, including filters and spelling recovery |
+| Pickup confusion | Driver shows a code in person. Passenger enters it after boarding. Sign-in codes stay private | journey.test and community-booking browser |
+| Booking language | Tamil and Kannada search, cost, approval, pickup and cancellation text | journey.test, mobile and ride-planner browser. Physical and linguistic review still needed |
+
+## Customer interface · 30 December 2026
+
+| Customer UI | Implementation | Evidence |
+| --- | --- | --- |
+| Route field spacing and discoverability | Unified stop surfaces, earlier primary action, separate map and saved controls | ride-planner.browser and synthetic mobile layouts |
+| Notification readability | Paired surfaces and text, compact native checkboxes, separated alert controls | community-booking.browser and visual-checks |
+| Shared navigation and forms | Component color roles across both themes | Chromium review of Directory, Drive and Profile. Physical sign-off outstanding |
+
 ## Customer P2 · 30 December 2026
 
 | P2 | Change and coverage | Remaining validation |

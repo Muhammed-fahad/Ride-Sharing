@@ -20,6 +20,8 @@ export async function expireOnAccess(db,now=Date.now()){
     WHERE json_extract(payload,'$.until')<=?1 RETURNING id`).bind(now).first()
   if(!claimed)return false
   await db.batch([
+    db.prepare("DELETE FROM community_records WHERE id GLOB 'receipt/match-*' AND json_extract(payload,'$.until')<=?").bind(now),
+    db.prepare("UPDATE trip_push SET pending=0,retry=0 WHERE pending>0 AND pending<=?").bind(now-300000),
     db.prepare("DELETE FROM trip_fix WHERE expires<=?").bind(now),
     db.prepare("DELETE FROM trip_call WHERE expires<=?").bind(now),
     db.prepare("DELETE FROM search_draft WHERE expires<=?").bind(now),

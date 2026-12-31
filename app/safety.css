@@ -1,8 +1,8 @@
-.wf-safety{margin:14px 0;padding:14px 16px;background:#f5f8fb;border:1px solid #dbe4ec;border-radius:16px;color:#172b41;line-height:1.5;overflow-wrap:anywhere;font-size:14px}
+.wf-safety{margin:14px 0;padding:14px 16px;background:var(--well);border:1px solid var(--line);border-radius:var(--wf-radius-lg);color:var(--ink);line-height:1.5;overflow-wrap:anywhere;font-size:var(--wf-caption)}
 .wf-safety summary{cursor:pointer;font-weight:650;padding:9px 0}
-.wf-safety form,.wf-safety label,.wf-safety div{display:grid;gap:10px;min-width:0;margin:10px 0}
+.wf-safety form,.wf-safety label,.wf-safety div{display:grid;gap:var(--wf-gap);min-width:0;margin:10px 0}
 .wf-safety label:has([type=checkbox]){display:flex;align-items:center}
 .wf-safety input[type=checkbox]{width:18px;height:18px;flex:none}
-.wf-safety select,.wf-safety input:not([type=checkbox]){width:100%;min-width:0;font-size:16px;background:white;color:inherit;border:1px solid #bacad8;border-radius:10px;padding:10px}
-.wf-safety a{display:block;font-weight:700;color:#a31628;padding:10px 0}
-.wf-safety code{display:block;font-size:15px}
+.wf-safety select,.wf-safety input:not([type=checkbox]){width:100%;min-width:0;font-size:var(--wf-body-size);background:var(--panel);color:inherit;border:1px solid var(--edge);border-radius:var(--wf-radius-xs);padding:10px}
+.wf-safety a{display:block;font-weight:700;color:var(--danger);padding:10px 0}
+.wf-safety code{display:block;font-size:var(--wf-label)}

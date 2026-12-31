@@ -1,3 +1,6 @@
+import {validSettlement} from "../../domain/responses.ts"
+import {versionedBoard} from "../../domain/contract.ts"
+import {recoverMatches} from "./route-alerts.js"
 import {afterCommit} from "../background.js"
 import {cleanupReady,expireOnAccess} from "../maps/cleanup.js"
 import {waitForTrip,tripStream} from "./watch.js"
@@ -13,7 +16,8 @@ import { getChatGPTUser } from "../../chatgpt-auth";
 import { env } from "cloudflare:workers";
 import { serveBoard,allowSearch } from "./store.js";
 export async function POST(req) {
-  return observe("board", span => serve(req,span));
+  return versionedBoard(req,()=>observe("board",span=>serve(req,span)))
+
 }
 
 async function serve(req,span) {
@@ -47,6 +51,7 @@ async function serve(req,span) {
       if(!await allowSearch(env.DB,user.userId,"settlement"))
         return new Response(null,{status:429,headers:{"Retry-After":"60"}})
       const result=await span("board",()=>settle(env,user.userId,input))
+      if(result&&!validSettlement(result))return new Response(null,{status:500})
       return Response.json(result||{},{status:result?200:403,headers:{"X-Wayfolk-Viewer":viewer,"Cache-Control":"private, no-store"}})
     }catch{return new Response(null,{status:503})}
   }
@@ -61,8 +66,13 @@ async function serve(req,span) {
     "352b3dbbd2f7c710705cde95003d9c9b21adf40ffb4e98b1c2f7f7bdade70902";
   const response=await span("board",()=>serveBoard(req, env.DB, user, admin, admin || canReview(user.userId, env.WAYFOLK_REVIEWER_IDS),
     env.WAYFOLK_GEOAPIFY_KEY?job=>provider(job,env.WAYFOLK_GEOAPIFY_KEY):undefined,pushConfig(env),env.WAYFOLK_WORK_DOMAINS,span));
-  if(response.ok&&viewer&&!previous)await afterCommit(async()=>{
-    if(!await cleanupReady(env.DB))await expireOnAccess(env.DB)
+  if(response.ok&&viewer)await afterCommit(async()=>{
+    // A cleanup fault must not block delivery. Both paths have D1 leases.
+    const stale=!await cleanupReady(env.DB)
+    if(!previous||stale)await Promise.all([
+      stale?expireOnAccess(env.DB):null,
+      recoverMatches(env.DB,pushConfig(env))
+    ])
   })
   if(viewer&&response.ok)response.headers.set("X-Wayfolk-Viewer",viewer)
   return response

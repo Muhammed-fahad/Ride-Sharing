@@ -1,5 +1,53 @@
 # Backend dependency map
 
+## Isolated hosted QA · 31 December 2026
+
+tests/hosted-qa/checks.mjs exercises the board, matching and notification adapters. local.mjs runs the same sequence on Miniflare. The files in tests/hosted-qa/site belong exclusively to the private QA deployment. The main application does not expose the test endpoint.
+
+## Recovery during scheduler outages · 31 December 2026
+
+Verified board requests invoke recoverMatches on session start and during a stale cleanup heartbeat. Match recovery and expiry run independently. route-alerts.js reloads stale jobs through pendingMatches. push.ts uses the request-scoped background context and D1 claims. The scheduled worker and verified sessions share the durable queue.
+
+## Closed-app alert diagnostics · 31 December 2026
+
+push.ts adds an optional test result to pushStatus. responses.ts checks its enum and start time. DeviceControls displays it on re-entry. trip-worker.js asks the OS to notify again when replacing the same tag.
+
+## API response checks and delayed alert testing · 31 December 2026
+
+Existing JavaScript import paths re-export directory, trust, incident and provider TypeScript implementations. app/domain/community.ts provides shared records. operations.ts exposes the board validator from responses.ts. DeviceControls sends an optional delayed flag to the maps handler. The push adapter uses the existing post-response execution context and verification store.
+
+## Typed board operations and active alert recovery · 31 December 2026
+
+The board entry point type-checks its injected dependencies against the command, query and matching signatures. The D1 adapter calls d1-snapshot, d1-concurrency and d1-matches. Domain booking, progress, seats, segments and operations modules do not call storage or network providers. The route status endpoint calls recoverMatches after authorization and quota checks. The interaction tests use synthetic D1 and browser accounts.
+
+## Booking and match delivery refactor · 30 December 2026
+
+page.jsx composes AppNavigation, RideDetails, useTripSync and demo-board. model.js calls domain/booking.ts. private-board.js delegates to capacity.js and re-exports domain/matching.js for existing callers. execute.js passes new posts to repository.js and match-jobs.js. route-alerts.js supplies persistence and push adapters to domain/delivery.ts. The worker and verified session entry point share the same retry path. Board session, client and HTTP handler share domain/contract.ts.
+
+## Driver and passenger match alerts · 30 December 2026
+
+executeBoard calls notifyRoutes after a new post commits. route-alerts.js and private-board.js share the scheduled segment check. Verified routeStatus with posts enabled feeds usePostMatches. My rides and saved watches call reviewRoute with the appropriate search kind. The existing service worker opens My rides.
+
+## Customer journey reliability · 30 December 2026
+
+page.jsx manages booking freshness and invokes useTabAlerts from TripAlerts. TripHelp in Safety supports either a loaded booking or Profile. TripSharing links to the mounted pickup and chat controls. TripVoice offers a message fallback. The existing board, chat, verification and map capability checks remain authoritative.
+
+## P2 customer experience · 30 December 2026
+
+page.jsx owns map visibility, focus restoration, loading and the return search. StreetMap.jsx defers tiles in Data saver and uses a single set of address controls on Explore. Premium.jsx and journey.js provide the preference label. MatchCard.jsx consumes the projected leg. theme.css defines spacing, type, transitions and reduced motion.
+
+## P1 customer usability · 30 December 2026
+
+page.jsx uses ThemePicker from Premium, LanguagePicker and focus targets in TripAlerts and Safety. StreetMap uses journey translations. Favourites derives the editable name suggestion from commute.routeLabel. The server continues to enforce the saved name limit and approval deadline.
+
+## P0 booking usability · 30 December 2026
+
+Explore and Availability share the time controls. BookingHeader, JourneySummary, MatchCard, MyTrips, PickupUpdates and EndBooking consume journey translations. The trip progress model still determines who shows and enters the code.
+
+## Customer interface · 30 December 2026
+
+layout.tsx loads theme.css after component styles. Premium sets data-theme on the root. TripAlerts groups push and background controls separately. Shared contrast assertions live in tests/visual-checks.mjs.
+
 ## Customer P2 · 30 December 2026
 
 Premium.jsx consumes commute.js, journey.js and the session-bound maps client. Maps personal operations use migration 0017, existing membership predicates and mobile verification. Repository removes favourites on membership loss and both personal tables on account erasure. Restore drills strip both tables. Native shortcuts use the existing My rides URL fragment.

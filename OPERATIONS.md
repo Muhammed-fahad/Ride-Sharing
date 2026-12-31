@@ -1,5 +1,33 @@
 # Wayfolk development incident guide
 
+## Isolated hosted QA · 31 December 2026
+
+Review the isolated dashboard and compare the scheduled cleanup field with independent hosted records. A passed ride suite cannot override a missing heartbeat. Compare browser response time against worker wall time before tuning queries. The one-time suite persists its result and the bounded search test runs against time-limited fixtures.
+
+## Recovery during scheduler outages · 31 December 2026
+
+Use WAYFOLK_PROJECTED_BURST=1 node tests/scale.mjs for a local burst through serveBoard and WAYFOLK_SOAK_MINUTES=3 node tests/scale.mjs for sustained search and activity checks. Avoid overlapping runs for latency comparisons. During a scheduler outage, verified board requests can flush eligible pending notifications. Foreground cleanup never enables tracking. Investigate a missing heartbeat through the hosting provider.
+
+## Closed-app alert diagnostics · 31 December 2026
+
+On reopening within ten minutes, My rides can show the delayed test result. If accepted but unseen, check the site's notification permission and the phone's notification settings. If no result was recorded after a minute, compare with an immediate test. One active device per account. No endpoint or personal details are shown.
+
+## API response checks and delayed alert testing · 31 December 2026
+
+In My rides enable alerts on the intended device. Select Test after closing and close the app as soon as the prompt appears. Check the notification centre after 30 seconds. Allow a minute between tests. The server waits 15 seconds and rechecks the active endpoint and verification before sending. A scheduled response confirms only that the test was queued. Enabling a different device replaces the first one.
+
+## Typed board operations and active alert recovery · 31 December 2026
+
+Run WAYFOLK_SOAK_MINUTES=2 node tests/scale.mjs on Node 24 to exercise extended local traffic. The duration accepts 1 to 30 whole minutes. Each round issues 36 searches and 36 activity checks across rotating accounts, with a minimum eight seconds between round starts. Compare successful counts, p50 and p95 separately. An activity check reads event IDs and does not measure push delivery. Record hosted user journey timings independently.
+
+For delayed alerts, inspect scheduler health and watch for deferred job warnings. Active clients can now retry delivery via their normal authorized match refresh. The recovery lease lasts 15 seconds. Existing device retries use a separate lease. A successful retry during an active session says nothing about the host timer. Keep location sharing gated by the independent cleanup heartbeat.
+
+## Booking and match delivery refactor · 30 December 2026
+
+Over a 28-day pilot window, at least 99% of committed match jobs should finish evaluation within 60 seconds. Count expired or lost jobs as failures. Count evaluation separately from push acceptance and phone display. This target needs hosted instrumentation before it can be reported. Continue using the existing discovery and booking objectives.
+
+To diagnose delays, count live and expired receipt/match- rows without selecting identifiers or payloads. For live jobs, age in milliseconds is 300000 plus the current timestamp minus the expiry. Investigate oldest age above 60 seconds and any expiry. Check the cleanup heartbeat, board contention and generic deferred warnings, then device leases. Avoid replaying the ride command. A successful local scheduler drill does not establish hosted scheduler health.
+
 This guide describes local drills. No paging service, staffing commitment or customer SLA is implied. Before a pilot, assign a primary and backup responder, agree on service objectives and run a witnessed handover and recovery exercise.
 
 ## Observe

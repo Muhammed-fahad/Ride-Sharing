@@ -1,6 +1,6 @@
 .journey-summary {
   border: 1px solid #dbe4f0;
-  border-radius: 16px;
+  border-radius:var(--wf-radius-lg);
   background: #f7faff;
   color: #162d47;
   padding: 16px;
@@ -17,7 +17,7 @@
   gap: 4px 12px;
   font-size: .95rem;
 }
-.journey-summary-title span {color: #174da4; font-weight: 600}
+.journey-summary-title span {color: var(--link); font-weight: 600}
 .journey-summary-stops {margin: 14px 0 8px}
 .journey-summary-stops div {position: relative; padding-left: 22px}
 .journey-summary-stops div:first-child {padding-bottom: 12px}

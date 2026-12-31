@@ -1,5 +1,79 @@
 # Wayfolk architecture · Dev
 
+## Isolated hosted QA · 31 December 2026
+
+The QA dashboard calls a fixed set of checks against an isolated QA_DB. The checks call serveBoard after the identity boundary with synthetic principals. A mock push transport counts generic alerts. Results and step leases are isolated from the application database.
+
+## Recovery during scheduler outages · 31 December 2026
+
+The matching job is committed with the post. If its board snapshot is superseded, the handler reloads the pending job and recomputes eligibility once. A stale or completed job cannot claim a second notification. Device sends lease rows before network access and conditionally settle by account, endpoint, pending time and lease. Only a request with background lifetime may initiate a short retry for an explicit server error. The second pass rechecks expiry, opt-out and quiet hours. A provider timeout leaves the full lease in place. Provider acceptance followed by a lost acknowledgement can still yield duplicate delivery.
+
+## Closed-app alert diagnostics · 31 December 2026
+
+Tests reuse the per-account cooldown receipt. A delayed test stores an endpoint digest and attempt time. The result update checks the start time to prevent an earlier response overwriting the next probe. Reads require the active endpoint and a matching digest. The result expires from view after ten minutes and a new test supersedes it.
+
+## API response checks and delayed alert testing · 31 December 2026
+
+The board projection still determines viewer access. The response validators in app/domain/responses.ts check allowed keys, field types, coordinates, selected bounds and pickup-code visibility before successful responses are serialized. Search can return three pickup suggestions, two time shifts and three weekly dates. Map, tracker, mobile and settlement responses have separate checks. An invalid result fails closed. These checks do not establish business authorization.
+
+## Typed board operations and active alert recovery · 31 December 2026
+
+### Board boundary
+
+The v1 gateway applies the existing user, request size and session controls. operations.ts describes required input fields. Unrecognized operations, wrong field types and contradictory read modes return 400 before routing or persistence. Optional fields remain subject to feature rules. Read results are checked as activity IDs, alternative routes, a booking receipt plus board, or a board. Mutations return the current viewer projection. The response guard checks the envelope. Field-level disclosure remains the responsibility of privateBoard.
+
+### Dependency direction
+
+store.js binds a viewer to BoardReader and BookingRepository and supplies quota and post-commit functions. prepare.ts checks the quota before invoking the routing provider. query.ts handles reads and command.ts orchestrates writes. The D1 adapter owns snapshot loading, author and ride concurrency checks, receipts, guarded writes and the optional fresh view. The caller cannot pass another viewer into individual repository operations. The existing JavaScript export paths remain available to old consumers.
+
+seats.ts manages half-open leg capacity and occupancy. progress.ts validates trip participants, revision, driver role and time before applying arrival, pickup, missed pickup or completion. Failed code attempts advance the revision without a boarding notice. The model still owns coordinating notifications and other board policies.
+
+### UI and delivery
+
+Search state belongs to useRideSearch and creation state to useRideDraft. The page still coordinates navigation, session and cross-feature changes. SearchHeading, SearchForm, SearchFilters, SearchShortcuts and RideResults render the discovery journey. Shared palette, sizes and corner radii live in tokens.css.
+
+An authorized match refresh schedules a background check for live jobs or retryable pending device deliveries. A conditional 15-second lease reduces duplicate scans. Existing job and push guards remain authoritative. No additional client timer is required and this work never updates the scheduled cleanup heartbeat.
+
+## Booking and match delivery refactor · 30 December 2026
+
+### Booking and seat ownership
+
+The private board validates membership, eligibility, schedule, actor and conflicts. The booking module owns holds, confirmation and release. The capacity module checks overlapping half-open legs before confirmation, then applies occupancy only if confirmation succeeds. The write batch guards the board version, idempotency receipt and deadline. For a recurring post the earliest departure bounds the whole transaction. Trip progress, eligibility and overlapping post cancellation remain in their existing modules.
+
+### Matching and delivery
+
+A successful hosted post writes one receipt/match- key per newly created ride in its guarded transaction. The key contains the opaque ride ID. The payload contains only a five-minute expiry. The existing primary key supports immediate and prefix reads. No new schema, credentials or provider are required.
+
+The post callback processes those jobs. Scheduled maintenance and verified session startup can retry the oldest eight. Each worker loads the job, ride and board head together. The normal scoped projection computes eligible opposite posts. A single batch fences watch updates, pending device flags and acknowledgement against the same head, live job and expiry. A changed head leaves work for retry. A concurrent winner removes the job and a failed batch rolls back all three writes. Existing device leases handle the separate provider call. A crash at the provider boundary can still produce duplicate device delivery. The board remains authoritative.
+
+### Compatibility
+
+X-Wayfolk-API-Version defaults to 1. Unsupported versions return HTTP 400 and UNSUPPORTED_VERSION before dispatch. Version 1 preserves session checks, request limits, existing responses and idempotency. Keep the default while older clients remain in use.
+
+## Driver and passenger match alerts · 30 December 2026
+
+A committed post checks saved route fingerprints by listing kind and eligible opposite posts from a scoped board read. Both sources feed one generic push per recipient through the existing opt-in category and quiet hours. Match cards are recomputed from current authorized listings. Device notifications carry no ride details. No additional stored route history or schema change.
+
+## Customer journey reliability · 30 December 2026
+
+A background or offline transition invalidates reads started before the interruption. A fresh read clears the action lock. Page restoration and network recovery request authoritative state, never a replay of a booking write. Activity-only alerts are bound to the in-memory board session and carry no trip details. Browser location still stops when hidden. Neither scheduled cleanup nor payment controls changed.
+
+## P2 customer experience · 30 December 2026
+
+Map selection reuses PlaceSearch, the existing coarse pins and the same search form. GPS remains a separate action. The loading state suppresses old match cards. The personal shortcut reads existing account and community scoped history. No new persistence, network services, booking writes or ranking changes.
+
+## P1 customer usability · 30 December 2026
+
+Header and Profile share usePreferences. A settings link dismisses the sheet and navigates to the existing screen before focusing the destination. The alerts and safety controls retain their existing state owners. PlaceSearch starts with the map closed. The countdown uses the existing booking deadline. No schema, permission or service changes.
+
+## P0 booking usability · 30 December 2026
+
+The optional shortcuts panel keeps the existing form state and account-bound components mounted. Availability still checks alternatives on an empty result. The expandable time and alert controls require explicit actions. Localized display strings leave place names, option values, signal messages on the wire and booking authorization unchanged.
+
+## Customer interface · 30 December 2026
+
+Customer surfaces use paired text and background variables for light and dark themes. Native form controls inherit the active color scheme. Map imagery keeps its source palette.
+
 ## Customer P2 · 30 December 2026
 
 The client derives one recurring passenger route per selected community from available completed segments on distinct days during the past eight weeks. A suggestion uses an hour bucket and never writes a booking. Authenticated maps operations store up to three explicitly named routes with rounded stop pins per member and community. Feedback keeps the latest score and topic per verified account. Device appearance preferences contain no routes or identity. Monthly summaries use the current authorized board in memory.

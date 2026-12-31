@@ -1,5 +1,9 @@
 # Backend dependency map
 
+## Closed-app alert diagnostics · 31 December 2026
+
+push.ts adds an optional test result to pushStatus. responses.ts checks its enum and start time. DeviceControls displays it on re-entry. trip-worker.js asks the OS to notify again when replacing the same tag.
+
 ## API response checks and delayed alert testing · 31 December 2026
 
 Existing JavaScript import paths re-export directory, trust, incident and provider TypeScript implementations. app/domain/community.ts provides shared records. operations.ts exposes the board validator from responses.ts. DeviceControls sends an optional delayed flag to the maps handler. The push adapter uses the existing post-response execution context and verification store.

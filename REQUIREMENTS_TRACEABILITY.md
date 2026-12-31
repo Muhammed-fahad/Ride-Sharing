@@ -1,5 +1,9 @@
 # Wayfolk acceptance matrix
 
+## Closed-app alert diagnostics · 31 December 2026
+
+Closed-app delivery diagnostics are covered by tests/privacy-d1.mjs and tests/push.test.mjs. Device confirmation remains required after changes to notification behavior.
+
 ## API response checks and delayed alert testing · 31 December 2026
 
 Strict domain and provider checks run through tsconfig.domain.json. tests/architecture.test.mjs covers malformed responses and nested disclosure. tests/privacy-d1.mjs checks delayed test dispatch and cancellation. tests/community-booking.browser.mjs checks the test controls. tests/scheduled-drill.mjs verifies local cleanup only. Hosted timing and physical notification receipt remain separate checks.

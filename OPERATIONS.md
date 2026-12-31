@@ -1,5 +1,9 @@
 # Wayfolk development incident guide
 
+## Closed-app alert diagnostics · 31 December 2026
+
+On reopening within ten minutes, My rides can show the delayed test result. If accepted but unseen, check the site's notification permission and the phone's notification settings. If no result was recorded after a minute, compare with an immediate test. One active device per account. No endpoint or personal details are shown.
+
 ## API response checks and delayed alert testing · 31 December 2026
 
 In My rides enable alerts on the intended device. Select Test after closing and close the app as soon as the prompt appears. Check the notification centre after 30 seconds. Allow a minute between tests. The server waits 15 seconds and rechecks the active endpoint and verification before sending. A scheduled response confirms only that the test was queued. Enabling a different device replaces the first one.

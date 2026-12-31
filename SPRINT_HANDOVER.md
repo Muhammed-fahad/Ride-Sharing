@@ -1,5 +1,9 @@
 # Engineering handover
 
+## Closed-app alert diagnostics · 31 December 2026
+
+Retest after closing all older tabs so the revised service worker can activate. Check the notification shade after 30 seconds and reopen My rides for the service result. Only a received notification while closed qualifies as a pass.
+
 ## API response checks and delayed alert testing · 31 December 2026
 
 Check the hosted cleanup heartbeat across multiple one-minute intervals without a foreground request. Keep tracking gated until independent ticks are observed. Run the delayed test on each physical platform separately. Record whether each alert arrived after closing. No new service, secrets or database migration required.

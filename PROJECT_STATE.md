@@ -1,5 +1,9 @@
 # Wayfolk · 29 December 2026
 
+## Closed-app alert diagnostics · 31 December 2026
+
+Repeated closed-app updates can alert again under device settings. My rides shows the latest delayed test outcome on the device that requested it. Android closed-app delivery remains unconfirmed after a missed test.
+
 ## API response checks and delayed alert testing · 31 December 2026
 
 Community directory, trust, incident handling, maps, voice, verification, push and sandbox settlement now use strict TypeScript modules. API responses have nested field checks. My rides offers an optional delayed alert test. Hosted cleanup and physical delivery require independent evidence.

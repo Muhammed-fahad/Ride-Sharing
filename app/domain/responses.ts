@@ -78,7 +78,8 @@ const feedback=shape({score:int,topic:text})
 const alerts=shape({active:bool},{until:int,gone:bool,match:shape({gid:text,...route},{kind})})
 const matches=shape({matches:list(shape({id:text,post:text,gid:text,kind,...route}),20)})
 const device=shape({connected:bool},{pairing:bool,fresh:bool,remaining:int,paused:bool})
-const subscription=shape({enabled:bool},{expires:int,categories:int,quietStart:int,quietEnd:int})
+const subscription=shape({enabled:bool},{expires:int,categories:int,quietStart:int,quietEnd:int,
+  test:shape({started:int,state:one("queued","accepted","failed","unknown","expired")})})
 const draft=shape({saved:bool},{draft:shape({from:text,to:text,date,time,kind},{pins})})
 const empty=shape({})
 const outputs:Record<string,Check>={

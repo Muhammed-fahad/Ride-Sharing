@@ -1,5 +1,9 @@
 # Release risks
 
+## Closed-app alert diagnostics · 31 December 2026
+
+A physical Android delayed test did not produce a visible notification. Prior behavior silenced and replaced updates. The new behavior respects the device alert settings. Provider acceptance alone cannot establish receipt. Hosted cleanup still showed no heartbeat over two consecutive one-minute intervals.
+
 ## API response checks and delayed alert testing · 31 December 2026
 
 No scheduled heartbeat was observed on hosted Dev during the pre-release check. A delayed push test uses a short-lived background task that the host may interrupt. The test shares the immediate test cooldown and the last enabled device wins. An open-tab alert cannot confirm closed-app delivery.

@@ -53,7 +53,17 @@ export async function subscription(db:D1Database,user:string,{op,endpoint,catego
       WHERE account=? AND endpoint=? AND expires>?`).bind(categories,quietStart,quietEnd,user,endpoint,now).run()
   }
   const row=await db.prepare("SELECT expires,categories,quiet_start quietStart,quiet_end quietEnd FROM trip_push WHERE account=? AND endpoint=? AND expires>?").bind(user,endpoint,now).first<Preferences & {expires:number}>()
-  return row?{enabled:true,...row}:{enabled:false}
+  if(!row)return {enabled:false}
+  if(op==="pushStatus"){
+    // Limit diagnostics to this device. Keep the existing one-minute throttle.
+    const last=await db.prepare(`SELECT json_extract(payload,'$.state') state,
+      json_extract(payload,'$.started') started FROM community_records
+      WHERE id=?1 AND json_extract(payload,'$.device')=?2
+      AND json_extract(payload,'$.until')>?3`)
+      .bind("receipt/test-push-"+await digest([user]),await digest([endpoint]),now).first<{state:string;started:number}>()
+    if(last)return {enabled:true,...row,test:{state:last.state==="queued"&&now>=last.started+60000?"unknown":last.state,started:last.started}}
+  }
+  return {enabled:true,...row}
 }
 
 async function send(endpoint:string,config:PushConfig,now:number,request:typeof fetch,testing=false){
@@ -63,7 +73,7 @@ async function send(endpoint:string,config:PushConfig,now:number,request:typeof 
   const signing=await crypto.subtle.importKey("jwk",key,{name:"ECDSA",namedCurve:"P-256"},false,["sign"])
   const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},signing,utf8.encode(jwt))
   const response=await request(endpoint,{method:"POST",body:new Uint8Array(0),redirect:"error",signal:AbortSignal.timeout(3000),
-    headers:{TTL:"120",Topic:testing?"wayfolk-test":"wayfolk-trip",Authorization:"vapid t="+jwt+"."+b64(new Uint8Array(signature))+", k="+publicKey}})
+    headers:{TTL:"120",Urgency:"high",Topic:testing?"wayfolk-test":"wayfolk-trip",Authorization:"vapid t="+jwt+"."+b64(new Uint8Array(signature))+", k="+publicKey}})
   return response.status
 }
 
@@ -96,9 +106,9 @@ export async function testPush(db:D1Database,user:string,endpoint:string,config:
     WHERE p.account=?1 AND p.endpoint=?2 AND p.expires>?3 AND m.verified_until>?3`).bind(user,endpoint,now).first<{endpoint:string}>()
   if(!row)return {state:"expired"}
   const id="receipt/test-push-"+await digest([user])
-  const claim=await db.prepare(`INSERT INTO community_records(id,payload) VALUES(?1,json_object('until',?2+60000))
-    ON CONFLICT(id) DO UPDATE SET payload=excluded.payload WHERE json_extract(payload,'$.until')<=?2
-    RETURNING id`).bind(id,now).first()
+  const claim=await db.prepare(`INSERT INTO community_records(id,payload) VALUES(?1,json_object('until',?2+CASE WHEN ?3 IS NULL THEN 60000 ELSE 600000 END,'started',?2,'device',?3,'state','queued'))
+    ON CONFLICT(id) DO UPDATE SET payload=excluded.payload WHERE coalesce(json_extract(payload,'$.started')+60000,json_extract(payload,'$.until'))<=?2
+    RETURNING id`).bind(id,now,schedule?await digest([endpoint]):null).first()
   if(!claim)return {state:"wait"}
   if(schedule){
     // The POST returns before the phone closes. Recheck both the device and
@@ -109,7 +119,11 @@ export async function testPush(db:D1Database,user:string,endpoint:string,config:
       if(at<now+15000||at>=now+60000)return
       const current=await db.prepare(`SELECT 1 FROM trip_push p JOIN mobile_verification m ON m.account=p.account
         WHERE p.account=?1 AND p.endpoint=?2 AND p.expires>?3 AND m.verified_until>?3`).bind(user,endpoint,at).first()
-      if(current)await deliverTest(db,user,endpoint,config,at)
+      if(!current)return
+      const {state}=await deliverTest(db,user,endpoint,config,at)
+      // A late provider reply must never overwrite the next attempt.
+      await db.prepare(`UPDATE community_records SET payload=json_set(payload,'$.state',?1)
+        WHERE id=?2 AND json_extract(payload,'$.started')=?3`).bind(state,id,now).run()
     })
     return {state:"scheduled"}
   }

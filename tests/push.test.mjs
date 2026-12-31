@@ -18,7 +18,12 @@ test("push endpoints use known delivery hosts only, disabled without configurati
 test("closed-app push renders a fixed notice even if a payload includes private details",async()=>{
   const handlers={},notices=[],opened=[]
   const self={addEventListener:(name,fn)=>handlers[name]=fn,
-    registration:{showNotification:async(title,options)=>notices.push([title,options.body])},
+    registration:{showNotification:async(title,options)=>{
+      assert.equal(options.tag,"wayfolk-trip")
+      assert.equal(options.renotify,true)
+      assert.notEqual(options.silent,true)
+      notices.push([title,options.body])
+    }},
     clients:{openWindow:async url=>opened.push(url)}}
   vm.runInNewContext(readFileSync("public/trip-worker.js","utf8"),{self})
   let task

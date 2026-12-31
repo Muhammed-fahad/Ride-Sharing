@@ -43,6 +43,7 @@ try {
  const checks=await Promise.all([1,2].map(()=>testPush(db,"owner",endpoint,webConfig,now)))
  assert.deepEqual(checks.map(r=>r.state).sort(),["accepted","wait"])
  assert.equal(probes.length,1)
+ assert.equal(probes[0].headers.Urgency,"high")
  assert.equal(probes[0].headers.Topic,"wayfolk-test")
  assert.equal(probes[0].body.byteLength,0)
  const probeTasks=[]
@@ -55,11 +56,20 @@ try {
    const result=await testPush(db,"owner",endpoint,delayed,start,schedule,pause,()=>start+15000)
    assert.equal(result.state,"scheduled")
    assert.equal(delivered,index)
+   const status=async at=>(await subscription(db,"owner",{op:"pushStatus",endpoint},at)).test
+   assert.deepEqual(await status(start),{state:"queued",started:start})
+   assert.equal((await status(start+61000)).state,"unknown")
    if(cancel)await subscription(db,"owner",{op:"pushOff"})
    await probeTasks.shift()()
    assert.equal(delivered,1)
+   assert.deepEqual(await status(start+16000),cancel?undefined:{state:"accepted",started:start})
+   assert.equal(await status(start+600001),undefined)
  }
  await subscription(db,"owner",{op:"pushOn",endpoint})
+ const failedAt=now+183000
+ await testPush(db,"owner",endpoint,{...webConfig,transport:async()=>new Response(null,{status:503})},failedAt,schedule,pause,()=>failedAt+15000)
+ await probeTasks.shift()()
+ assert.deepEqual((await subscription(db,"owner",{op:"pushStatus",endpoint},failedAt+20000)).test,{state:"failed",started:failedAt})
  const prefs={op:"pushPreferences",endpoint,categories:15,quietStart:1320,quietEnd:420}
  assert.equal(await subscription(db,"owner",{...prefs,categories:16}),null)
  assert.equal((await subscription(db,"first",prefs)).enabled,false)

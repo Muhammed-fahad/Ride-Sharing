@@ -26,6 +26,15 @@ export function PushControl({request,query,onReview}){
       if(live){
         setEnabled(!!current?.enabled&&Notification.permission==="granted")
         setExpires(current?.expires||0);configure(current)
+        if(current?.enabled&&current.test&&Notification.permission==="granted"){
+          const {started,state}=current.test
+          if(typeof reg.getNotifications==="function")setTestAt(started+15000)
+          say(({queued:"The test is pending. Reopen My rides after a minute to check again.",
+            accepted:"The push service accepted the test. If it didn’t appear, check site and phone notification settings.",
+            failed:"The push service did not accept the test. Try again in a minute.",
+            unknown:"No send result was recorded. Try the immediate test while Wayfolk is open.",
+            expired:"Enable alerts again on this device."})[state])
+        }
         setKey(pushKey)
       }
     }

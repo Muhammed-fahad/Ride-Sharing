@@ -1,5 +1,9 @@
 # Architecture verification · 29 December 2026
 
+## Closed-app alert diagnostics · 31 December 2026
+
+D1 tests cover pending, accepted, rejected, missing and expired test outcomes, fresh attempts and opt-out. The worker test checks the replacement tag, repeat alert request and fixed generic body. Physical delivery must be checked separately.
+
 ## API response checks and delayed alert testing · 31 December 2026
 
 Local Node 24 verification passed with 297 tests, D1 scenarios, scale checks, build, restore and two scheduled cleanup runs. Chromium passed ride planning, mobile verification and community booking. Tests cover nested field rejection, delayed send and opt-out before dispatch. The architecture suite also checks the eight-option search limit. Browser push uses a simulation.

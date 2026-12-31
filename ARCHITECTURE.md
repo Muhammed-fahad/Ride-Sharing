@@ -1,5 +1,9 @@
 # Wayfolk architecture · Dev
 
+## Closed-app alert diagnostics · 31 December 2026
+
+Tests reuse the per-account cooldown receipt. A delayed test stores an endpoint digest and attempt time. The result update checks the start time to prevent an earlier response overwriting the next probe. Reads require the active endpoint and a matching digest. The result expires from view after ten minutes and a new test supersedes it.
+
 ## API response checks and delayed alert testing · 31 December 2026
 
 The board projection still determines viewer access. The response validators in app/domain/responses.ts check allowed keys, field types, coordinates, selected bounds and pickup-code visibility before successful responses are serialized. Search can return three pickup suggestions, two time shifts and three weekly dates. Map, tracker, mobile and settlement responses have separate checks. An invalid result fails closed. These checks do not establish business authorization.

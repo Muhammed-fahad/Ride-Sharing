@@ -504,6 +504,10 @@ try{
   assert.equal((await offlineStop).status(),200)
   assert.equal(await db.prepare("SELECT COUNT(*) n FROM trip_fix").first("n"),0)
   await driver.evaluate(()=>window.dispatchEvent(new Event("online")))
+  driver.once("dialog",dialog=>dialog.dismiss())
+  await click(driver,"Complete trip")
+  await driver.locator(".wf-progress").getByText("In progress",{exact:true}).waitFor()
+  driver.once("dialog",dialog=>dialog.accept())
   await click(driver,"Complete trip")
   for(const page of [driver,rider]){
     await page.locator(".wf-progress").getByText("Completed",{exact:true}).waitFor()
@@ -545,7 +549,10 @@ try{
   }
   assert.deepEqual(errors,[])
   assert.equal(await db.prepare("SELECT COUNT(*) n FROM trip_fix").first("n"),0)
-  await rider.locator(".wf-inbox summary").click()
+  const closed=rider.locator(".wf-inbox").filter({hasText:"Recently closed bookings"})
+  await closed.locator("summary").click()
+  await closed.getByText("Passenger cancelled",{exact:true}).waitFor()
+  await rider.locator(".wf-inbox summary").filter({hasText:"Ride updates"}).click()
   await rider.locator(".wf-inbox").getByRole("button",{name:"View trip"}).first().click()
   await rider.getByLabel("Rate the other member").selectOption("5")
   await rider.locator(".dialog").evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)))

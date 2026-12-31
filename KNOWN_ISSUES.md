@@ -1,5 +1,9 @@
 # Release risks
 
+## Recovery during scheduler outages · 31 December 2026
+
+The managed site exposes no timer provisioning control in this workspace. The built worker declares a one-minute trigger. Without a scheduled invocation, progress after request termination still depends on later verified activity. The five-minute notification cutoff remains. Physical generic test pushes are separate from two-account ride matching. Local stress measurements cannot establish hosted capacity.
+
 ## Physical alert verification · 31 December 2026
 
 A physical Android Chrome retest on the revised build confirmed receipt after closing. An earlier iPhone test also passed while closed. These are separate single-device checks of generic push delivery. They do not prove end-to-end matching or simultaneous delivery. Hosted cleanup still has no observed heartbeat. Tracking stays gated.

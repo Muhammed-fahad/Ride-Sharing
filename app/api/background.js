@@ -7,6 +7,8 @@ export function withBackground(ctx, run) {
   return scope.run(ctx, run)
 }
 
+export const hasBackgroundLifetime=()=>typeof scope.getStore()?.waitUntil==="function"
+
 // Only for work already recorded durably in the booking transaction.
 // A failed provider or a lost response must never replay a booking.
 export async function afterCommit(deliver) {

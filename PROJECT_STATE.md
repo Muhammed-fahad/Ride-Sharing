@@ -1,5 +1,9 @@
 # Wayfolk · 29 December 2026
 
+## Recovery during scheduler outages · 31 December 2026
+
+Board access can recover pending notifications even without a new match. Device delivery handles up to three batches of six claims and can retry a temporary provider error during background execution. The one-minute hosted scheduler still needs independent evidence.
+
 ## Physical alert verification · 31 December 2026
 
 A physical Android Chrome retest on the revised build confirmed receipt after closing. An earlier iPhone test also passed while closed. These are separate single-device checks of generic push delivery. They do not prove end-to-end matching or simultaneous delivery. Hosted cleanup still has no observed heartbeat. Tracking stays gated.

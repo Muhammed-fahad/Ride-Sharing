@@ -1,5 +1,9 @@
 # Engineering handover
 
+## Recovery during scheduler outages · 31 December 2026
+
+Observe consecutive increases in trip_cleanup.completed while no client is active before relying on unattended cleanup. Test matched rides in both posting orders with separately authorized, verified accounts and closed devices. Run the projected API burst against an isolated test database before any hosted performance claims. Keep the owner-only audience unchanged.
+
 ## Physical alert verification · 31 December 2026
 
 A physical Android Chrome retest on the revised build confirmed receipt after closing. An earlier iPhone test also passed while closed. These are separate single-device checks of generic push delivery. They do not prove end-to-end matching or simultaneous delivery. Hosted cleanup still has no observed heartbeat. Tracking stays gated.

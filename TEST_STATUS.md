@@ -1,5 +1,9 @@
 # Architecture verification · 29 December 2026
 
+## Recovery during scheduler outages · 31 December 2026
+
+A three-minute local D1 run with 36 synthetic accounts, three groups and 720 seeded rides completed 792 activity checks and 792 scoped searches. All 12 concurrent posts persisted once and replay preserved the board. Concurrent test suites shared this machine. These results establish local correctness only.
+
 ## Physical alert verification · 31 December 2026
 
 A physical Android Chrome retest on the revised build confirmed receipt after closing. An earlier iPhone test also passed while closed. These are separate single-device checks of generic push delivery. They do not prove end-to-end matching or simultaneous delivery. Hosted cleanup still has no observed heartbeat. Tracking stays gated.

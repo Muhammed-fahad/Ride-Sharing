@@ -1,5 +1,9 @@
 # Wayfolk acceptance matrix
 
+## Recovery during scheduler outages · 31 December 2026
+
+tests/route-alerts-d1.mjs covers driver-first and passenger-first posts through the actual worker notification handler with simulated providers. It also covers revoked consent, stale job recovery, competing drains, a 16-device queue, a temporary outage and provider backoff. tests/scheduled-drill.mjs checks that foreground recovery expires stale pushes and match receipts without advancing the independent clock. tests/scale.mjs supports customer-facing burst and sustained load modes.
+
 ## Physical alert verification · 31 December 2026
 
 A physical Android Chrome retest on the revised build confirmed receipt after closing. An earlier iPhone test also passed while closed. These are separate single-device checks of generic push delivery. They do not prove end-to-end matching or simultaneous delivery. Hosted cleanup still has no observed heartbeat. Tracking stays gated.

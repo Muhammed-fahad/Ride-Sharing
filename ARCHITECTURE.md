@@ -1,5 +1,9 @@
 # Wayfolk architecture · Dev
 
+## Recovery during scheduler outages · 31 December 2026
+
+The matching job is committed with the post. If its board snapshot is superseded, the handler reloads the pending job and recomputes eligibility once. A stale or completed job cannot claim a second notification. Device sends lease rows before network access and conditionally settle by account, endpoint, pending time and lease. Only a request with background lifetime may initiate a short retry for an explicit server error. The second pass rechecks expiry, opt-out and quiet hours. A provider timeout leaves the full lease in place. Provider acceptance followed by a lost acknowledgement can still yield duplicate delivery.
+
 ## Closed-app alert diagnostics · 31 December 2026
 
 Tests reuse the per-account cooldown receipt. A delayed test stores an endpoint digest and attempt time. The result update checks the start time to prevent an earlier response overwriting the next probe. Reads require the active endpoint and a matching digest. The result expires from view after ten minutes and a new test supersedes it.

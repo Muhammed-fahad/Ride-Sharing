@@ -1,5 +1,9 @@
 # Wayfolk development incident guide
 
+## Recovery during scheduler outages · 31 December 2026
+
+Use WAYFOLK_PROJECTED_BURST=1 node tests/scale.mjs for a local burst through serveBoard and WAYFOLK_SOAK_MINUTES=3 node tests/scale.mjs for sustained search and activity checks. Avoid overlapping runs for latency comparisons. During a scheduler outage, verified board requests can flush eligible pending notifications. Foreground cleanup never enables tracking. Investigate a missing heartbeat through the hosting provider.
+
 ## Closed-app alert diagnostics · 31 December 2026
 
 On reopening within ten minutes, My rides can show the delayed test result. If accepted but unseen, check the site's notification permission and the phone's notification settings. If no result was recorded after a minute, compare with an immediate test. One active device per account. No endpoint or personal details are shown.

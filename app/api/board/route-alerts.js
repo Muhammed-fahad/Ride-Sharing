@@ -106,16 +106,27 @@ export async function notifyRoutes(db,posts,push,now=Date.now()){
   return deliverMatches({
     pending:()=>pendingMatches(db,posts,now),
     async commit(job){
-      const ride=job.ride&&JSON.parse(job.ride)
-      const at=ride&&departure(ride)
-      const active=ride&&["offer","request"].includes(ride.kind)&&!ride.parentRide&&
-        !ride.archived&&!ride.guest&&!ride.status&&at>now
-      const segments=active?(await legs(ride)).map(({hash,at})=>[hash,at]):[]
-      if(!segments.length){
-        await acknowledge(db,job).run()
-        return 0
+      // An unrelated board write can invalidate the snapshot between matching
+      // and commit. Re-read the still-pending job once, never reuse recipients.
+      for(let attempt=0;attempt<2;attempt++){
+        const ride=job.ride&&JSON.parse(job.ride)
+        const at=ride&&departure(ride)
+        const active=ride&&["offer","request"].includes(ride.kind)&&!ride.parentRide&&
+          !ride.archived&&!ride.guest&&!ride.status&&at>now
+        const segments=active?(await legs(ride)).map(({hash,at})=>[hash,at]):[]
+        if(!segments.length){
+          if((await acknowledge(db,job).run()).meta.changes)return 0
+        }else{
+          const changed=await commitMatches(db,job,ride,segments,at,push,now)
+          if(changed!==null)return changed
+        }
+        if(attempt===0){
+          const [fresh]=await pendingMatches(db,[{id:job.id.slice("receipt/match-".length)}],now)
+          if(!fresh)return 0
+          job=fresh
+        }
       }
-      return commitMatches(db,job,ride,segments,at,push,now)
+      return 0
     }
   },{flush:()=>flushPush(db,push,now)},()=>console.warn("Wayfolk match job deferred"))
 }
@@ -169,6 +180,7 @@ async function commitMatches(db,job,ride,segments,at,push,now){
     }
     writes.push(acknowledge(db,job))
     const results=await db.batch(writes)
+    if(!results.at(-1).meta.changes)return null
     return push?results[1].meta.changes:0
 }
 
@@ -185,7 +197,12 @@ export async function recoverMatches(db,push,now=Date.now()){
     ON CONFLICT(id) DO UPDATE SET payload=excluded.payload
     WHERE json_extract(payload,'$.until')<=?1 RETURNING id`).bind(now,push?1:0).first()
   if(!claimed)return 0
-  const queued=await notifyRoutes(db,null,push,now)
-  if(!queued&&push)await flushPush(db,push,now)
-  return queued
+  let queued=0
+  try{
+    queued=await notifyRoutes(db,null,push,now)
+    return queued
+  }finally{
+    // Previously queued device alerts are independent of the matching scan.
+    if(!queued&&push)await flushPush(db,push,now)
+  }
 }

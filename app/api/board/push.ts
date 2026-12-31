@@ -1,3 +1,4 @@
+import {hasBackgroundLifetime} from "../background.js"
 export interface PushConfig {key:JsonWebKey;subject:string;publicKey:string;transport?:typeof fetch}
 interface PushEnv {WAYFOLK_PUSH_JWK?:string;WAYFOLK_PUSH_CONTACT?:string}
 interface Preferences {categories:number;quietStart:number;quietEnd:number}
@@ -67,34 +68,59 @@ export async function subscription(db:D1Database,user:string,{op,endpoint,catego
 }
 
 async function send(endpoint:string,config:PushConfig,now:number,request:typeof fetch,testing=false){
-  if(!validEndpoint(endpoint))return 410
+  if(!validEndpoint(endpoint))return {status:410,until:0}
   const {key,subject,publicKey}=config
   const jwt=encode({typ:"JWT",alg:"ES256"})+"."+encode({aud:new URL(endpoint).origin,exp:Math.floor(now/1000)+300,sub:subject})
   const signing=await crypto.subtle.importKey("jwk",key,{name:"ECDSA",namedCurve:"P-256"},false,["sign"])
   const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},signing,utf8.encode(jwt))
   const response=await request(endpoint,{method:"POST",body:new Uint8Array(0),redirect:"error",signal:AbortSignal.timeout(3000),
     headers:{TTL:"120",Urgency:"high",Topic:testing?"wayfolk-test":"wayfolk-trip",Authorization:"vapid t="+jwt+"."+b64(new Uint8Array(signature))+", k="+publicKey}})
-  return response.status
+  const raw=response.headers?.get("Retry-After")?.trim()
+  const until=raw?(/^\d+$/.test(raw)?now+Number(raw)*1000:Date.parse(raw)):0
+  return {status:response.status,until:Number.isNaN(until)?0:Math.min(now+300000,until)}
 }
 
-export async function flushPush(db:D1Database,config:PushConfig|null|undefined,now=Date.now(),request=config?.transport??fetch){
+type RetryRuntime={pause:(ms:number)=>Promise<void>;clock:()=>number}
+const runtime:RetryRuntime={pause:ms=>new Promise(resolve=>setTimeout(resolve,ms)),clock:Date.now}
+
+// Each claim survives a terminated worker. Network calls are outside the
+// transaction. Settle only this version of the device's pending notification.
+export async function flushPush(db:D1Database,config:PushConfig|null|undefined,now=Date.now(),request=config?.transport??fetch,
+  timer:RetryRuntime|null=hasBackgroundLifetime()?runtime:null){
   if(!config)return
-  // Lease each pending notification once. A new booking update resets the lease.
-  const {results}=await db.prepare(`UPDATE trip_push SET retry=?1+60000
-    WHERE account IN (SELECT p.account FROM trip_push p JOIN mobile_verification m ON m.account=p.account
-    WHERE p.expires>?1 AND m.verified_until>?1 AND p.pending>0 AND p.pending>?1-300000 AND p.retry<=?1
-    AND ${outsideQuietHours("?1")} AND ${outsideQuietHours("p.pending")}
-    ORDER BY p.pending LIMIT 6) RETURNING account,endpoint,pending`).bind(now).all<Pending>()
-  await Promise.all(results.map(async row=>{
-    let status
-    try{status=await send(row.endpoint,config,now,request)}catch{return}
-    if(status===404||status===410){
-      await db.prepare("DELETE FROM trip_push WHERE account=? AND endpoint=? AND pending=? AND retry=?").bind(row.account,row.endpoint,row.pending,now+60000).run()
-    }else if(status>=200&&status<300){
-      await db.prepare("UPDATE trip_push SET pending=0,retry=0 WHERE account=? AND endpoint=? AND pending=? AND retry=?")
-        .bind(row.account,row.endpoint,row.pending,now+60000).run()
-    }
-  }))
+  let quick=false
+  for(let page=0;page<3;page++){
+    const at=timer?Math.max(now,timer.clock()):now
+    const lease=at+60000
+    const {results}=await db.prepare(`UPDATE trip_push SET retry=?2
+      WHERE account IN (SELECT p.account FROM trip_push p JOIN mobile_verification m ON m.account=p.account
+      WHERE p.expires>?1 AND m.verified_until>?1 AND p.pending>0 AND p.pending>?1-300000 AND p.retry<=?3
+      AND ${outsideQuietHours("?1")} AND ${outsideQuietHours("p.pending")}
+      ORDER BY p.retry,p.pending,p.account LIMIT 6) RETURNING account,endpoint,pending`).bind(at,lease,now).all<Pending>()
+    const updates=await Promise.all(results.map(async row=>{
+      const args=[row.account,row.endpoint,row.pending,lease]
+      const guard=" WHERE account=? AND endpoint=? AND pending=? AND retry=?"
+      let result
+      try{result=await send(row.endpoint,config,at,request)}catch{return}
+      const {status,until}=result
+      if(status===404||status===410)return db.prepare("DELETE FROM trip_push"+guard).bind(...args)
+      if(status>=200&&status<300)return db.prepare("UPDATE trip_push SET pending=0,retry=0"+guard).bind(...args)
+      // Honor provider backoff. For explicit temporary failures allow a single
+      // short retry during waitUntil. Ambiguous timeouts keep the full lease.
+      if(until>lease)return db.prepare("UPDATE trip_push SET retry=?"+guard).bind(until,...args)
+      if(timer&&status>=500&&status<600&&until<=at){
+        quick=true
+        return db.prepare("UPDATE trip_push SET retry=?"+guard).bind(timer.clock()+4000,...args)
+      }
+    }))
+    const statements=updates.filter((s):s is D1PreparedStatement=>!!s)
+    if(statements.length)await db.batch(statements)
+    if(results.length<6)break
+  }
+  if(quick&&timer){
+    await timer.pause(4000)
+    await flushPush(db,config,timer.clock(),request,null)
+  }
 }
 
 // Only test the requesting account's current, verified subscription. Never
@@ -132,7 +158,7 @@ export async function testPush(db:D1Database,user:string,endpoint:string,config:
 
 async function deliverTest(db:D1Database,user:string,endpoint:string,config:PushConfig,now:number){
   try{
-    const status=await send(endpoint,config,now,config.transport??fetch,true)
+    const {status}=await send(endpoint,config,now,config.transport??fetch,true)
     if(status===404||status===410){
       await db.prepare("DELETE FROM trip_push WHERE account=? AND endpoint=?").bind(user,endpoint).run()
       return {state:"expired"}

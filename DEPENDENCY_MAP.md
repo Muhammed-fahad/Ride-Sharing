@@ -1,5 +1,9 @@
 # Backend dependency map
 
+## Recovery during scheduler outages · 31 December 2026
+
+Verified board requests invoke recoverMatches on session start and during a stale cleanup heartbeat. Match recovery and expiry run independently. route-alerts.js reloads stale jobs through pendingMatches. push.ts uses the request-scoped background context and D1 claims. The scheduled worker and verified sessions share the durable queue.
+
 ## Closed-app alert diagnostics · 31 December 2026
 
 push.ts adds an optional test result to pushStatus. responses.ts checks its enum and start time. DeviceControls displays it on re-entry. trip-worker.js asks the OS to notify again when replacing the same tag.

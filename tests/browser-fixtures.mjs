@@ -1,7 +1,7 @@
 // Synthetic account adapter for the local Sprint 5 browser rehearsal.
 // No listening socket and no hosted credentials. Account identities are fixtures.
 import {createInterface} from "node:readline"
-import {Miniflare} from "miniflare"
+import {Miniflare} from "./local-runtime.mjs"
 import {readFileSync,readdirSync} from "node:fs"
 import {serveBoard} from "../app/api/board/store.js"
 import {sync} from "../app/directory.js"

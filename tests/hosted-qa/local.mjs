@@ -1,4 +1,4 @@
-import {Miniflare} from "miniflare"
+import {Miniflare} from "../local-runtime.mjs"
 import {readdirSync,readFileSync} from "node:fs"
 import assert from "node:assert/strict"
 import {runStep,report,readProbe} from "./checks.mjs"

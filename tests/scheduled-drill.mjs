@@ -1,6 +1,6 @@
 import {cleanupReady,expireOnAccess} from "../app/api/maps/cleanup.js"
 import assert from "node:assert/strict"
-import {Miniflare} from "miniflare"
+import {Miniflare} from "./local-runtime.mjs"
 import {readFileSync,readdirSync} from "node:fs"
 
 const config=JSON.parse(readFileSync("dist/server/wrangler.json","utf8"))

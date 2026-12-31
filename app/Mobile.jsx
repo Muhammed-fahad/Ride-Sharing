@@ -61,6 +61,7 @@ export default function Mobile({language,enter,busy}) {
   return <div className="mobile-check" lang={language} aria-busy={!!pending||busy}>
     <ShieldCheck aria-hidden="true" size={28}/>
     <h2>{tr(stage==="board"?"Mobile verified":verify?"Check your messages":"Verify your mobile")}</h2>
+    {stage==="send"&&<details><summary>Lost your phone?</summary><p>Recover your linked number through your carrier. Use the same hosting account and number here, then open Your profile → Signed-in browsers → Sign out everywhere. Verify again on your replacement phone.</p></details>}
     {stage==="status"&&!pending&&<button className="outline" onClick={()=>run("status")}>{tr("Try again")}</button>}
     {stage==="board"&&!busy&&<button className="primary" onClick={enter}>{tr("Retry board")}</button>}
     {(stage==="send"||verify)&&<form onSubmit={e=>{e.preventDefault();run(stage)}}>
@@ -82,4 +83,35 @@ export default function Mobile({language,enter,busy}) {
     {pending&&<p role="status">{tr({status:"Checking your account…",send:"Sending code…",verify:"Checking code…"}[pending])}</p>}
     {problem&&<p id="mobile-error" role="alert">{tr(problem)}</p>}
   </div>
+}
+
+export function BrowserAccess(){
+  const [devices,setDevices]=useState([])
+  const [pending,setPending]=useState(false)
+  const [notice,setNotice]=useState("")
+  async function run(op){
+    if(pending)return
+    if(op==="revokeAll"&&!window.confirm("Sign out of Wayfolk everywhere, including here? This stops device alerts and live location sharing. You’ll need a new SMS code."))return
+    setPending(true)
+    setNotice("")
+    try{
+      const res=await fetch("/api/mobile",{method:"POST",headers:{"Content-Type":"application/json","x-wayfolk":"1"},
+        body:JSON.stringify({op}),signal:AbortSignal.timeout(12000)})
+      const data=await res.json()
+      if(!res.ok)throw Error()
+      if(op==="revokeAll"&&data.verified===false)return window.location.reload()
+      if(!Array.isArray(data.devices))throw Error()
+      setDevices(data.devices)
+    }catch{setNotice("Couldn’t confirm browser access. Refresh and check again.")}
+    finally{setPending(false)}
+  }
+  return <details className="wf-extra" onToggle={e=>{if(e.currentTarget.open)run("devices")}}>
+    <summary>Signed-in browsers</summary>
+    <p>Each verification lasts 24 hours. Only your five most recent sessions stay active.</p>
+    {devices.map(({current,expires},i)=><p key={i}>{current?"This browser":"Another session"} · Expires {new Date(expires).toLocaleString()}</p>)}
+    <p>Lost a phone? Block its SIM with your carrier and secure your hosting account. Sign out here to end Wayfolk access on all browsers.</p>
+    <button type="button" className="outline" disabled={pending} onClick={()=>run("revokeAll")}>Sign out everywhere</button>
+    {pending&&<p role="status">Checking access…</p>}
+    {notice&&<p role="alert">{notice}</p>}
+  </details>
 }

@@ -9,6 +9,8 @@ function setup() {
   let now=1000;
   const sql=new DatabaseSync(":memory:");
   sql.exec(readFileSync("drizzle/"+readdirSync("drizzle").find(x=>x.startsWith("0003")&&x.endsWith(".sql")),"utf8"));
+  sql.exec(readFileSync("drizzle/0018_browser_sessions.sql","utf8"))
+  let cookie=""
   const DB={prepare(s){return {bind(...args){
     const stmt=sql.prepare(s);
     return {first:()=>stmt.get(...args),run:()=>({meta:stmt.run(...args)})};
@@ -23,8 +25,11 @@ function setup() {
   const api=(op,account="a",values={},provider=request,header="1")=>
     handleMobile(new Request("https://fake.invalid",{method:"POST",headers:{
       "content-type":"application/json","x-wayfolk":header},
-      body:JSON.stringify({phone,op,...values})}),env,account,provider,()=>now);
-  return {api,env,calls,advance:ms=>now+=ms,verified:()=>isVerified(DB,"a",now),
+      body:JSON.stringify({phone,op,...values})}),env,account,provider,()=>now).then(res=>{
+      if(res.ok&&op==="verify")cookie=res.headers.get("set-cookie").split(";")[0]
+      return res
+    });
+  return {api,env,calls,advance:ms=>now+=ms,verified:()=>isVerified(DB,"a",new Request("https://fake.invalid",{headers:{cookie}}),now),
     rows:()=>JSON.stringify(sql.prepare("SELECT * FROM mobile_verification").all())};
 }
 
@@ -160,3 +165,36 @@ test("Twilio configuration logs only invalid setting names and accepts surroundi
   });
   assert.equal(sent.status,200);
 });
+
+test("An oversized body without Content-Length never reaches SMS delivery",async()=>{
+  const {api,calls}=setup()
+  assert.equal((await api("send","a",{extra:"南".repeat(400)})).status,413)
+  assert.deepEqual(calls,[])
+})
+
+test("Browser grants evict the oldest at six without extending previous grants",async()=>{
+  const {api,env,advance}=setup()
+  const grants=[]
+  for(let i=0;i<6;i++){
+    if(i)advance(i===5?3600000:60000)
+    assert.equal((await api("send")).status,200)
+    const result=await api("verify","a",{code})
+    const cookie=result.headers.get("set-cookie").split(";")[0]
+    grants.push(new Request("https://fake.invalid",{headers:{cookie}}))
+  }
+  assert.equal(await isVerified(env.DB,"a",grants[0],4000000),false)
+  for(const req of grants.slice(1))assert.equal(await isVerified(env.DB,"a",req,4000000),true)
+  assert.equal(await isVerified(env.DB,"a",grants[1],86461000),false)
+  assert.equal(await isVerified(env.DB,"a",grants[5],86461000),true)
+})
+
+test("Upgrade preserves confirmed phone tags, clears active codes and invalidates legacy access",()=>{
+  const sql=new DatabaseSync(":memory:")
+  sql.exec(readFileSync("drizzle/"+readdirSync("drizzle").find(x=>x.startsWith("0003")&&x.endsWith(".sql")),"utf8"))
+  sql.exec("INSERT INTO mobile_verification(account,challenge,phone_hash,verified_until) VALUES('prior',NULL,'confirmed',100),('pending','open','unconfirmed',90)")
+  sql.exec(readFileSync("drizzle/0018_browser_sessions.sql","utf8"))
+  const rows=sql.prepare("SELECT * FROM mobile_verification ORDER BY account").all()
+  assert.deepEqual(rows.map(row=>row.linked_hash),[null,"confirmed"])
+  assert.ok(rows.every(row=>!row.challenge&&!row.verified_until&&row.sessions==="[]"))
+  sql.close()
+})

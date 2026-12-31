@@ -24,7 +24,7 @@ async function serve(req,span) {
   const user = await span("identity",getChatGPTUser);
   if (!user || req.headers.get("x-wayfolk") !== "1")
     return new Response(null, { status: 401 });
-  if (!(await span("verification",()=>isVerified(env.DB, user.userId))))
+  if (!(await span("verification",()=>isVerified(env.DB, user.userId,req))))
     return Response.json({code:"VERIFY_MOBILE",error:"Verify your mobile number to open the community board."},{status:403});
   // Bind requests to a random tab nonce. This is a continuity check only.
   const nonce=req.headers.get("X-Wayfolk-Session")

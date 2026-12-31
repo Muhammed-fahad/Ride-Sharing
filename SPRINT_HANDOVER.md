@@ -1,5 +1,21 @@
 # Engineering handover
 
+### Verification record
+
+Node 24.24.0 on Linux. All 300 unit checks passed. D1 ran migrations, malformed access and consent cases, concurrent booking, reviewer separation, account deletion and paired location revocation. The local 12 and 36 account loads preserved projection parity. The restore and scheduled cleanup drills ran locally. The built worker exercised a synthetic provider through the real mobile, board and maps routes. Missing and revoked cookies returned 403 on both protected routes. A valid browser returned 200. The upgraded runtime originally returned 503 during SMS dispatch until the redirect compatibility flag was enabled. Keep this regression in verification.
+
+Chromium exercised rejected codes and recovery in English, Tamil and Kannada. A separate mobile-width component check exercised listing browsers, cancelling and confirming sign-out, then returning to verification. The full-tree npm audit returned zero findings. Repeat these checks against each release revision. Remote CI, hosted SMS, physical devices and external review require their own evidence.
+
+## Phase 03 · Browser sessions and dependency update
+
+Migration 0018 invalidates old grants and pending codes. It preserves phone tags from completed verifications with no outstanding challenge. A legacy pending row cannot prove its previous number. Review these cases before expanding enrollment. Preserve the phone-tag secret. Rotating it without a recovery plan can lock members out.
+
+Verify with Node 24, npm ci, npm audit --audit=true --audit-level=high, npm run verify and node tests/browser-grants.mjs. The built worker needs fetch_redirect_error to fail closed on upstream redirects. The provider in the worker test is synthetic. Check the actual host accepts this runtime flag and forwards the secure cookie before relying on private Dev. Do not use a real phone number in fixtures.
+
+After deployment, use two independent browsers under the same host identity. Confirm the second prompts for verification, both appear under Your profile → Signed-in browsers, then sign out everywhere. Check both require a new code on the next protected request and no previous alerts or paired location resume. Repeat with real phones in an approved private environment. Capture only status codes and redacted observations.
+
+If the host cannot support the new gate, restrict access and roll forward with a compatible build. Keep the additive columns. Do not revert to an account-wide grant while sessions remain active. Never restore session, location or push data from backups. See the Phase 03 matrix for unresolved release conditions.
+
 ## Background maintenance · 31 December 2026
 
 Keep tracking off. Verify unattended service executions separately from native ticks. Collect 24 hours of consecutive native completed timestamps with no unexplained gap of 150 seconds or longer. Require an automatic failure notification and recovery before reconsidering release. Repeat on Dev without injecting customer fixtures.

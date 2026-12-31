@@ -104,7 +104,7 @@ export function validMapReply(input:{op:string;posts?:boolean},data:unknown){
   return Object.hasOwn(outputs,input.op)&&outputs[input.op](data)
 }
 
-export const validMobile:Check=x=>shape({available:bool,verified:bool})(x)||shape({verified:bool})(x)||shape({sent:bool})(x)
+export const validMobile:Check=x=>shape({devices:list(shape({current:bool,expires:int}),5)})(x)||shape({available:bool,verified:bool})(x)||shape({verified:bool})(x)||shape({sent:bool})(x)
 export function validTracker(op:string,x:unknown){
   if(op==="claim")return shape({token:text})(x)
   if(op==="stop")return shape({stopped:bool})(x)

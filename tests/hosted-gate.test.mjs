@@ -4,6 +4,11 @@ import {registerHooks} from "node:module"
 
 // Replace only hosting bindings and the terminal handler. Exercise the actual
 // route's gate before any board operations, including reads and role selection.
+function browserRequest(url,options){
+  const req=new Request(url,options)
+  req.headers.set("cookie","__Host-wayfolk="+crypto.randomUUID())
+  return req
+}
 const imports = {
   "../../chatgpt-auth":"export const getChatGPTUser=()=>globalThis.syntheticUser",
   "cloudflare:workers":"export const env={DB:{prepare:()=>({bind:account=>({first:()=>({verified_until:['verified','other'].includes(account)?Date.now()+50000:0})})})}, WAYFOLK_REVIEWER_IDS:'pending'}",
@@ -17,7 +22,7 @@ const hook=registerHooks({resolve(id,ctx,next){
 const {POST}=await import("../app/api/board/route.js")
 hook.deregister()
 test("Hosted board denies reads and writes before mobile verification, even for reviewers",async()=>{
-  const call=(op,header="1")=>POST(new Request("https://example.invalid/api/board",{
+  const call=(op,header="1")=>POST(browserRequest("https://example.invalid/api/board",{
     method:"POST",headers:{"x-wayfolk":header},body:JSON.stringify({op,verified:true})}))
   assert.equal((await call("read")).status,401)
   globalThis.syntheticUser={userId:"pending",email:"test@example.invalid"}
@@ -36,13 +41,13 @@ test("A second verified account cannot inherit the first driver's active tab or 
   const {boardSession}=await import("../app/board-session.js")
   globalThis.syntheticUser={userId:"verified",email:"a@example.invalid"}
   t.after(()=>{delete globalThis.syntheticUser})
-  const send=boardSession((url,options)=>POST(new Request(url,options)))
+  const send=boardSession((url,options)=>POST(browserRequest(url,options)))
   const run=(op,fn=send)=>fn("https://example.invalid/api/board",{method:"POST",
     headers:{"x-wayfolk":"1"},body:JSON.stringify({op})})
   const first=(await run("read")).headers.get("X-Wayfolk-Viewer")
   assert.match(first,/^[a-f0-9]{64}$/)
   assert.equal((await run("read")).headers.get("X-Wayfolk-Viewer"),first)
-  const second=boardSession((url,options)=>POST(new Request(url,options)))
+  const second=boardSession((url,options)=>POST(browserRequest(url,options)))
   assert.notEqual((await run("read",second)).headers.get("X-Wayfolk-Viewer"),first)
   globalThis.syntheticUser={userId:"other",email:"b@example.invalid"}
   for(const op of ["read","join","approve"])assert.equal((await run(op)).status,401)
@@ -52,7 +57,7 @@ test("Test settlement requires bound session and respects account limits before 
   const {boardSession}=await import("../app/board-session.js")
   globalThis.syntheticUser={userId:"verified",email:"a@example.invalid"}
   t.after(()=>{delete globalThis.syntheticUser})
-  const send=boardSession((url,options)=>POST(new Request(url,options)))
+  const send=boardSession((url,options)=>POST(browserRequest(url,options)))
   const run=(payment=true)=>send("https://example.invalid/api/board",{method:"POST",
     headers:{"x-wayfolk":"1","x-wayfolk-test-settlement":payment?"1":"0"},body:'{"op":"status"}'})
   assert.equal((await run()).status,403)

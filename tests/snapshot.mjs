@@ -1,7 +1,7 @@
 // Exercise the real D1 handler. Inspect returned rows, not query text or estimated scans.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { Miniflare } from "miniflare";
+import { Miniflare } from "./local-runtime.mjs";
 import { handleBoard, readState } from "../app/api/board/store.js";
 import { sync } from "../app/directory.js";
 import { day, view } from "../app/model.js";

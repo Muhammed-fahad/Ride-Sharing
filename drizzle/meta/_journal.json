@@ -127,6 +127,13 @@
       "when": 1798605993201,
       "tag": "0017_commute",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1798729947391,
+      "tag": "0018_browser_sessions",
+      "breakpoints": true
     }
   ]
 }

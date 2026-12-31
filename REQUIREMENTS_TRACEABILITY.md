@@ -1,5 +1,25 @@
 # Wayfolk acceptance matrix
 
+## Phase 03 · Security and privacy · 31 December 2026
+
+**Open.** Baseline dev 040e8286. This section applies to the commit introducing migration 0018. Keep Dev owner-only and tracking gated. Local tests use synthetic accounts and a simulated SMS provider. No independent security sign-off has been issued.
+
+| Requirement | Acceptance and implementation | Evidence and remaining work |
+|---|---|---|
+| 03.01 OTP | Server enforces one-minute cooldown, five sends per account per fixed hour, five attempts per challenge, five-minute expiry and single consumption. Bound the request body before parsing. | mobile.test, mobile-d1 and browser-grants. Verify real delivery, resend and provider fraud/spending controls in hosted Dev. Per-account limits alone do not bound aggregate SMS spending. |
+| 03.02 Recovery | Return with the same host identity and linked number. Reject a replacement number for an existing binding. | mobile-d1. Number loss, number reassignment, host recovery and key rotation need a separately verified process. No manual override. |
+| 03.03 Lost phone | Sign out everywhere revokes browser grants and pending codes, removes push and route subscriptions, location sessions and call signaling. | mobile-d1. Verify across two physical devices. Secure the SIM and host account separately. Existing screens and established peer connections cannot be remotely erased. |
+| 03.04 Sessions | Secure HttpOnly SameSite=Strict host cookie. Compare only digests in D1. Each grant expires after 24 hours. Reject missing, mismatched, expired or revoked grants. | mobile.test, browser-grants, hosted-gate. Check cookie forwarding, old-tab behavior and reauthentication on the deployed host. |
+| 03.05 Devices | Profile lists expiry and current browser for at most five active grants. Evict oldest on sixth. | mobile.test and mobile-d1. Sessions represent browsers rather than hardware. Individual remote eviction and per-device push control need separate mapping. |
+| 03.06 Fake communities | Pending proposals, normalized duplicate and alias checks, admin-only publication. | test-communities. Review actual organization evidence and dispute handling before public enrollment. |
+| 03.07 Isolation | Deny access across groups and after membership revocation. | privacy-d1, pilot, hosted-qa/local, parallel. Local five-group fixture and outsider exclusion passed. Repeat with hosted identities before expanding access. |
+| 03.08 Administration | Reject client privilege claims, separate reviewers from managers and enforce revocation. | test-communities, reviewers, wayfolk.test. Verify live assignments, privileged action logging, rotation and replacement of the fixed administrator email digest. |
+| 03.09 Sensitive data | Reject extra response fields. Exclude phone, OTP and raw session tokens from persisted verification state. | mobile.test, mobile-d1, platform and telemetry. Check hosted log and provider retention separately. |
+| 03.10 Location | Confirm participants, memberships and time windows before access. Remove paired locations on revocation. | location-d1 and mobile-d1. Keep live tracking off pending unattended cleanup evidence and physical-device checks. |
+| 03.11 Erasure | Remove membership, profile, verification, pushes and related active records in guarded writes. | privacy-d1, trust and restore drill. Prove provider erasure, retention exceptions and deletion after backup restoration before claiming full erasure. |
+| 03.12 Dependencies | Require no high or critical findings including build dependencies. | Root npm audit with dev dependencies found zero after upgrade. Repeat on the release revision and assess native and cloud components separately. |
+| 03.13 Independent assessment | A separate qualified reviewer must assess access boundaries, recovery, isolation, deletion and service configuration and retest remediations. | Pending. Record reviewer, scope, revision, severity, disposition and retest evidence. Automated tests do not close this item. |
+
 ## Background maintenance · 31 December 2026
 
 01A–B · Native trigger declared, no row 1 observed. Host resolution open. Worker service fallback uses row 2. 01C · Seven synthetic pairs passed on hosted QA via direct service request. Unattended proof open. 01D · Local lease interruption, duplicate, quiet hours and provider tests plus hosted duplicate and simulated provider recovery. Automatic alert, uninterrupted 24-hour run and Dev confirmation remain open. See TEST_STATUS.md and OPERATIONS.md.

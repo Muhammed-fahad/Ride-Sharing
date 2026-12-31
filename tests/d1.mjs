@@ -1,4 +1,4 @@
-import { Miniflare } from "miniflare";
+import { Miniflare } from "./local-runtime.mjs";
 import { readFileSync, readdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { handleBoard, readState, commitState } from "../app/api/board/store.js";

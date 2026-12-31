@@ -1,5 +1,5 @@
 import {readFileSync,readdirSync} from "node:fs"
-import {Miniflare} from "miniflare"
+import {Miniflare} from "./local-runtime.mjs"
 import {createHmac} from "node:crypto"
 import assert from "node:assert/strict"
 import {fixture} from "./test-gateway.mjs"

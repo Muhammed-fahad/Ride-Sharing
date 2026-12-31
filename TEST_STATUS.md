@@ -2,6 +2,8 @@
 
 ## Background maintenance · 31 December 2026
 
+Private Dev v43 and isolated QA v3 deployed with owner-only access. The Dev service run at 08:29:22 UTC wrote row 2 with zero queued events, zero recorded attempts in the queue and zero due pushes. Anonymous POST returned 401 on both hosts. Native row 1 remained absent. An hourly private backup was enabled, with its first automatic run still to verify. The incident monitor checks native gaps separately from a backup older than 90 minutes. The build passed npm run verify on Node 24, including the 720-ride local workload, restore and built-worker drills. QA also passed the seven isolated scenarios and its maintenance drill. No app UI changed.
+
 297 unit tests passed. The built Worker drill covered duplicate ticks, lease contention, stale heartbeat, isolated fallback and seven expiry classes. In private QA on 31 December, service requests completed at 08:25:14 and 08:26:18 UTC. Locations, calls, messages, drafts, watches, subscriptions and event rows each went from two to one with the valid row intact. One concurrent request was suppressed. A simulated 503 left a retry due at 08:26:15 UTC. After recovery, pending and retry were both zero. No physical notification or native tick was tested by these requests.
 
 ## Isolated hosted QA · 31 December 2026

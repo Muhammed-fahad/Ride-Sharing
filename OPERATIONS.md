@@ -2,6 +2,8 @@
 
 ## Background maintenance · 31 December 2026
 
+The linked backup runs hourly. Check each status against the matching row. The independent hourly incident monitor checks for missing or stale native cleanup and separately for a missing backup or one older than 90 minutes during native outages. These checks cannot promise immediate incident response.
+
 Keep the Site owner-only. Disable /internal/maintenance before widening access. The handler relies on private Sites dispatch. Obtain service access afresh via get_site only for this Site. Send an empty POST to /internal/maintenance with X-Wayfolk-Maintenance set to 1 and the platform service header, without redirects, browser headers or visitor identity. Never persist credentials. Require JSON and check trip_cleanup row 2 against completed. A duplicate response alone proves no success. A native response requires fresh row 1. Check queue age, retries and deferred delivery separately. Stop on access changes.
 
 A gap of 150 seconds on row 1 blocks tracking. Investigate cleanup failures, gap logs and wayfolk.delivery deferrals. A slower fallback cannot guarantee retries inside the five-minute notification lifetime. If native scheduling remains unavailable, consider a dedicated minute timer invoking only a narrowly authenticated route. Require approval for infrastructure, cost, service identity, region and retention first. Keep D1 in place, avoid exporting records, require independent 150-second monitoring, and rollback by disabling the timer and revoking its service access. The private fallback changes no hosting provider or database. Roll back the worker to the previous private version and pause the fallback if needed.

@@ -2,6 +2,8 @@
 
 ## Background maintenance · 31 December 2026
 
+Dev v43 and QA v3 are private. The backup is enabled hourly. Keep Phase 01 open until unattended runs, notifications and continuous native timing are proven.
+
 Phase 01 remains open. The private maintenance fallback passed hosted synthetic deletion and provider recovery by service request. No customer session was used. Native scheduling and automatic alert delivery still require evidence.
 
 ## Isolated hosted QA · 31 December 2026

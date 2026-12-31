@@ -1,4 +1,4 @@
-import {routeAlert,notifyRoutes,postMatches} from "../app/api/board/route-alerts.js"
+import {recoverMatches,routeAlert,notifyRoutes,postMatches} from "../app/api/board/route-alerts.js"
 import {soon} from "../app/schedule.js"
 import {withBackground} from "../app/api/background.js"
 import {pushConfig,subscription,flushPush} from "../app/api/board/push.js"
@@ -78,7 +78,8 @@ try {
  assert.equal((await db.prepare("SELECT count(*) AS n FROM trip_push WHERE pending>0").first()).n,0)
  await db.prepare("DROP TRIGGER interrupt_match").run()
  const started=performance.now()
- const counts=await Promise.all([notifyRoutes(db,null,cfg),notifyRoutes(db,null,cfg)])
+ const counts=await Promise.all([recoverMatches(db,cfg),notifyRoutes(db,null,cfg)])
+ assert.equal(await recoverMatches(db,cfg),0)
  assert.equal(counts[0]+counts[1],1)
  assert.equal((await jobs()).results.length,0)
  console.log("Concurrent match recovery ms",Math.round(performance.now()-started))
@@ -141,10 +142,19 @@ try {
  await call("third",reverse)
  assert.equal(sent.length,before+2,"driver offer alerts passenger without a saved search")
  assert.equal((await postMatches(db,"owner")).matches.filter(m=>m.kind==="offer").length,1)
+ // A provider outage after job acknowledgement leaves a pending device
+ // notification. A later foreground refresh must respect the retry lease.
+ const retryAt=Date.now()+90000
+ await db.prepare("UPDATE trip_push SET pending=?,retry=? WHERE account='owner'").bind(retryAt-60000,retryAt).run()
+ await recoverMatches(db,cfg,retryAt-1)
+ assert.equal(sent.length,before+2)
+ await Promise.all([recoverMatches(db,cfg,retryAt),recoverMatches(db,cfg,retryAt)])
+ assert.equal(sent.length,before+3)
+ assert.equal(await db.prepare("SELECT pending FROM trip_push WHERE account='owner'").first("pending"),0)
  await db.prepare("UPDATE trip_push SET categories=13 WHERE account='owner'").run()
  await call("owner",{...offer,start:"Muted"})
  await call("second",{...request,start:"Muted"})
- assert.equal(sent.length,before+2,"muted route push suppressed")
+ assert.equal(sent.length,before+3,"muted route push suppressed")
  assert.ok((await postMatches(db,"owner")).matches.some(m=>m.start==="Muted"))
  await db.prepare("DELETE FROM community_records WHERE id='links/ownerg'").run()
  assert.deepEqual((await postMatches(db,"owner")).matches,[])

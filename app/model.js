@@ -1,7 +1,7 @@
 import {hold,confirm,release} from "./domain/booking.ts"
 import {trustIndex,trustView} from "./trust.js"
 import {seatsLeft,reserved} from "./capacity.js"
-import {progress,progressOps,canReportAbsence,pickupDeadline,maxAttempts} from "./trip-progress.js"
+import {advance,progressOps,pickupDeadline,maxAttempts} from "./trip-progress.js"
 import { publicPins } from "./geo.js"
 import { incidentAction, incidentsView } from "./incidents.js"
 import { timetable } from "./timetable.js"
@@ -192,45 +192,8 @@ export function update(s,u,a,admin=false,safety=admin,sweepTime){
  check(r&&!r.archived&&eligible(s,r.owner,r.p.gid)&&(!r.guest||eligible(s,r.guest,r.peer?.gid)),'This post is unavailable.')
  if(a.op==='join')check(p&&allowed(r,p),'This post is unavailable.')
  if(progressOps.includes(a.op)){
-  check(r.guest && r.peer?.gid===r.p.gid && (r.owner===u||r.guest===u),'This trip is unavailable.')
-  check(a.revision===r.revision,'This trip changed. Refresh My rides.')
-  const driver=r.kind==='offer'?r.owner:r.guest
-  const step=progress(r,driver===u,now,departure(r))
-  check(a.op==="noShow"?canReportAbsence(r,driver===u,now,departure(r)):step?.op===a.op,'This step is unavailable. Check the trip time and current status.')
-  if(a.op==="arrive"||a.op==="renewPickup"){
-   const random=new Uint32Array(1)
-   do {crypto.getRandomValues(random)} while(random[0]>=4294000000)
-   r.pickupCode=String(random[0]%1000000).padStart(6,"0")
-   r.pickupGrace=now<departure(r)
-   r.codeIssuedAt=now
-   r.codeAttempts=0
-  }
-  if(a.op==="board"){
-   check(typeof a.pickupCode==="string"&&/^\d{6}$/.test(a.pickupCode),"Enter the six-digit pickup code.")
-   if(a.pickupCode!==r.pickupCode){
-    r.codeAttempts++
-    if(r.codeAttempts>=maxAttempts)delete r.pickupCode
-    r.revision++
-    return s
-   }
-  }
-  if(a.op==="board"||a.op==="noShow"){
-   delete r.pickupCode
-   delete r.pickupGrace
-   delete r.codeIssuedAt
-   delete r.codeAttempts
-  }
-  if(a.op==="noShow")r.finishedAt=now
-  const [field,message]={
-   noShow:["noShowAt","Pickup missed. Trip closed without boarding."],
-   renewPickup:["codeIssuedAt","New pickup code available from the driver"],
-   arrive:['arrivedAt','Driver arrived at pickup'],
-   board:['boardedAt','Passenger confirmed boarding'],
-   finish:['finishedAt','Trip completed']
-  }[a.op]
-  r[field]=now
-  r.revision++
-  notify(s,u===r.owner?r.guest:r.owner,r,message)
+  const message=advance(r,a,u,now,departure(r))
+  if(message)notify(s,u===r.owner?r.guest:r.owner,r,message)
   return s
  }
  check(!r.boardedAt,'This trip already started.')

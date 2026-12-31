@@ -1,5 +1,9 @@
 # Release risks
 
+## Typed board operations and active alert recovery · 31 December 2026
+
+The hosted trip_cleanup table was empty at preflight. Local scheduler drills and verified foreground retries cannot prove unattended delivery. Closed-app push receipt on physical Android and iPhone and sustained hosted latency remain unverified. JavaScript still implements parts of the board model, directory, trust, incidents, and non-board providers. The strict board check does not cover every legacy module. The v1 envelope guard does not validate every nested response field. The page still coordinates shared state and several components accept many props.
+
 ## Booking and match delivery refactor · 30 December 2026
 
 Recovery requires an immediate callback, scheduled tick or verified session startup within five minutes. A busy board can repeatedly invalidate a matching snapshot. Scheduler health and physical lock-screen delivery still need hosted evidence. A retry evaluates current watches and posts. End-to-end delivery is best effort. The page still owns search, composition and shared state. Strict compilation currently covers the new domain TypeScript files. Existing JavaScript persistence adapters and payloads remain partially typed.

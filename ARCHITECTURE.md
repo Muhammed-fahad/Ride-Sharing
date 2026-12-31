@@ -1,5 +1,23 @@
 # Wayfolk architecture · Dev
 
+## Typed board operations and active alert recovery · 31 December 2026
+
+### Board boundary
+
+The v1 gateway applies the existing user, request size and session controls. operations.ts describes required input fields. Unrecognized operations, wrong field types and contradictory read modes return 400 before routing or persistence. Optional fields remain subject to feature rules. Read results are checked as activity IDs, alternative routes, a booking receipt plus board, or a board. Mutations return the current viewer projection. The response guard checks the envelope. Field-level disclosure remains the responsibility of privateBoard.
+
+### Dependency direction
+
+store.js binds a viewer to BoardReader and BookingRepository and supplies quota and post-commit functions. prepare.ts checks the quota before invoking the routing provider. query.ts handles reads and command.ts orchestrates writes. The D1 adapter owns snapshot loading, author and ride concurrency checks, receipts, guarded writes and the optional fresh view. The caller cannot pass another viewer into individual repository operations. The existing JavaScript export paths remain available to old consumers.
+
+seats.ts manages half-open leg capacity and occupancy. progress.ts validates trip participants, revision, driver role and time before applying arrival, pickup, missed pickup or completion. Failed code attempts advance the revision without a boarding notice. The model still owns coordinating notifications and other board policies.
+
+### UI and delivery
+
+Search state belongs to useRideSearch and creation state to useRideDraft. The page still coordinates navigation, session and cross-feature changes. SearchHeading, SearchForm, SearchFilters, SearchShortcuts and RideResults render the discovery journey. Shared palette, sizes and corner radii live in tokens.css.
+
+An authorized match refresh schedules a background check for live jobs or retryable pending device deliveries. A conditional 15-second lease reduces duplicate scans. Existing job and push guards remain authoritative. No additional client timer is required and this work never updates the scheduled cleanup heartbeat.
+
 ## Booking and match delivery refactor · 30 December 2026
 
 ### Booking and seat ownership

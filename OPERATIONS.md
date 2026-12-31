@@ -1,5 +1,11 @@
 # Wayfolk development incident guide
 
+## Typed board operations and active alert recovery · 31 December 2026
+
+Run WAYFOLK_SOAK_MINUTES=2 node tests/scale.mjs on Node 24 to exercise extended local traffic. The duration accepts 1 to 30 whole minutes. Each round issues 36 searches and 36 activity checks across rotating accounts, with a minimum eight seconds between round starts. Compare successful counts, p50 and p95 separately. An activity check reads event IDs and does not measure push delivery. Record hosted user journey timings independently.
+
+For delayed alerts, inspect scheduler health and watch for deferred job warnings. Active clients can now retry delivery via their normal authorized match refresh. The recovery lease lasts 15 seconds. Existing device retries use a separate lease. A successful retry during an active session says nothing about the host timer. Keep location sharing gated by the independent cleanup heartbeat.
+
 ## Booking and match delivery refactor · 30 December 2026
 
 Over a 28-day pilot window, at least 99% of committed match jobs should finish evaluation within 60 seconds. Count expired or lost jobs as failures. Count evaluation separately from push acceptance and phone display. This target needs hosted instrumentation before it can be reported. Continue using the existing discovery and booking objectives.

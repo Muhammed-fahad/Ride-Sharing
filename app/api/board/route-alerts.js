@@ -171,3 +171,21 @@ async function commitMatches(db,job,ride,segments,at,push,now){
     const results=await db.batch(writes)
     return push?results[1].meta.changes:0
 }
+
+// A verified client's existing match refresh can recover a lost post callback.
+// Avoid writing a throttle record on empty polls. The short lease only limits
+// scans. Per-job guards still protect delivery if a lease expires mid-batch.
+export async function recoverMatches(db,push,now=Date.now()){
+  const claimed=await db.prepare(`INSERT INTO community_records(id,payload)
+    SELECT 'receipt/recover-matches',json_object('until',?1+15000)
+    WHERE EXISTS(SELECT 1 FROM community_records WHERE id GLOB 'receipt/match-*'
+      AND json_extract(payload,'$.until')>?1)
+      OR (?2=1 AND EXISTS(SELECT 1 FROM trip_push
+        WHERE pending>?1-300000 AND retry<=?1 AND expires>?1))
+    ON CONFLICT(id) DO UPDATE SET payload=excluded.payload
+    WHERE json_extract(payload,'$.until')<=?1 RETURNING id`).bind(now,push?1:0).first()
+  if(!claimed)return 0
+  const queued=await notifyRoutes(db,null,push,now)
+  if(!queued&&push)await flushPush(db,push,now)
+  return queued
+}

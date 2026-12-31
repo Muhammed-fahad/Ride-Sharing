@@ -1,5 +1,11 @@
 # Architecture verification · 29 December 2026
 
+## Typed board operations and active alert recovery · 31 December 2026
+
+295 local unit tests passed, including malformed request rejection before storage, denied quota before matching, architecture boundaries and theme token resolution. Local verification passed strict type checks, D1 upgrade and rollback, contention, concurrent match recovery, pending device retry, load, build, isolated restore and scheduled cleanup drills. Chromium passed planning, mobile sign-in and community booking, including both posting orders, offline replay, pickup, withdrawal and completion. A first integration run identified a missing quota dependency. The corrected gateway and matching interface passed the rerun.
+
+Two minutes of local D1 traffic with 36 synthetic accounts, three communities and 720 initial rides produced 540 successful searches and 540 successful activity reads. Search p95 was 174.93 ms and activity p95 was 95.29 ms. These are handler and response decoding measurements on a local fixture.
+
 ## Booking and match delivery refactor · 30 December 2026
 
 292 unit tests passed locally. Domain tests exercise expired approval, overlapping and adjacent legs, withdrawal and HTTP version negotiation. Query plans verify indexed lookups of both immediate and recovery jobs. Local D1 fault injection interrupts acknowledgement, checks rollback of watch and device writes, then races two workers and observes one queued notification. Synthetic timing includes local database overhead and excludes real device transport.

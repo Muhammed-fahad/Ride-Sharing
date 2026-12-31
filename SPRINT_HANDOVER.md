@@ -1,5 +1,9 @@
 # Engineering handover
 
+## Typed board operations and active alert recovery · 31 December 2026
+
+Use Node 24 and run npm run verify and the three browser suites. Run WAYFOLK_SOAK_MINUTES=2 node tests/scale.mjs to reproduce the extended local load check. Verify the hosted cleanup heartbeat independently of active-session recovery. During an authorized pilot, test both posting orders with separate accounts and a closed app on each OS, including opt-out, duplicate suppression and expiry. Keep the current audience private until a separate pilot decision. Existing entry points and data formats support rollback to the preceding revision.
+
 ## Booking and match delivery refactor · 30 December 2026
 
 Verify a missed callback by running tests/route-alerts-d1.mjs. The injected trigger intentionally emits one deferred job warning. Inspect only aggregate pending counts and delivery age. Verify scheduled recovery and browser push on authorized devices before relying on unattended delivery. Continue with smaller search and compose components, typed booking persistence and per-action request and response schemas. A rollback to the previous reader ignores match receipts until expiry. It cannot recover queued matches.

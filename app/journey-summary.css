@@ -1,6 +1,6 @@
 .journey-summary {
   border: 1px solid #dbe4f0;
-  border-radius: 16px;
+  border-radius:var(--wf-radius-lg);
   background: #f7faff;
   color: #162d47;
   padding: 16px;

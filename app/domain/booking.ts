@@ -7,7 +7,7 @@ export interface Booking {
   parentRide?:string
   archived?:boolean
   pendingUntil?:number
-  peer?:unknown
+  peer?:{gid?:string}
   from?:string
   to?:string
   pickupCode?:string
@@ -17,7 +17,7 @@ export interface Booking {
   arrivedAt?:number
 }
 
-export function hold(ride:Booking,guest:string,peer:unknown,from:string,to:string,start:number,now:number){
+export function hold(ride:Booking,guest:string,peer:{gid?:string},from:string,to:string,start:number,now:number){
   if(ride.status||ride.guest||ride.archived||!(start>now))throw Error("Ride no longer available.")
   Object.assign(ride,{guest,peer,from,to,status:"Pending",
     pendingUntil:Math.min(start,now+HOLD_MINUTES*60000),revision:(ride.revision??0)+1})

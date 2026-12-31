@@ -1,5 +1,9 @@
 # Wayfolk · 29 December 2026
 
+## Typed board operations and active alert recovery · 31 December 2026
+
+Board v1 now checks required fields for 42 operations. The application binds each verified viewer to read and write interfaces. Commands, queries, routing preparation, transaction persistence, concurrency, seat allocation, trip progress and matching use strict TypeScript. Search components and a separate ride editor hook share design tokens across themes. Match refreshes can recover deferred work during active use. No database migration or new external service is required.
+
 ## Booking and match delivery refactor · 30 December 2026
 
 The first low-level design migration keeps the current modular application. Booking mutations, match strategies, notification delivery and board API negotiation now have dedicated modules. Navigation, the ride dialog, trip synchronization and demo fixtures moved out of the main page. Existing D1 records require no conversion.

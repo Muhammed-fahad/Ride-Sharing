@@ -1,3 +1,14 @@
+// @ts-check
+/** @typedef {{userId:string,email?:string}} Principal */
+/** @typedef {(job:unknown)=>Promise<unknown>} RouteProvider */
+/** @typedef {<T>(name:string,run:()=>Promise<T>)=>Promise<T>} Measure */
+/** @typedef {{projectRead:boolean,span?:Measure,route?:RouteProvider,push?:unknown,identity:{email?:string,domains?:unknown},activityOnly?:boolean,projected?:boolean,query?:{gid?:string},action?:import("../../domain/operations.ts").BoardRequest}} Policy */
+import {notifyRoutes} from "./route-alerts.js"
+import {drain} from "../events.js"
+import {flushPush} from "./push.js"
+import {projected} from "./protocol.js"
+import {validRequest} from "../../domain/operations.ts"
+import {boardRepository} from "./repository.js"
 // Compatibility entry point for existing callers. Hosted requests use serveBoard.
 import {privateBoard} from "../../private-board.js"
 import {queryBoard} from "./queries.js"
@@ -6,20 +17,41 @@ import {result} from "./protocol.js"
 import {prepareMatching} from "./matching.js"
 import {readAction} from "./input.js"
 
-export {allowSearch} from "./quota.js"
+import {allowSearch} from "./quota.js"
+export {allowSearch}
 export {alertIds, readView, readState, commitState} from "./repository.js"
 
 // HTTP boundary. Never expose the internal transaction snapshot directly.
+/**
+ * @param {Request} req
+ * @param {D1Database} db
+ * @param {Principal} user
+ * @param {boolean} admin
+ * @param {boolean} [safety]
+ * @param {RouteProvider} [route]
+ * @param {unknown} [push]
+ * @param {string} [workDomains]
+ * @param {Measure} [span]
+ */
 export async function serveBoard(req, db, user, admin, safety = admin, route, push, workDomains, span) {
+  /** @type {Policy} */
   const policy = {projectRead:true,span,route,push,identity:{email:user?.email}}
-  try{policy.identity.domains=JSON.parse(workDomains)}catch{ /* manual membership review */ }
+  try{policy.identity.domains=JSON.parse(workDomains??"")}catch{ /* manual membership review */ }
   const response = await handleBoard(req,db,user,admin,safety,policy)
   if (!response.ok || policy.projected) return response
+  /** @type {import("../../domain/board.ts").View} */
   const board=await response.json()
-  if(policy.activityOnly)return result({events:(board.me?.activity||[]).map(x=>x.id)})
-  return result(privateBoard(board,policy.query,true))
+  return projected(policy.action,privateBoard(board,policy.query,true))
 }
 
+/**
+ * @param {Request} req
+ * @param {D1Database} db
+ * @param {Principal} user
+ * @param {boolean} admin
+ * @param {boolean} [safety]
+ * @param {Policy} [policy]
+ */
 export async function handleBoard(req, db, user, admin, safety = admin, policy) {
   if (!user || req.headers.get("x-wayfolk") !== "1")
     return result({ error: "Sign in required." }, 401);
@@ -35,9 +67,21 @@ export async function handleBoard(req, db, user, admin, safety = admin, policy) 
     JSON.stringify(action).length > 4096
   )
     return result({ error: "Invalid action." }, 400);
-  const context={db,userId:user.userId,admin,safety,policy,action}
+  if(policy){
+    if(!validRequest(action))return result({error:"Invalid action.",code:"INVALID_ACTION"},400)
+    policy.action=action
+  }
+  const viewer={userId:user.userId,admin,safety}
+  /** @type {Parameters<typeof executeBoard>[0]["effects"]} */
+  const effects={
+    matches:posts=>notifyRoutes(db,posts,policy?.push),
+    flush:()=>flushPush(db,policy?.push),
+    drain:()=>drain(db)
+  }
+  const context={...viewer,repository:boardRepository(db,viewer),effects,policy,action}
+  /** @type {Measure} */
   const measure=policy?.span??((_name,run)=>run())
-  const rejected=await measure("matching",()=>prepareMatching(context))
+  const rejected=await measure("matching",()=>prepareMatching({...context,allow:scope=>allowSearch(db,user.userId,scope)}))
   if(rejected) return rejected
   if(action.op==="read") return measure("query",()=>queryBoard(context))
   return measure("command",()=>executeBoard({...context,key:req.headers.get("idempotency-key")}))

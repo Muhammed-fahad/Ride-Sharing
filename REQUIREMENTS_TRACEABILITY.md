@@ -1,5 +1,16 @@
 # Wayfolk acceptance matrix
 
+## Typed board operations and active alert recovery · 31 December 2026
+
+| Area | Evidence | Scope |
+| --- | --- | --- |
+| Typed booking and persistence | Strict domain configuration, booking and D1 suites | Command, query, match, seat and progress paths. Legacy feature modules remain |
+| Request and response validation | 42 board operations and four read envelopes, architecture tests | Optional and nested details still checked by features |
+| Discovery and composition | Five components, two state hooks and three browser suites | Page coordination retained |
+| Design system | Shared sizing and light and dark palette, token tests, planner widths and contrast | Existing visual treatments preserved |
+| Active retry | D1 rollback, two workers, pending push retry and consent | Unattended host and device receipt require evidence |
+| Reliability | Two-minute local workload with 1,080 successful measured reads | Hosted pilot still open |
+
 ## Booking and match delivery refactor · 30 December 2026
 
 | Low-level design area | Change and evidence | Remaining work |

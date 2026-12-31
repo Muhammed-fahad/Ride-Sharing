@@ -1,5 +1,5 @@
 {
   "extends":"./tsconfig.json",
-  "compilerOptions":{"strict":true,"incremental":false,"noEmit":true,"types":[]},
-  "include":["app/domain/**/*.ts"]
+  "compilerOptions":{"strict":true,"incremental":false,"noEmit":true,"types":["@cloudflare/workers-types"],"allowImportingTsExtensions":true},
+  "include":["app/domain/**/*.ts","app/api/board/*.ts","app/api/board/store.js"]
 }

@@ -1,5 +1,9 @@
 # Backend dependency map
 
+## Typed board operations and active alert recovery · 31 December 2026
+
+The board entry point type-checks its injected dependencies against the command, query and matching signatures. The D1 adapter calls d1-snapshot, d1-concurrency and d1-matches. Domain booking, progress, seats, segments and operations modules do not call storage or network providers. The route status endpoint calls recoverMatches after authorization and quota checks. The interaction tests use synthetic D1 and browser accounts.
+
 ## Booking and match delivery refactor · 30 December 2026
 
 page.jsx composes AppNavigation, RideDetails, useTripSync and demo-board. model.js calls domain/booking.ts. private-board.js delegates to capacity.js and re-exports domain/matching.js for existing callers. execute.js passes new posts to repository.js and match-jobs.js. route-alerts.js supplies persistence and push adapters to domain/delivery.ts. The worker and verified session entry point share the same retry path. Board session, client and HTTP handler share domain/contract.ts.

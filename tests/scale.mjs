@@ -83,6 +83,19 @@ try {
   }
   const workload={firstSearch:await measure("firstSearch",false,1),
     alerts:await measure("alerts",true,100),search:await measure("search",false,100)}
+  // Use the same scoped fixture for an optional extended pilot. Keep
+  // requests within quota by rotating accounts and rate-limiting rounds.
+  const minutes=Number(process.env.WAYFOLK_SOAK_MINUTES||0)
+  assert.ok(Number.isInteger(minutes)&&minutes>=0&&minutes<=30)
+  if(minutes){
+    const start=performance.now()
+    do {
+      const tick=performance.now()
+      await Promise.all([measure("steadySearch",false,36),measure("steadyActivity",true,36)])
+      await new Promise(resolve=>setTimeout(resolve,Math.max(0,8000-(performance.now()-tick))))
+    }while(performance.now()-start<minutes*60000)
+    workload.elapsedMs=Math.round(performance.now()-start)
+  }
   await call(null,reader(0));
   const writes = Array.from({length:12},(_,i)=>({
     i,key:crypto.randomUUID(),action:{...base,op:"post",activeId:group(i),time:"21:00"}

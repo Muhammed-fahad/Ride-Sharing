@@ -1,4 +1,5 @@
 "use client"
+import {translate} from "./journey.js"
 import React, {forwardRef,useEffect,useId,useImperativeHandle,useMemo,useRef,useState} from "react"
 import {createPortal} from "react-dom"
 import {Bookmark,BookmarkCheck,MapPin} from "lucide-react"
@@ -7,9 +8,10 @@ import {key} from "./model.js"
 import {moveOption,popupGeometry,stopOptions} from "./stop-input.js"
 
 const StopInput = forwardRef(function StopInput({
-  onlineRequest,onPlace,suggestions, saved=[], onSave, onRemove, value="", maxLength=50,
+  language="en",onlineRequest,onPlace,suggestions, saved=[], onSave, onRemove, value="", maxLength=50,
   onFocus,onBlur,onClick,onChange,onKeyDown,...inputProps
 }, ref) {
+  const tr=x=>translate(language,x)
   const id=useId()
   const input=useRef(null), popup=useRef(null), saveButton=useRef(null)
   const [box,setBox]=useState(null)
@@ -118,7 +120,7 @@ const StopInput = forwardRef(function StopInput({
       onFocus={e=>{position();onFocus?.(e)}} onBlur={blur}
       onClick={e=>{position();onClick?.(e)}} onKeyDown={keys}
       onChange={e=>{setChoice("");type(onlineRequest?e.target.value:"");setRemote(null);position();onChange(e)}}/>
-    {active&&createPortal(<div className="stop-pop" ref={popup} style={box}>
+    {active&&createPortal(<div lang={language} className="stop-pop" ref={popup} style={box}>
       {canSave&&<button type="button" ref={saveButton} className="stop-save" onMouseDown={e=>e.preventDefault()}
         onBlur={e=>{if(e.relatedTarget!==input.current)close()}}
         onKeyDown={e=>{
@@ -134,18 +136,18 @@ const StopInput = forwardRef(function StopInput({
           close()
         }}>
         {existing?<BookmarkCheck aria-hidden="true" size={17}/>:<Bookmark aria-hidden="true" size={17}/>}
-        {existing?"Remove saved place":"Save place"}
+        {tr(existing?"Remove saved place":"Save place")}
       </button>}
       <div role="status" className={rows.length?"stop-sr":""}>
-        {rows.length?rows.length+" places suggested. Use arrow keys to choose.":"No suggestions. You can type a stop."}
+        {rows.length?tr("{n} places suggested. Use arrow keys to choose.").replace("{n}",rows.length):tr("No suggestions. You can type a stop.")}
       </div>
-      {query&&<div role="status">{!results?"Finding places…":results.failed?"Online search unavailable. Type a stop.":results.places.length?"Geoapify · select to pin":"No online matches"}</div>}
-      <div id={id} role="listbox" aria-label="Place suggestions">
+      {query&&<div role="status">{tr(!results?"Finding places…":results.failed?"Online search unavailable. Type a stop.":results.places.length?"Geoapify · select to pin":"No online matches")}</div>}
+      <div id={id} role="listbox" aria-label={tr("Place suggestions")}>
         {rows.map((row,i)=><div role="option" id={id+"-"+i} key={i+row.label}
           aria-selected={i===index} aria-label={row.label}
           onMouseDown={e=>e.preventDefault()} onClick={()=>select(row)}>
           {row.saved?<BookmarkCheck size={17} aria-hidden="true"/>:<MapPin size={17} aria-hidden="true"/>}
-          <span>{row.label}</span>{row.point&&<small>Pin</small>}{row.saved&&<small>Saved</small>}
+          <span>{row.label}</span>{row.point&&<small>{tr("Pin")}</small>}{row.saved&&<small>{tr("Saved")}</small>}
         </div>)}
       </div>
     </div>,document.body)}

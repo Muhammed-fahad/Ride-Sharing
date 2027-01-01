@@ -238,6 +238,7 @@ try{
   const shifted=await page.getByLabel("Pickup time (IST)").inputValue()
   assert.equal(Number(shifted.slice(0,2)),(Number(timeValue.slice(0,2))+1)%24)
   await click("Post request")
+  await page.locator(".wf-pin-review").first().waitFor()
   assert.equal(await page.locator(".wf-pin-review").count(),2)
   await page.getByPlaceholder("e.g. Main gate, visitor pickup").fill("Main gate")
   await click("Continue")
@@ -425,3 +426,6 @@ try{
 }finally{
   await browser.close()
 }
+
+// Exercise the narrow-screen search budget in the Chromium CI job.
+await import("./experience.browser.mjs")

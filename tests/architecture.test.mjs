@@ -200,3 +200,27 @@ test("non-board reply shapes fail closed on extra nested data",()=>{
   assert.ok(validSettlement({...statement,history:[{state:"paid",updated:1}]}))
   assert.ok(!validSettlement({...statement,history:[{state:"paid",updated:1,payment:"hidden"}]}))
 })
+
+import {budget,boardError,markSearch} from "../app/domain/experience.ts"
+test("Search options reject malformed requests before quota use",()=>{
+ const query={kind:"offer",gid:"a",from:"A",to:"B"}
+ for(const extra of [{filters:{price:[]}}, {filters:{space:"yes"}},{filters:{maxDetourMinutes:-1}},
+   {pickupNames:["one","two","three","four"]},{pickupNames:[null]}]){
+   assert.equal(validRequest({op:"read",query,alternatives:true,...extra}),false)
+ }
+ assert.ok(validRequest({op:"read",query,alternatives:true,filters:{price:"",vehicle:"Any vehicle",directOnly:false,space:true}}))
+ assert.equal(validRequest({op:"read",query:{mode:"nearby",area:[91,0],radius:2,fixAt:1}}),false)
+ assert.equal(validRequest({op:"read",query:{to:[]}}),false)
+ assert.equal(boardError(0,true).code,"UNKNOWN_OUTCOME")
+ assert.equal(boardError(429,false).code,"RATE_LIMITED")
+})
+test("Performance thresholds require complete groups and reject equality",()=>{
+ const times=Array(95).fill(1499).concat(Array(5).fill(6000))
+ assert.deepEqual(budget("browser",times),{p95:1499,pass:true})
+ times[0]=1500
+ assert.equal(budget("browser",times).pass,false)
+ assert.equal(budget("worker",Array(100).fill(300)).pass,false)
+ assert.throws(()=>budget("browser",times.slice(1)))
+ assert.throws(()=>budget("browser",[...times,NaN]))
+ assert.doesNotThrow(()=>markSearch(10,{getEntriesByName(){throw Error()}}))
+})

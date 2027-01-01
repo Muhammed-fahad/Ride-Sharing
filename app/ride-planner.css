@@ -70,3 +70,34 @@
   .directory .finder input,.directory .finder select{min-width:0;font-size:var(--wf-body-size)}
   .bar nav:not(:lang(en)) button{font-size:11px;min-width:0;line-height:1.4;white-space:normal;overflow-wrap:anywhere}
 }
+
+/* Preserve the keyboard focus ring, including the transparent date selector. */
+.wf-journey :is(.when,.group-picker,.loc):focus-within,.ride-editor :focus-visible,
+.wf-journey button:focus-visible,.wf-recovery button:focus-visible{
+ outline:3px solid var(--link);outline-offset:3px;border-radius:var(--wf-radius-sm)
+}
+.wf-wait{padding:1.5rem;text-align:center;color:var(--sub)}
+.wf-recovery p,.wf-validation,.ride-editor label,.wf-results{line-height:1.5;overflow-wrap:anywhere}
+.wf-results button,.wf-recovery button,.editor-controls button{min-height:var(--wf-touch);white-space:normal}
+.wf-results,.editor-controls,.ride-editor .vehicles{flex-wrap:wrap}
+.ride-editor :is(input,select),.wf-route .loc input{min-width:0;max-width:100%}
+.ride-editor:not(:lang(en)) :is(h1,h2,li,button,label){line-height:1.5;letter-spacing:normal;overflow-wrap:anywhere;white-space:normal}
+.ride-editor:not(:lang(en)) li{flex-wrap:wrap;min-width:0}
+html[data-wf-typing]{scroll-padding-bottom:calc(5rem + var(--wf-keyboard,0px))}
+@media(max-width:850px){
+ .ride-editor .editor-controls{position:sticky;bottom:0;background:var(--panel);padding:12px 0 calc(12px + env(safe-area-inset-bottom));gap:10px;z-index:2}
+ html[data-wf-typing] .ride-editor .editor-controls{position:static}
+ .ride-editor .editor-controls .primary{min-width:0;flex:1;padding-inline:12px}
+ .ride-editor :is(input,select,textarea),.wf-route input{font-size:max(1rem,16px)}
+ .dialog.wf-sheet:focus-within{max-height:calc(95dvh - var(--wf-keyboard,0px))}
+ .wf-journey button,.wf-journey b,.wf-journey label,.wf-journey span,.ride-editor button{overflow-wrap:anywhere;min-width:0}
+ .wf-recovery button.primary{width:100%;justify-content:center}
+}
+@media(max-width:24rem){
+ .ride-editor .when-pair{grid-template-columns:minmax(0,1fr)}
+ .ride-editor .bar>span{display:none}
+ .ride-editor .vehicles button{flex:1 1 auto}
+}
+@media(prefers-reduced-motion:reduce){
+ html:focus-within,html,body,.wf-sheet-body{scroll-behavior:auto!important}
+}

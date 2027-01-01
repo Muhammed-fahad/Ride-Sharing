@@ -1,4 +1,5 @@
 import type {Action,BoardReader,BookingRepository,Intent,Ride,Snapshot,State,Stored,Viewer} from "../../domain/board.ts"
+import {quotaStatement} from "./quota.js"
 import {enqueueMatches} from "./match-jobs.js"
 import {bounds,geographicCandidates} from "./region.js"
 import {commandRows} from "./commands.js";
@@ -99,6 +100,20 @@ function viewQuery(db:D1Database, userId:string, admin:boolean, safety:boolean, 
   const box=bounds(queryArea)
   const query = "SELECT id,payload FROM (" + scopedSQL(!!box) + ")" + legacySQL;
   return db.prepare(query).bind(userId, admin ? 1 : 0, day(), safety ? 1 : 0,discovery,...(box??[]));
+}
+
+// Charge and read in the same transaction. The unique token prevents a
+// denied request from reusing the previous admission, including at rollover.
+// Only plain stop searches are eligible. The original projection still applies.
+export async function searchView(db:D1Database,{userId,admin,safety}:Viewer,group:string){
+  const token=crypto.randomUUID()
+  const {id,statement}=await quotaStatement(db,userId,"search",token)
+  const sql="SELECT id,payload FROM (SELECT id,payload FROM ("+scopedSQL()+")"+legacySQL+
+    ") WHERE (SELECT json_extract(payload,'$.token') FROM community_records WHERE id=?6)=?7"
+  const read=db.prepare(sql).bind(userId,admin?1:0,day(),safety?1:0,group,id,token)
+  const [charge,rows]=await db.batch<Stored>([statement,read])
+  if(charge.results.length!==1||charge.results[0].id!==id)return null
+  return view(hydrate(rows.results).state,userId,admin,safety)
 }
 
 export async function readView(db:D1Database, userId:string, admin:boolean, safety:boolean, discovery:string|null=null,queryArea?:unknown) {

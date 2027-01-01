@@ -1,3 +1,4 @@
+import {boardError} from "./domain/experience.ts"
 import {versionHeader,boardVersion} from "./domain/contract.ts"
 import {progressOps} from "./trip-progress.js"
 import {markBooking,dismissBooking,pendingBookings} from "./recovery.js"
@@ -36,21 +37,21 @@ export async function sendBoard(action, request = fetch) {
       res = await request("/api/board", {
         method: "POST", headers, body, signal: AbortSignal.timeout(12000),
       })
+      if(res.status===429&&!write)throw boardError(429,false)
       if (res.status >= 500) throw Error()
       if (res.status !== 401) payload = await res.json()
-    } catch {
+    } catch (error) {
+      if(error?.code==="RATE_LIMITED")throw error
       uncertain=true
       if (!attempt && write) continue
-      throw Error(write
-        ? "Couldn’t confirm the update. Check the board or retry with the same details."
-        : "Couldn’t load the board. Check your connection and try again.")
+      throw boardError(0,!!write)
     }
     // Only a new post can safely retry a revision race without a new decision.
     if (!attempt && action.op === "post" && res.status === 409 && payload.code === "BOARD_CHANGED") continue
     if(booking&&(res.ok||(!uncertain&&!unresolved)))dismissBooking(write.key)
     if (res.status===403 && payload?.code==="VERIFY_MOBILE") throw Object.assign(Error(payload.error),{code:payload.code})
     if (res.status === 401) throw Object.assign(Error("Sign in to the hosted app to use the community board."),{code:"SIGNED_OUT"})
-    if (!res.ok || payload.error) throw Error(payload.error || "Refresh the board and try again.")
+    if (!res.ok || payload.error) throw boardError(res.status,!!write,payload?.error)
     if (write) write.clear()
     return payload
   }

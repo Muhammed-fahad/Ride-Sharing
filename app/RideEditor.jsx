@@ -1,4 +1,5 @@
 "use client"
+import {translate} from "./journey.js"
 import {datesFor, soon} from "./schedule.js"
 import {useEffect, useRef} from "react"
 import {Check, Route, Plus, X, Users, CarFront, Bike, Clock, LockKeyhole, PenLine, MapPinned} from "lucide-react"
@@ -31,8 +32,9 @@ export default function RideEditor({
   close,
   recovery,
   suggestions,
-  initialGroup, pickupTime, initialPins={}, initialQuote=null,
+  language="en", initialGroup, pickupTime, initialPins={}, initialQuote=null,
 }) {
+  const tr=label=>translate(language,label)
   const offer = kind === "offer";
   const {openPickup,setOpenPickup,step,go,problem,warn,coords,setCoords,
     count,setCount,online,setOnline,estimate,setEstimate,draft,set,
@@ -131,7 +133,7 @@ export default function RideEditor({
       <div className="ticket-body">
         <div className="ticket-head">
           <Users size={18} />
-          {target?.co || "Choose a community"}
+          {target?.co || tr("Choose a community")}
         </div>
         <div className="legs">
           {[
@@ -178,7 +180,7 @@ export default function RideEditor({
     </div>
   );
   return (
-    <div className="ride-editor">
+    <div lang={language} className="ride-editor">
       <header>
         <div className="wrap bar">
           <strong>
@@ -187,15 +189,15 @@ export default function RideEditor({
             </span>
             Wayfolk
           </strong>
-          <span>{live ? "Community board" : "Demo board"}</span>
+          <span>{tr(live ? "Community board" : "Demo board")}</span>
           <button type="button" disabled={busy} onClick={close}>
-            Cancel
+            {tr("Cancel")}
           </button>
         </div>
       </header>
       <main>
-        <h1>{offer ? "Offer a ride" : "Request a ride"}</h1>
-        {offline&&<p className="wf-offline" role="status">You’re offline. You can edit this ride now and reconnect to post it.</p>}
+        <h1>{tr(offer ? "Offer a ride" : "Request a ride")}</h1>
+        {offline&&<p className="wf-offline" role="status">{tr("You’re offline. You can edit this ride now and reconnect to post it.")}</p>}
         <ol>
           {["Route", "Details", "Review"].map((t, i) => (
             <li
@@ -204,7 +206,7 @@ export default function RideEditor({
               className={step >= i ? "reached" : ""}
             >
               <span>{step > i ? <Check size={16} /> : i + 1}</span>
-              {t}
+              {tr(t)}
             </li>
           ))}
         </ol>
@@ -216,14 +218,14 @@ export default function RideEditor({
                   "Where are you going?",
                   "When are you leaving?",
                   offer ? "Review your offer" : "Review your request",
-                ][step]
+                ].map(tr)[step]
               }
             </h2>
 
             {step === 0 && (
               <>
                 <label>
-                  Community
+                  {tr("Community")}
                   <select
                     required
                     value={trip.activeId}
@@ -232,7 +234,7 @@ export default function RideEditor({
                     }
                   >
                     <option value="" disabled>
-                      Choose a community
+                      {tr("Choose a community")}
                     </option>
                     {list.map((g) => (
                       <option key={g.gid} value={g.gid}>
@@ -259,10 +261,10 @@ export default function RideEditor({
                 )}
                 {live&&<OnlinePlaces enabled={online} setEnabled={setOnline}/>}
                 <label>
-                  From
-                  <StopInput required saved={data.me?.savedPlaces} suggestions={[...landmarks.map(p=>p.name),...suggestions]}
+                  {tr("From")}
+                  <StopInput language={language} required saved={data.me?.savedPlaces} suggestions={[...landmarks.map(p=>p.name),...suggestions]}
                     maxLength={50}
-                    placeholder="Pickup location"
+                    placeholder={tr("Pickup location")}
                     onlineRequest={online&&request} onPlace={place=>applyPin("start",place)} {...field("start")}
                   />
                 </label>
@@ -270,7 +272,7 @@ export default function RideEditor({
                   <div className="extra" key={name}>
                     <label>
                       Stop {i + 1}
-                      <StopInput required saved={data.me?.savedPlaces} suggestions={[...landmarks.map(p=>p.name),...suggestions]}
+                      <StopInput language={language} required saved={data.me?.savedPlaces} suggestions={[...landmarks.map(p=>p.name),...suggestions]}
                         maxLength={50}
                         onlineRequest={online&&request} onPlace={place=>applyPin(name,place)} {...field(name)}
                       />
@@ -299,23 +301,23 @@ export default function RideEditor({
                     onClick={() => setCount(count + 1)}
                   >
                     <Plus size={16} />
-                    Add a stop
+                    {tr("Add a stop")}
                   </button>
                 )}
                 <label>
-                  To
-                  <StopInput required saved={data.me?.savedPlaces} suggestions={[...landmarks.map(p=>p.name),...suggestions]}
+                  {tr("To")}
+                  <StopInput language={language} required saved={data.me?.savedPlaces} suggestions={[...landmarks.map(p=>p.name),...suggestions]}
                     maxLength={50}
-                    placeholder="Destination"
+                    placeholder={tr("Destination")}
                     onlineRequest={online&&request} onPlace={place=>applyPin("end",place)} {...field("end")}
                   />
                 </label>
                 <label>
-                  Public meeting point
+                  {tr("Public meeting point")}
                   <input
                     required
                     maxLength={50}
-                    placeholder="e.g. Main gate, visitor pickup"
+                    placeholder={tr("e.g. Main gate, visitor pickup")}
                     {...field("point")}
                   />
                 </label>
@@ -324,16 +326,16 @@ export default function RideEditor({
                   <button type="button" onClick={()=>{
                     setCoords(old=>({...old,[k]:""}))
                     change({allowRouting:false,...(k==="start"?{allowNearby:false}:{})})
-                  }}>Remove pin</button>
+                  }}>{tr("Remove pin")}</button>
                 </div>)}
                 <StreetMap initiallyOpen={openPickup} key={trip.activeId+"-"+count} fields={labels} request={request}
                   points={points}
                   centre={live?landmarks[0]?.point:null}
                   apply={applyPin} onPreview={(p,r)=>setEstimate(driveQuote(p,r))}/>
                 <details className="wf-extras" ref={extras}>
-                  <summary>More pin options{Object.values(coords).some(Boolean)?" · Pins added":""}</summary>
-                {!offer&&<label>Public pickup pin (optional)
-                  <small>Choose a public landmark on the map or paste its latitude and longitude. We round the pin to three decimals and share it after confirmation. Never use a home address. </small>
+                  <summary>{tr("More pin options")}{Object.values(coords).some(Boolean)?" · Pins added":""}</summary>
+                {!offer&&<label>{tr("Public pickup pin (optional)")}
+                  <small>{tr("Choose a public landmark on the map or paste its latitude and longitude. We round the pin to three decimals and share it after confirmation. Never use a home address.")} </small>
                   <input placeholder="Latitude, longitude" maxLength={50} value={coords.start||""}
                     onChange={e=>{change({allowNearby:false,allowRouting:false});setCoords({...coords,start:e.target.value})}}/>
                 </label>}
@@ -347,16 +349,16 @@ export default function RideEditor({
                     setCoords(old=>({...old,start:point.join(", ")}))
                   }}/>}
                 {!offer&&<details className="pin-input">
-                  <summary>Add a public destination pin (optional)</summary>
-                  <small>For route matching, use a public landmark only. We round to three decimal places and share the pin after confirmation.</small>
+                  <summary>{tr("Add a public destination pin (optional)")}</summary>
+                  <small>{tr("For route matching, use a public landmark only. We round to three decimal places and share the pin after confirmation.")}</small>
                   <label>Destination latitude, longitude
                     <input placeholder="Public drop-off coordinates" maxLength={50} value={coords.end||""}
                       onChange={e=>{change({allowRouting:false});setCoords({...coords,end:e.target.value})}}/>
                   </label>
                 </details>}
                 {offer && <details className="pin-input">
-                  <summary>Add public stop pins (optional)</summary>
-                  <small>Paste latitude, longitude for public landmarks only. Pins are rounded to three decimal places and shared after confirmation. Never pin a home.</small>
+                  <summary>{tr("Add public stop pins (optional)")}</summary>
+                  <small>{tr("Paste latitude, longitude for public landmarks only. Pins are rounded to three decimal places and shared after confirmation. Never pin a home.")}</small>
                   {labels.map((name,i)=><label key={name}>Pin {i+1} · {trip[name]||"Stop"}
                     <input placeholder="Latitude, longitude" maxLength={50} value={coords[name]||""}
                       onChange={e=>{change({allowRouting:false,...(name==="start"?{allowNearby:false}:{})});setCoords({...coords,[name]:e.target.value})}}/>
@@ -367,13 +369,13 @@ export default function RideEditor({
             )}
             {step === 1 && (
               <>
-                {!offer&&!prepared.pins?.[0]&&<><small>Opening the map sends your IP and map area to OpenStreetMap.</small><button type="button" className="outline" onClick={()=>{move(0);setOpenPickup(true)}}>Choose pickup on map</button></>}
-                <button type="button" className="outline" onClick={()=>change({...soon(),weeks:1})}>Leave in 15 minutes</button>
-                {!offer&&<><button type="button" className="outline" disabled={!prepared.pins?.[0]} onClick={()=>change({...soon(Date.now(),10),weeks:1,instant:true,allowNearby:true})}>Request now</button>
+                {!offer&&!prepared.pins?.[0]&&<><small>{tr("Opening the map sends your IP and map area to OpenStreetMap.")}</small><button type="button" className="outline" onClick={()=>{move(0);setOpenPickup(true)}}>{tr("Choose pickup on map")}</button></>}
+                <button type="button" className="outline" onClick={()=>change({...soon(),weeks:1})}>{tr("Leave in 15 minutes")}</button>
+                {!offer&&<><button type="button" className="outline" disabled={!prepared.pins?.[0]} onClick={()=>change({...soon(Date.now(),10),weeks:1,instant:true,allowNearby:true})}>{tr("Request now")}</button>
                   <small>{!prepared.pins?.[0]?"Add a public pickup pin first. ":""}Request now immediately lists your trip for nearby drivers in this community. Approve a response within ten minutes.</small></>}
                 <div className="when-pair">
                   <label>
-                    Date
+                    {tr("Date")}
                     <input
                       required
                       type="date"
@@ -382,7 +384,7 @@ export default function RideEditor({
                     />
                   </label>
                   <label>
-                    Time (IST)
+                    {tr("Time (IST)")}
                     <input required type="time" {...field("time")} />
                   </label>
                 </div>
@@ -392,19 +394,19 @@ export default function RideEditor({
                 {offer && !live && <RoadEstimate ride={prepared} live={live} apply={fields=>
                   change(Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,String(v)])))}/>}
                 <label>
-                  Estimated trip length (minutes)
+                  {tr("Estimated trip length (minutes)")}
                   <input type="number" required min="1" max="1440" step="1" {...field("durationMinutes")} />
                 </label>
-                <label>Repeat<select value={trip.weeks} onChange={e=>change({weeks:Number(e.target.value)})}>
-                  <option value="1">Just once</option>
-                  {[2,3,4].map(n=><option key={n} value={n}>Weekly · {n} trips</option>)}
+                <label>{tr("Repeat")}<select value={trip.weeks} onChange={e=>change({weeks:Number(e.target.value)})}>
+                  <option value="1">{tr("Just once")}</option>
+                  {[2,3,4].map(n=><option key={n} value={n}>{tr("Weekly · {n} trips").replace("{n}",n)}</option>)}
                 </select></label>
-                {!offer&&live&&trip.vehicle!=="Bike"&&prepared.pins?.[0]&&prepared.pins[1]&&<label><input type="checkbox" checked={prepared.allowRouting} onChange={e=>change({allowRouting:e.target.checked})}/> Match car routes with detours
-                  <small>Send both public pins to Geoapify for road comparisons. Matching drivers in this community see stop names, extra minutes and estimated road distance and time to pickup.</small></label>}
-                {!offer&&prepared.pins?.[0]&&<label><input type="checkbox" checked={trip.allowNearby} onChange={e=>change({allowNearby:e.target.checked})}/> Include nearby drivers in this community
-                  <small>For the last hour before pickup, nearby drivers can see public stop names, time, budget and approximate distance from their rounded area without entering a destination. Your pin and name stay hidden until approval.</small></label>}
-                {offer&&trip.vehicle==="Car"&&<label>Passenger seats<select value={trip.capacity} onChange={e=>change({capacity:Number(e.target.value)})}>
-                  {[1,2,3,4].map(n=><option key={n}>{n}</option>)}</select><small>Use only available belted seats. Each approval reserves seats for its own route segment.</small></label>}
+                {!offer&&live&&trip.vehicle!=="Bike"&&prepared.pins?.[0]&&prepared.pins[1]&&<label><input type="checkbox" checked={prepared.allowRouting} onChange={e=>change({allowRouting:e.target.checked})}/> {tr("Match car routes with detours")}
+                  <small>{tr("Send both public pins to Geoapify for road comparisons. Matching drivers in this community see stop names, extra minutes and estimated road distance and time to pickup.")}</small></label>}
+                {!offer&&prepared.pins?.[0]&&<label><input type="checkbox" checked={trip.allowNearby} onChange={e=>change({allowNearby:e.target.checked})}/> {tr("Include nearby drivers in this community")}
+                  <small>{tr("For the last hour before pickup, nearby drivers can see public stop names, time, budget and approximate distance from their rounded area without entering a destination. Your pin and name stay hidden until approval.")}</small></label>}
+                {offer&&trip.vehicle==="Car"&&<label>{tr("Passenger seats")}<select value={trip.capacity} onChange={e=>change({capacity:Number(e.target.value)})}>
+                  {[1,2,3,4].map(n=><option key={n}>{n}</option>)}</select><small>{tr("Use only available belted seats. Each approval reserves seats for its own route segment.")}</small></label>}
                 {count>0 && <fieldset>
                   <legend>Stop timing</legend>
                   <small>Count from departure, including all stops in the trip length.</small>
@@ -418,7 +420,7 @@ export default function RideEditor({
                   <small>Enter 0 if all stops are on your usual route.</small>
                 </fieldset>}
                 <fieldset>
-                  <legend>Vehicle</legend>
+                  <legend>{tr("Vehicle")}</legend>
                   <div className="vehicles">
                     {(offer ? ["Car", "Bike"] : ["Car", "Bike", "Either"]).map(
                       (v) => (
@@ -433,13 +435,13 @@ export default function RideEditor({
                           ) : v === "Bike" ? (
                             <Bike size={20} />
                           ) : null}
-                          {v}
+                          {tr(v)}
                         </button>
                       ),
                     )}
                   </div>
                 </fieldset>
-                {offer&&trip.vehicle==="Car"&&<label><input type="checkbox" checked={trip.foldingSpace} onChange={e=>change({foldingSpace:e.target.checked})}/> Room for a folded wheelchair</label>}
+                {offer&&trip.vehicle==="Car"&&<label><input type="checkbox" checked={trip.foldingSpace} onChange={e=>change({foldingSpace:e.target.checked})}/> {tr("Room for a folded wheelchair")}</label>}
                 {quote?.amount&&<div className="wf-guide">
                   <button type="button" disabled={!!suggested&&draft.cost===null}
                     onClick={()=>{setAccepted(quote);change({cost:null})}}>
@@ -448,7 +450,7 @@ export default function RideEditor({
                   <small>Optional car share · ₹3/km rounded to the nearest ₹5, minimum ₹5. Edit below or keep ₹0. No payment is taken.</small>
                 </div>}
                 <label>
-                  {offer ? "Contribution per seat (₹)" : "Budget (₹)"}
+                  {tr(offer ? "Contribution per seat (₹)" : "Budget (₹)")}
                   <input
                     type="number"
                     required
@@ -466,17 +468,17 @@ export default function RideEditor({
               <>
                 {summary}
                 <JourneySummary ride={{...prepared,kind}}/>
-                {trip.foldingSpace&&<p>Room for a folded wheelchair</p>}
+                {trip.foldingSpace&&<p>{tr("Room for a folded wheelchair")}</p>}
                 {trip.weeks>1&&<p>{trip.weeks} separate trips at {trip.time} IST · {datesFor(trip.date,trip.weeks).join(" · ")}. Manage each date in My rides.</p>}
-                {prepared.allowRouting&&<p>Road comparisons enabled with Geoapify</p>}
+                {prepared.allowRouting&&<p>{tr("Road comparisons enabled with Geoapify")}</p>}
                 {prepared.instant&&<p>Ready now · approve a driver by {trip.time} IST</p>}
-                {prepared.allowNearby&&<p>Nearby discovery enabled for each departure in this community.</p>}
-                <small>Only matching members see the requested leg. Approval shares your name, agreed meeting point and relevant pins. Use public stops only.</small>
+                {prepared.allowNearby&&<p>{tr("Nearby discovery enabled for each departure in this community.")}</p>}
+                <small>{tr("Only matching members see the requested leg. Approval shares your name, agreed meeting point and relevant pins. Use public stops only.")}</small>
                 <div className="edits">
                   {["Edit route", "Edit details"].map((s, i) => (
                     <button key={i} type="button" onClick={() => move(i)}>
                       <PenLine size={15} />
-                      {s}
+                      {tr(s)}
                     </button>
                   ))}
                 </div>
@@ -486,7 +488,7 @@ export default function RideEditor({
               </>
             )}
             {(problem || (step === 2 && error)) && (
-              <p role="alert">{problem || error}</p>
+              <p role="alert">{tr(problem || error)}</p>
             )}
             {recovery}
             <div className="editor-controls">
@@ -496,7 +498,7 @@ export default function RideEditor({
                   disabled={busy}
                   onClick={() => move(step - 1)}
                 >
-                  Back
+                  {tr("Back")}
                 </button>
               )}
               <button
@@ -505,7 +507,7 @@ export default function RideEditor({
                 className="primary"
                 disabled={busy || (offline && step === 2)}
               >
-                {busy
+                {tr(busy
                   ? "Posting…"
                   : step === 0
                     ? "Continue"
@@ -513,7 +515,7 @@ export default function RideEditor({
                       ? "Review ride"
                       : offer
                         ? "Publish offer"
-                        : "Post request"}
+                        : "Post request")}
               </button>
             </div>
           </form>

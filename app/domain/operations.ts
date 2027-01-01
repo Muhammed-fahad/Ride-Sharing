@@ -1,3 +1,4 @@
+import {searchOptions} from "./search.ts"
 // Required v1 wire fields. Role, status and time-dependent rules still run
 // against the server snapshot. Optional extensions survive receipt hashing.
 const text=(x:unknown):x is string=>typeof x==="string"
@@ -35,6 +36,7 @@ export function validRequest(input:unknown):input is BoardRequest {
   if(input.revision!=null&&!count(input.revision))return false
   if(input.op==="clearActivity"&&input.ids!=null&&(!Array.isArray(input.ids)||!input.ids.every(text)))return false
   if(input.op==="read"){
+    if(!searchOptions(input))return false
     if([input.activityOnly,input.alternatives].some(v=>v!=null&&!flag(v)))return false
     if([input.activityOnly===true,input.alternatives===true,input.checkBooking!==undefined].filter(Boolean).length>1)return false
   }

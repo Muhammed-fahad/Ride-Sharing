@@ -1,3 +1,4 @@
+import {budget} from "../app/domain/experience.ts"
 // Local handler timings include Miniflare D1 and response decoding. No external requests.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -136,6 +137,9 @@ try {
   }
   console.log(JSON.stringify({localD1:true,projected,accounts:users.length,groups:3,bursts:1,
     initialRides:seed.rides.length,finalRides:final.state.rides.length,parity:true,workload,summary}));
+  // Guard local service latency separately from the hosted browser measurement.
+  const result=budget("worker",samples.search.map(row=>row.ms))
+  assert.ok(result.pass,"Local board search exceeded the service budget at "+result.p95+" ms")
 } finally {
   await mf.dispose();
 }

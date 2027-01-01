@@ -23,6 +23,8 @@ const direct = `json_extract(payload,'$.via') IS NULL AND json_extract(payload,'
       AND coalesce(json_extract(payload,'$.time') GLOB '[0-2][0-9]:[0-5][0-9]'
         AND json_extract(payload,'$.time')<'24:00'
         AND date(json_extract(payload,'$.date')||'T00:00','+0 days')=json_extract(payload,'$.date'),0)`
+// Keep record families disjoint. Only rides need rowid deduplication.
+// Prefix scans avoid routing every link and trust row through the ride filters.
 const scopedSQL = (region=false,scheduled=false)=>`WITH
   mine AS (SELECT payload FROM community_records WHERE id='users/'||?1),
   memberships AS (
@@ -74,29 +76,10 @@ const scopedSQL = (region=false,scheduled=false)=>`WITH
     UNION ALL SELECT 'users/'||json_extract(payload,'$.user') FROM community_records
       WHERE ?4 AND id GLOB 'trust/*' AND json_extract(payload,'$.kind')='driver'
   )
-SELECT id,CASE
-  WHEN id GLOB 'users/*' AND id!='users/'||?1
-    THEN CASE WHEN json_type(payload,'$.name') IS NULL THEN '{}'
-              ELSE json_object('name',json_extract(payload,'$.name')) END
-  WHEN id GLOB 'links/*' AND NOT ?2 AND json_extract(payload,'$.user')!=?1
-       AND json_extract(payload,'$.gid') NOT IN managed
-    THEN json_object('user',json_extract(payload,'$.user'),'gid',json_extract(payload,'$.gid'),
-                     'status',json_extract(payload,'$.status'))
-  ELSE payload END AS payload
-FROM community_records
-WHERE rowid IN (
-  SELECT * FROM ride_rows
-  UNION ALL SELECT rowid FROM community_records
-    WHERE id='head' OR id='users/'||?1 OR id IN people OR id GLOB 'links/*'
-    OR id GLOB 'dir/*' OR id GLOB 'trust/*' OR id GLOB 'flags/*' OR id GLOB 'invites/*'
-) AND CASE
-  WHEN id GLOB 'users/*' THEN id='users/'||?1 OR id IN people
-  WHEN id GLOB 'trust/*' THEN json_extract(payload,'$.kind') IN ('driver','rating')
-    OR json_extract(payload,'$.user')=?1 OR json_extract(payload,'$.target')=?1
-  WHEN id GLOB 'flags/*' THEN json_extract(payload,'$.user')=?1
-    OR (CASE WHEN json_extract(payload,'$.kind')='ride' THEN ?4 ELSE ?2 END)
-  WHEN id GLOB 'invites/*' THEN ?2 OR json_extract(payload,'$.gid') IN managed
-  WHEN id GLOB 'rides/*' THEN CASE
+SELECT id,payload FROM (
+  SELECT rowid AS position,id,payload FROM community_records
+  WHERE rowid IN ride_rows
+  AND CASE
     WHEN json_extract(payload,'$.archived')=1 THEN 0
     WHEN id IN shared THEN 1
     WHEN json_extract(payload,'$.owner')=?1 OR json_extract(payload,'$.guest')=?1 THEN 1
@@ -108,8 +91,22 @@ WHERE rowid IN (
     WHEN json_extract(payload,'$.limit')=0 AND json_type(payload,'$.p.gid')='text' AND json_extract(payload,'$.p.gid')!=''
       THEN json_extract(payload,'$.p.gid') IN memberships
     ELSE 1 END
-  ELSE id='head' OR id GLOB 'links/*' OR id GLOB 'dir/*'
-END ORDER BY rowid`;
+  UNION ALL SELECT rowid,id,CASE WHEN id='users/'||?1 THEN payload
+    WHEN json_type(payload,'$.name') IS NULL THEN '{}'
+    ELSE json_object('name',json_extract(payload,'$.name')) END
+    FROM community_records WHERE id='users/'||?1 OR id IN people
+  UNION ALL SELECT rowid,id,CASE
+    WHEN NOT ?2 AND json_extract(payload,'$.user')!=?1 AND json_extract(payload,'$.gid') NOT IN managed
+    THEN json_object('user',json_extract(payload,'$.user'),'gid',json_extract(payload,'$.gid'),
+                     'status',json_extract(payload,'$.status'))
+    ELSE payload END FROM community_records WHERE id GLOB 'links/*'
+  UNION ALL SELECT rowid,id,payload FROM community_records WHERE id GLOB 'trust/*'
+    AND (json_extract(payload,'$.kind') IN ('driver','rating')
+      OR json_extract(payload,'$.user')=?1 OR json_extract(payload,'$.target')=?1)
+  UNION ALL SELECT rowid,id,payload FROM community_records WHERE id='head' OR id GLOB 'dir/*'
+    OR (id GLOB 'flags/*' AND (json_extract(payload,'$.user')=?1 OR (CASE WHEN json_extract(payload,'$.kind')='ride' THEN ?4 ELSE ?2 END)))
+    OR (id GLOB 'invites/*' AND (?2 OR json_extract(payload,'$.gid') IN managed))
+) ORDER BY position`;
 
 // Scoped data cannot be committed. Return only the final authorized projection.
 function viewQuery(db:D1Database, userId:string, admin:boolean, safety:boolean, discovery:string|null=null,queryArea?:unknown) {
@@ -179,7 +176,9 @@ function hydrate(results:Stored[], receiptId?:string):Snapshot {
 function readProjection(rows:Stored[]):State {
   if(!rows.some(row=>row.id==="head"))
     return JSON.parse(rows.find(row=>row.id==="legacy")?.payload||'{"users":{},"rides":[]}')
-  return decodeRows(rows.map(({id,payload})=>[id,payload] as [string,string]))
+  const state:State={users:{},rides:[],dir:[],links:[],flags:[],invites:[]}
+  for(const {id,payload} of rows) appendRecord(state,id,payload)
+  return state
 }
 function decodeRows(entries:Iterable<[string,string]>):State {
   const state:State = {
@@ -190,14 +189,15 @@ function decodeRows(entries:Iterable<[string,string]>):State {
     flags: [],
     invites: [],
   };
-  for (const [id, body] of entries) {
-    if (id === "head") continue;
-    const split = id.indexOf("/"),
-      type = id.slice(0, split) as typeof sets[number] | "users";
-    if (type === "users") state.users[id.slice(split + 1)] = JSON.parse(body);
-    else if (sets.includes(type)) (state[type]??=[]).push(JSON.parse(body));
-  }
+  for (const [id, body] of entries) appendRecord(state,id,body)
   return state
+}
+function appendRecord(state:State,id:string,body:string) {
+  if (id === "head") return
+  const split = id.indexOf("/"),
+    type = id.slice(0, split) as typeof sets[number] | "users";
+  if (type === "users") state.users[id.slice(split + 1)] = JSON.parse(body);
+  else if (sets.includes(type)) (state[type]??=[]).push(JSON.parse(body));
 }
 function revokedSegments(original:Map<string,string>,next:Map<string,string>) {
   const groups=new Set(), members=new Set(), removed=new Set()

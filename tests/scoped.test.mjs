@@ -190,3 +190,20 @@ test("Scheduled search keeps scoped projection and reduces transfer before ranki
   db.sql.exec("DROP INDEX wf_direct_window; DROP INDEX wf_via_group")
   await compareSearch({...viewer,userId:"b"},query)
 })
+
+test("Scheduled reads keep duplicate link order, redact peers and enforce per-user quota",async t=>{
+  const s=fixture()
+  for(const ride of s.rides)ride.kind="offer"
+  s.links.push({id:"late",user:"a",gid:"g",status:"Left",note:"private"})
+  const db=database(t,s),api=batchAdapter(db)
+  const q={gid:"g",kind:"offer",from:"A",to:"B",date:day(1),time:"10:00"}
+  const read=userId=>searchView(api,{userId,admin:false,safety:false},"g",q)
+  const reference=await readView(db,"c",false,false,"g")
+  for(let i=0;i<24;i++)assert.deepEqual(await read("c"),reference)
+  const links=db.rows.filter(r=>["links/a","links/late"].includes(r.id))
+  assert.deepEqual(links.map(r=>JSON.parse(r.payload)),[
+    {user:"a",gid:"g",status:"Confirmed"},{user:"a",gid:"g",status:"Left"}])
+  assert.equal(await read("c"),null)
+  assert.deepEqual(db.rows,[])
+  assert.ok(await read("a"))
+})

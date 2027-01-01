@@ -1,3 +1,4 @@
+import {pairNearby} from "../tracker/nearby.js"
 import {validMapReply} from "../../domain/responses.ts"
 import {personal} from "./personal.js"
 import {searchDraft} from "./draft.js"
@@ -65,12 +66,18 @@ export async function POST(req){
     const canTrack=async()=>env.WAYFOLK_TRIP_SHARING==="enabled" && await cleanupReady(env.DB)
     const push=pushConfig(env)
     const phone=env.WAYFOLK_PHONE_TRACKING==="enabled"
+    const passive=phone&&env.WAYFOLK_PASSIVE_PHONE==="enabled"
+    if(["nearbyPair","nearbyOff"].includes(input.op)){
+      if(input.op==="nearbyPair"&&(!passive||!await cleanupReady(env.DB)||!await allowSearch(env.DB,uid,"nearbyPair")))return fail(403)
+      const result=await pairNearby(env.DB,uid,input)
+      return result?ok(result):fail(403)
+    }
     if(input.op==="capabilities"){
       const healthy=await cleanupReady(env.DB)
       if(!healthy)await afterCommit(()=>expireOnAccess(env.DB))
       return ok({...(voiceAvailable(env)?{voice:true}:{}),places:!!env.WAYFOLK_GEOAPIFY_KEY,
         tracking:healthy&&env.WAYFOLK_TRIP_SHARING==="enabled",
-        ...(phone?{phone:true}:{}),...(push?{pushKey:push.publicKey}:{})})
+        ...(healthy&&passive?{passive:true}:{}),...(phone?{phone:true}:{}),...(push?{pushKey:push.publicKey}:{})})
     }
     if(input.op==="routeStatus"&&input.posts===true){
       if(!await allowSearch(env.DB,uid,"postMatches"))return fail(429)

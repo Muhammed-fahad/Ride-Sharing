@@ -1,3 +1,4 @@
+import {timedNotices} from "../app/api/board/timed.js"
 import {notifyRoutes} from "../app/api/board/route-alerts.js"
 import {drain,operationalReview} from "../app/api/events.js"
 import {withBackground} from "../app/api/background.js"
@@ -37,6 +38,7 @@ async function maintain(env: Cloudflare.Env, scheduledTime?: number) {
         db.prepare("DELETE FROM trip_push WHERE expires<=?").bind(now),
         db.prepare("DELETE FROM trip_fix WHERE expires<=?").bind(now),
         db.prepare("DELETE FROM community_records WHERE id GLOB 'receipt/match-*' AND json_extract(payload,'$.until')<=?").bind(now),
+        db.prepare("DELETE FROM community_records WHERE id GLOB 'receipt/nearby-*' AND json_extract(payload,'$.until')<=?").bind(now),
         db.prepare("DELETE FROM event_totals WHERE bucket < date(?/1000,'unixepoch','-30 days')").bind(now),
         db.prepare("DELETE FROM event_outbox WHERE attempts>=5 AND created<=?").bind(now-604800000),
         db.prepare("UPDATE trip_push SET pending=0,retry=0 WHERE pending>0 AND pending<=?").bind(now-300000),
@@ -55,6 +57,7 @@ async function maintain(env: Cloudflare.Env, scheduledTime?: number) {
         if (Object.values(health).some(v=>Number(v)>0)) console.warn(line)
         else console.info(line)
       } catch { degraded = true }
+      try { await timedNotices(db) } catch { degraded=true }
       const push = pushConfig(env)
       try {
         const queued = await notifyRoutes(db,null,push,Date.now(),()=>{ degraded=true })

@@ -94,6 +94,27 @@ function expireHolds(s,now){
   release(r)
  }
 }
+export function applyTimedNotice(s,r,now,at){
+ const pickup=r.status==="Confirmed",pending=r.status==="Pending"
+ const users=[r.owner,r.guest].filter(id=>id&&s.users[id]&&
+   eligible(s,id,id===r.owner?r.p.gid:r.peer?.gid)&&
+   !s.trust?.some(t=>t.kind==="suspension"&&t.user===id)&&
+   !trustIndex(s,id,now).excluded.has(id===r.owner?r.guest:r.owner))
+ for(const id of users){
+   const p=s.users[id]
+   if(pending){
+     p.activity=departure(r)>now?expiryActivity(p,r,id===r.owner):
+       activity(p,r,"Response expired before approval.",'expiry/'+r.id+'/'+(r.revision||0),at)
+     closed(p,r,'Expired before approval')
+   }else{
+     const message=pickup?"Pickup is due within five minutes. Check My rides.":
+       r.kind==="offer"?"Your ride offer expired.":"Your ride request expired."
+     p.activity=activity(p,r,message,crypto.randomUUID(),at)
+   }
+ }
+ if(pending&&departure(r)>now)release(r)
+ return users
+}
 function reconcile(s){
  // Membership and listing changes must not leave a seat locked or expose a ride to a new audience.
  for(const r of s.rides){

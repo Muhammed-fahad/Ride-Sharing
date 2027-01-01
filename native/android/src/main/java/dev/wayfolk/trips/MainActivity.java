@@ -51,12 +51,12 @@ public final class MainActivity extends Activity {
             }
         }
         TextView info=new TextView(this);
-        info.setText("While parked, pair from your confirmed trip. Share rounded GPS with the passenger even when locked. The trip’s ETA permission applies. Stop below or from the notification.");
+        info.setText("Pair while parked. A 16-character trip code shares rounded GPS with your passenger. A 17-character nearby code sends only your rounded area for request alerts for up to 30 minutes. Both work while locked. Stop below or from the notification.");
         info.setTextSize(17);
         info.setPadding(0,pad,0,pad);
         panel.addView(info);
         code=new EditText(this);
-        code.setHint("16-character phone code");
+        code.setHint("Trip or nearby code");
         code.setSingleLine();
         code.setSaveEnabled(false);
         code.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -64,11 +64,11 @@ public final class MainActivity extends Activity {
         code.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(19)});
         panel.addView(code);
         start=new Button(this);
-        start.setText("Start trip sharing");
+        start.setText("Start paired session");
         start.setOnClickListener(v->startTrip());
         panel.addView(start);
         Button stop=new Button(this);
-        stop.setText("Stop sharing");
+        stop.setText("Stop session");
         stop.setOnClickListener(v->{if(stopService(new Intent(this,TripService.class)))v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);});
         panel.addView(stop);
         status=new TextView(this);
@@ -85,7 +85,7 @@ public final class MainActivity extends Activity {
     @Override public void onPause(){handler.removeCallbacks(refresh);super.onPause();}
     private void startTrip(){
         String value=code.getText().toString().replace(" ","").toUpperCase(Locale.ROOT);
-        if(!value.matches("[A-HJ-NP-Z2-9]{16}")){code.setError("Enter the code from Pair phone.");return;}
+        if(!value.matches("N?[A-HJ-NP-Z2-9]{16}")){code.setError("Enter the code from Pair phone.");return;}
         if(BuildConfig.ORIGIN.endsWith(".invalid")){TripService.message="This build has no paired server.";return;}
         if(checkSelfPermission(ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED ||
             (Build.VERSION.SDK_INT>=33 && checkSelfPermission(POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)){

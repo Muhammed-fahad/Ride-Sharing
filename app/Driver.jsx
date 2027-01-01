@@ -1,4 +1,5 @@
 "use client"
+import {NearbyPhone} from "./NearbyPhone.jsx"
 import React,{useState,useEffect,useRef,useMemo,useEffectEvent} from "react"
 import {Radio,ArrowRight} from "lucide-react"
 import {createDispatch} from "./dispatch.js"
@@ -26,6 +27,7 @@ export default function Driver({draft,saveDraft,language,live,request,alerts,set
   const [cap,setCap]=useState(5)
   const near=mode==="nearby",road=mode==="road"
   const [radius,setRadius]=useState(1)
+  const [moving,setMoving]=useState(false)
   const [fixAt,setFixAt]=useState(null)
   const vehicle=road?"Car":preferredVehicle
   const [planned,setPlanned]=useState(draft?.route??(live?["","",""]:[from,"",to]))
@@ -83,8 +85,9 @@ export default function Driver({draft,saveDraft,language,live,request,alerts,set
     setMessage(reason)
   }
   const stopSession=useEffectEvent(stop)
-  const located=useEffectEvent((point,at)=>{
+  const located=useEffectEvent((point,at,inMotion)=>{
     if(!online||!near||document.hidden||!navigator.onLine)return
+    setMoving(inMotion)
     at=Math.floor(at)
     setFixAt(at)
     setDriveQuery({mode:"nearby",gid:member.gid,kind:"request",vehicle,radius,area:areaPoint(point),fixAt:at})
@@ -92,10 +95,36 @@ export default function Driver({draft,saveDraft,language,live,request,alerts,set
   })
   useEffect(()=>{
     if(!online||!near)return
-    const disconnected=()=>stopSession("Connection lost. Nearby matching stopped.")
+    let close,deadline,until=0
+    function start(){
+      if(document.hidden||!navigator.onLine)return
+      close=trackPickup(navigator.geolocation,located,stopSession)
+    }
+    function expired(){stopSession("Connection lost. Nearby matching stopped.")}
+    function disconnected(){
+      if(until)return
+      close?.()
+      setFixAt(null)
+      setDriveQuery(null)
+      until=Date.now()+30000
+      deadline=setTimeout(expired,30000)
+    }
+    function connected(){
+      if(!until)return
+      clearTimeout(deadline)
+      if(Date.now()>=until)return expired()
+      until=0
+      start()
+    }
     window.addEventListener("offline",disconnected)
-    const close=trackPickup(navigator.geolocation,located,stopSession)
-    return ()=>{close();window.removeEventListener("offline",disconnected)}
+    window.addEventListener("online",connected)
+    start()
+    return ()=>{
+      close?.()
+      clearTimeout(deadline)
+      window.removeEventListener("offline",disconnected)
+      window.removeEventListener("online",connected)
+    }
   },[online,near,radius])
   function begin(){
     if(road&&(!pins.every(Boolean)||metres(...pins)<1||vehicle!=="Car"))return setMessage("Choose two different mapped stops and Car.")
@@ -128,7 +157,8 @@ export default function Driver({draft,saveDraft,language,live,request,alerts,set
     }
   },[online,live])
   const suspended=refreshing==="offline"||refreshing==="retry"
-  const ready=online&&!problem&&!refreshing&&(!near||(!!fixAt&&now-fixAt<45000))
+  const locked=online&&near&&moving&&!!fixAt
+  const ready=!locked&&online&&!problem&&!refreshing&&(!near||(!!fixAt&&now-fixAt<45000))
   const match=useMemo(()=>online?createDriverMatcher(rides,member,{vehicle,memberships:list,groupId,limit,graph}):null,
     [online,rides,member,vehicle,list,groupId,limit,graph])
   const options=useMemo(()=>({mode,fixAt,pickupWindow:live&&!near?{date,time}:null,horizon:near?60:horizon,route:route.filter(s=>key(s)),ignored,earliest:near?0:earliest,maxDetourMinutes:0}),
@@ -244,8 +274,9 @@ export default function Driver({draft,saveDraft,language,live,request,alerts,set
           </div>
         </fieldset>
         <p><b>Audience</b> · {context}</p>
+        {live&&near&&<NearbyPhone key={vehicle+radius} request={request} gid={member.gid} vehicle={vehicle} radius={radius}/>}
         <button className="drive-link" onClick={leave}>Change groups in Explore</button>
-        <p>Stay on this screen for alerts. Going offline stops matching. {near?"Connection loss ends nearby matching.":"A brief connection loss pauses matching for up to 30 seconds. Matching resumes on reconnect."} Sessions end after 30 minutes.</p></>}
+        <p>Stay on this screen for alerts. Going offline stops matching. {near?"After a brief outage, matching resumes with fresh GPS within 30 seconds.":"A brief connection loss pauses matching for up to 30 seconds. Matching resumes on reconnect."} Sessions end after 30 minutes.</p></>}
         <label className="request-alerts"><input type="checkbox" checked={alerts}
           onChange={e=>toggleAlerts(e.target.checked)}/>Request alerts for {context}</label>
         <p>{!live?"Demo alerts appear here only.":fallback?"Browser alerts unavailable. Alerts appear here only.":"Optional silent browser alerts hide trip details."} Only while Drive is open. This choice lasts until you reload or switch accounts.</p>
@@ -256,7 +287,7 @@ export default function Driver({draft,saveDraft,language,live,request,alerts,set
         <h2>Passenger requests</h2>
         <p>Check requests only when parked. The passenger confirms your offer.</p>
         {ready&&alerts&&notice&&matches.length>0&&<p className="drive-notice" role="status">{notice.text}</p>}
-        <div className="drive-status" role="status">{!online?"Go online to see requests.":refreshing==="offline"?"Connection lost. Reconnecting for up to 30 seconds…":refreshing==="retry"?"Reconnecting… Requests are hidden until the board refreshes.":refreshing?"Checking requests…":problem?"Refresh the board to reconnect.":matches.length?matches.length+" matching "+(matches.length===1?"request":"requests")+" · "+ordering :near&&!fixAt?"Waiting for a fresh location…":"No matches yet. Listening for new requests…"}</div>
+        <div className="drive-status" role="status">{!online?"Go online to see requests.":locked?"Motion detected. Park before reviewing requests.":refreshing==="offline"?"Connection lost. Reconnecting for up to 30 seconds…":refreshing==="retry"?"Reconnecting… Requests are hidden until the board refreshes.":refreshing?"Checking requests…":problem?"Refresh the board to reconnect.":matches.length?matches.length+" matching "+(matches.length===1?"request":"requests")+" · "+ordering :near&&!fixAt?"Waiting for a fresh location…":"No matches yet. Listening for new requests…"}</div>
         {!live&&online&&<details className="demo-stats">
           <summary>Demo session stats</summary>
           <dl>

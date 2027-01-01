@@ -22,6 +22,11 @@ try{
   await page.route("**/api/maps",route=>{
     if(route.request().postDataJSON().op==="capabilities")return route.fulfill({json:{places:true}})
     const input=route.request().postDataJSON()
+    if(input.op==="walk"){
+      assert.deepEqual(input.points[0],[12.962,77.612])
+      return route.fulfill({json:{distance:620,minutes:9}})
+    }
+    if(input.op==="landmarks")return route.fulfill({json:{places:[{label:"Transit entrance",name:"Transit entrance",point:[12.971,77.595]}]}})
     if(input.op==="favourites")return route.fulfill({json:{routes:[]}})
     if(input.op==="draftRead")return route.fulfill({json:{saved:false}})
     if(input.op==="routeStatus"&&input.posts)return route.fulfill({json:{matches:postedMatches}})
@@ -156,6 +161,13 @@ try{
   await page.context().setGeolocation({latitude:12.96242,longitude:77.61215,accuracy:10})
   await click("Centre near me")
   await page.getByText(/Centred nearby/).waitFor()
+  assert.deepEqual(await stops(),selected)
+  await page.getByText("Walking distance and pickup landmarks").click()
+  await click("Use location once for walking distance")
+  await page.getByText(/About 620 m/).waitFor()
+  await click("Find stops and cafés near pickup")
+  await click("Transit entrance")
+  await page.getByRole("button",{name:/Use pickup .*Transit entrance/}).waitFor()
   assert.deepEqual(await stops(),selected)
   await click("Preview driving route")
   await page.getByText("12.3 km · about 28 min by car").waitFor()

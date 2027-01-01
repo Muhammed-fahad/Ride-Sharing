@@ -178,8 +178,12 @@ export async function commitState(db:D1Database, snapshot:Snapshot, intent?:Inte
   return (await writeBatch(db,snapshot,intent,action)).committed;
 }
 
+export async function commitTimed(db:D1Database,snapshot:Snapshot,receipts:string[],recipients:string[],cutoff?:number){
+  return (await writeBatch(db,snapshot,undefined,undefined,undefined,cutoff,recipients,undefined,receipts)).committed
+}
+
 async function writeBatch(db:D1Database, {state,original,partial}:Snapshot, intent?:Intent,
-  action?:Action, responseQuery?:D1PreparedStatement, validUntil?:number, recipients?:string[], posts?:Ride[]) {
+  action?:Action, responseQuery?:D1PreparedStatement, validUntil?:number, recipients?:string[], posts?:Ride[], timed?:string[]) {
 
   const next = new Map<string,string>();
   for (const [id, p] of Object.entries(state.users))
@@ -252,9 +256,15 @@ async function writeBatch(db:D1Database, {state,original,partial}:Snapshot, inte
     for(const table of ["app_feedback","favourite_route","search_draft","route_watch","trip_push","mobile_verification"])changes.push(db.prepare(
       "DELETE FROM "+table+" WHERE account=? AND "+guard).bind(account,token))
     changes.push(db.prepare("DELETE FROM trip_message WHERE sender=? AND "+guard).bind(account,token))
+    changes.push(db.prepare("DELETE FROM community_records WHERE id GLOB 'receipt/nearby-*' AND json_extract(payload,'$.user')=? AND "+guard).bind(account,token))
     changes.push(db.prepare("DELETE FROM trip_fix WHERE (driver=? OR rider=?) AND "+guard).bind(account,account,token))
     changes.push(db.prepare("UPDATE board SET data='{}' WHERE id=1 AND "+guard).bind(token))
   }
+  // A competing tick can finish between candidate selection and snapshot load.
+  // A duplicate primary key aborts all writes, including the head reservation.
+  if(timed?.length)changes.push(db.prepare(
+    "INSERT INTO community_records(id,payload) SELECT value,json_object('until',?) FROM json_each(?) WHERE "+guard
+  ).bind(now+172800000,JSON.stringify(timed),token))
   if(recipients?.length)changes.push(db.prepare(
     "UPDATE trip_push SET pending=?,retry=0 WHERE (categories & 1)!=0 AND account IN (SELECT value FROM json_each(?)) AND expires>? AND "+guard
   ).bind(now,JSON.stringify(recipients),now,token))

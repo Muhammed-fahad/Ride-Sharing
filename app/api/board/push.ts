@@ -38,14 +38,21 @@ export function outsideQuietHours(clock:string){
 
 export async function subscription(db:D1Database,user:string,{op,endpoint,categories,quietStart,quietEnd}:Subscription,now=Date.now()){
   if(op==="pushOff"){
-    await db.prepare("DELETE FROM trip_push WHERE account=?").bind(user).run()
+    if(endpoint!==undefined){
+      if(!validEndpoint(endpoint))return null
+      await db.prepare("DELETE FROM trip_push WHERE account=? AND endpoint=?").bind(user,endpoint).run()
+    }else await db.prepare("DELETE FROM trip_push WHERE account=?").bind(user).run()
     return {enabled:false}
   }
   if(!validEndpoint(endpoint))return null
   if(op==="pushOn"){
-    await db.prepare(`INSERT OR REPLACE INTO trip_push(account,endpoint,expires)
-      SELECT ?1,?2,min(verified_until,?3+86400000) FROM mobile_verification
-      WHERE account=?1 AND verified_until>?3`).bind(user,endpoint,now).run()
+    await db.prepare(`INSERT OR REPLACE INTO trip_push(account,endpoint,expires,categories,quiet_start,quiet_end,pending,retry)
+      SELECT ?1,?2,min(m.verified_until,?3+86400000),coalesce(p.categories,15),
+        coalesce(p.quiet_start,0),coalesce(p.quiet_end,0),
+        CASE WHEN p.endpoint=?2 THEN p.pending ELSE 0 END,
+        CASE WHEN p.endpoint=?2 THEN p.retry ELSE 0 END
+      FROM mobile_verification m LEFT JOIN trip_push p ON p.account=m.account AND p.expires>?3
+      WHERE m.account=?1 AND m.verified_until>?3`).bind(user,endpoint,now).run()
   }
   if(op==="pushPreferences"){
     if(categories===undefined||quietStart===undefined||quietEnd===undefined||!Number.isInteger(categories)||categories<0||categories>15||

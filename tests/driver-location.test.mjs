@@ -49,3 +49,17 @@ test("Stationary refresh accounts for the age of the previous GPS sample",t=>{
   assert.equal(calls,3)
   close()
 })
+
+test("Permission withdrawal ends tracking immediately and ignores late samples",async()=>{
+  const status=Object.assign(new EventTarget(),{state:"granted"})
+  let accept,reason
+  const seen=[]
+  trackPickup({getCurrentPosition(ok){accept=ok}},(p,at,moving)=>seen.push(moving),s=>reason=s,()=>100000,{query:async()=>status})
+  await Promise.resolve()
+  accept({...position,coords:{...position.coords,speed:7}})
+  status.state="denied"
+  status.dispatchEvent(new Event("change"))
+  accept(position)
+  assert.match(reason,/denied/)
+  assert.deepEqual(seen,[true])
+})

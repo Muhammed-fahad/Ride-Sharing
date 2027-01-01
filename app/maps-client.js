@@ -10,6 +10,6 @@ export function navigationUrl(pin,vehicle){
   if(!Array.isArray(pin)||pin.length!==2||!pin.every(Number.isFinite)||
      Math.abs(pin[0])>90||Math.abs(pin[1])>180)return null
   const params=new URLSearchParams({api:"1",destination:pin.map(x=>x.toFixed(3)).join(","),
-    travelmode:vehicle==="Bike"?"two-wheeler":"driving",dir_action:"navigate"})
+    travelmode:vehicle==="Walk"?"walking":vehicle==="Bike"?"two-wheeler":"driving",dir_action:"navigate"})
   return "https://www.google.com/maps/dir/?"+params
 }

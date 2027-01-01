@@ -1,3 +1,4 @@
+import UserNotifications
 import SwiftUI
 import CoreLocation
 
@@ -17,13 +18,13 @@ struct WayfolkTrips: App {
                             Link("My rides", destination: rides)
                         }
                     }
-                    Section("Confirmed driver trip") {
-                        Text("Pair while parked. Share rounded location with the passenger even when locked. Your trip’s ETA permission applies.")
-                        SecureField("16-character phone code", text: $code)
+                    Section("Driver session") {
+                        Text("Pair while parked. A 16-character trip code shares rounded GPS with your passenger. A 17-character nearby code sends only your rounded area for alerts for up to 30 minutes. Both continue while locked.")
+                        SecureField("Trip or nearby code", text: $code)
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
                             .disabled(trip.active)
-                        Button("Start trip sharing") {
+                        Button("Start paired session") {
                             if trip.start(code) { code = "" }
                         }.disabled(trip.active)
                     }
@@ -36,10 +37,10 @@ struct WayfolkTrips: App {
                                     .font(.subheadline.monospacedDigit())
                             }
                         }
-                        Button("Stop sharing", role: .destructive) { trip.stop(); UISelectionFeedbackGenerator().selectionChanged() }
+                        Button("Stop session", role: .destructive) { trip.stop(); UISelectionFeedbackGenerator().selectionChanged() }
                             .disabled(!trip.active)
                     } footer: {
-                        Text("You can also disconnect this phone from the confirmed booking. A previous fix can remain visible for up to 45 seconds.")
+                        Text("You can also disconnect this phone in Drive or the confirmed booking. A previous fix can remain visible for up to 45 seconds.")
                     }
                 }.navigationTitle("Wayfolk Trips")
             }.onChange(of: scene) { phase in
@@ -62,6 +63,7 @@ final class Trip: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published private(set) var active = false
     private let manager = CLLocationManager()
     private let session = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
+    private var nearby = false
     private var token: String?
     private var generation = UUID()
     private var timeout: Task<Void, Never>?
@@ -107,7 +109,7 @@ final class Trip: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard !active, UIApplication.shared.applicationState == .active else { return false }
         guard endpoint != nil else { message = "This build has no paired server."; return false }
         let code = raw.uppercased().replacingOccurrences(of:" ",with:"")
-        guard code.range(of:"^[A-HJ-NP-Z2-9]{16}$",options:.regularExpression) != nil
+        guard code.range(of:"^N?[A-HJ-NP-Z2-9]{16}$",options:.regularExpression) != nil
         else { message = "Enter the code from Pair phone."; return false }
         if manager.authorizationStatus == .notDetermined {
             manager.requestWhenInUseAuthorization()
@@ -116,12 +118,18 @@ final class Trip: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
         guard authorized else { message = "Allow precise location in Settings."; return false }
         active = true
-        message = "Connecting to booking…"
+        nearby = code.count == 17
+        message = "Connecting…"
         let attempt = generation
         armTimeout()
         Task {
             do {
-                let response = try await post(["op":"claim","code":code])
+                if nearby {
+                    let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])
+                    guard generation == attempt else { return }
+                    guard granted else { stop("Enable alerts to use nearby mode."); return }
+                }
+                let response = try await post(["op":nearby ? "nearbyClaim" : "claim","code":code])
                 guard let key = response["token"] as? String else { throw URLError(.badServerResponse) }
                 guard generation == attempt else { revoke(key); return }
                 token = key
@@ -150,11 +158,12 @@ final class Trip: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
     }
     private func revoke(_ key: String) {
-        Task { _ = try? await post(["op":"stop","token":key]) }
+        Task { _ = try? await post(["op":key.hasPrefix("n-") ? "nearbyStop" : "stop","token":key]) }
     }
     func stop(_ reason: String = "Sharing off") {
         generation = UUID()
         timeout?.cancel()
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["nearby"])
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
         if let key = token { revoke(key) }
@@ -197,14 +206,23 @@ final class Trip: NSObject, ObservableObject, CLLocationManagerDelegate {
         Task {
             guard generation == attempt else { return }
             do {
-                let reply = try await post(["op":"fix","token":key,"point":point,"sampled":sampled,"accuracy":accuracy])
+                let area = nearby ? point.map { ($0 * 100).rounded() / 100 } : point
+                let reply = try await post(["op":nearby ? "nearbyFix" : "fix","token":key,"point":area,"sampled":sampled,"accuracy":accuracy])
                 guard generation == attempt else { return }
                 guard let expiry = reply["expires"] as? NSNumber else { throw URLError(.badServerResponse) }
                 let until = Date(timeIntervalSince1970: expiry.doubleValue / 1000)
                 guard until > Date(), until.timeIntervalSince(date) <= 45.1 else { throw URLError(.badServerResponse) }
                 validUntil = until
                 sending = false
-                message = "Location update accepted"
+                message = nearby ? "Checking nearby requests" : "Location update accepted"
+                if nearby && reply["alert"] as? Bool == true {
+                    message = "Check Drive when parked."
+                    let content = UNMutableNotificationContent()
+                    content.title = "Wayfolk update"
+                    content.body = message
+                    try await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier:"nearby",content:content,trigger:nil))
+                    guard generation == attempt else { return }
+                }
                 armTimeout()
             } catch {
                 if generation == attempt { stop("Sharing stopped. Check the trip and reconnect.") }

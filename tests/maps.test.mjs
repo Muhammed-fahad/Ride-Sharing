@@ -1,3 +1,4 @@
+import {validMapReply} from "../app/domain/responses.ts"
 import test from "node:test"
 import assert from "node:assert/strict"
 import {plan,normalize,provider} from "../app/api/maps/provider.js"
@@ -104,4 +105,33 @@ test("provider diagnostics identify rejected access without disclosing secrets o
   assert.deepEqual(logs.map(x=>x.outcome),["access_denied","access_denied","rate_limit","upstream","ok"])
   for(const row of logs) assert.deepEqual(Object.keys(row),["event","operation","outcome","durationMs"])
   assert.doesNotMatch(JSON.stringify(logs),/hidden|Private location|Gate/)
+})
+
+test("Walking uses two rounded pins, no car traffic and rejects distant road snaps",()=>{
+  const job=plan({op:"walk",points:[[12.9712,77.6],[12.975,77.6]]})
+  assert.equal(job.params.mode,"walk")
+  assert.equal(job.params.traffic,undefined)
+  assert.equal(job.params.waypoints,"12.971,77.6|12.975,77.6")
+  const coordinates=[[[77.6,12.971],[77.6,12.975]]]
+  const response={features:[{geometry:{type:"MultiLineString",coordinates},properties:{distance:511.6,time:401}}]}
+  assert.ok(validMapReply({op:"walk"},normalize(job,response)))
+  assert.ok(!validMapReply({op:"walk"},{minutes:5,distance:320,point:[0,0]}))
+  assert.deepEqual(normalize(job,response),{distance:512,minutes:7})
+  coordinates[0][0][1]=12.973
+  assert.throws(()=>normalize(job,response))
+  for(const points of [[],[[0,0],[0,0]],[[12,77],[13,77]],[[0,0],[0,.001],[0,.002]]])
+    assert.throws(()=>plan({op:"walk",points}))
+})
+
+test("Landmarks use bounded public categories around a rounded pin",async()=>{
+  const job=plan({op:"landmarks",points:[[12.97123,77.61234]],categories:"private"})
+  const data=await provider(job,"test",async url=>{
+    const u=new URL(url)
+    assert.equal(u.pathname,"/v2/places")
+    assert.equal(u.searchParams.get("filter"),"circle:77.612,12.971,600")
+    assert(!url.includes("private"))
+    return Response.json({features:[{properties:{country_code:"in",lat:12.9712,lon:77.612,name:"Metro",formatted:"Metro entrance",raw:"omit"}}]})
+  })
+  assert.ok(validMapReply({op:"landmarks"},data))
+  assert.deepEqual(data.places,[{name:"Metro",label:"Metro entrance",point:[12.971,77.612]}])
 })

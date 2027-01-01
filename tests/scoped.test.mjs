@@ -147,6 +147,13 @@ function batchAdapter(db){
     batch:items=>items.map(run=>run())
   }
 }
+function unpack(rows,type){
+  return rows.filter(r=>r.id==="@"+type).flatMap(r=>{
+    const packet=JSON.parse(r.payload)
+    assert.ok(packet.length<=64)
+    return packet
+  }).sort((a,b)=>a[0]-b[0]).map(pair=>pair[1])
+}
 test("Scheduled search keeps scoped projection and reduces transfer before ranking",async t=>{
   const s=fixture()
   const date=day(2)
@@ -170,7 +177,7 @@ test("Scheduled search keeps scoped projection and reduces transfer before ranki
     const scoped=await searchView(api,v,q.gid,q)
     const projected=privateBoard(scoped,q,true)
     assert.deepEqual(projected,privateBoard(reference,q,true))
-    return {projected,before,ids:db.rows.filter(r=>r.id.startsWith("rides/")).map(r=>r.id)}
+    return {projected,before,ids:unpack(db.rows,"rides").map(r=>"rides/"+r.id)}
   }
   const {before,ids,projected}=await compareSearch(viewer,query)
   assert.equal(projected.rides.filter(r=>!r.mine&&!r.joined).length,20)
@@ -194,14 +201,15 @@ test("Scheduled search keeps scoped projection and reduces transfer before ranki
 test("Scheduled reads keep duplicate link order, redact peers and enforce per-user quota",async t=>{
   const s=fixture()
   for(const ride of s.rides)ride.kind="offer"
+  s.links.find(l=>l.user==="c").note="x".repeat(18000)
   s.links.push({id:"late",user:"a",gid:"g",status:"Left",note:"private"})
   const db=database(t,s),api=batchAdapter(db)
   const q={gid:"g",kind:"offer",from:"A",to:"B",date:day(1),time:"10:00"}
   const read=userId=>searchView(api,{userId,admin:false,safety:false},"g",q)
   const reference=await readView(db,"c",false,false,"g")
   for(let i=0;i<24;i++)assert.deepEqual(await read("c"),reference)
-  const links=db.rows.filter(r=>["links/a","links/late"].includes(r.id))
-  assert.deepEqual(links.map(r=>JSON.parse(r.payload)),[
+  const links=unpack(db.rows,"links").filter(r=>r.user==="a")
+  assert.deepEqual(links,[
     {user:"a",gid:"g",status:"Confirmed"},{user:"a",gid:"g",status:"Left"}])
   assert.equal(await read("c"),null)
   assert.deepEqual(db.rows,[])

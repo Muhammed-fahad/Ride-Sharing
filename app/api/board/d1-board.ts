@@ -25,6 +25,13 @@ const direct = `json_extract(payload,'$.via') IS NULL AND json_extract(payload,'
         AND date(json_extract(payload,'$.date')||'T00:00','+0 days')=json_extract(payload,'$.date'),0)`
 // Keep record families disjoint. Only rides need rowid deduplication.
 // Prefix scans avoid routing every link and trust row through the ride filters.
+// A scheduled search needs ordered records, not the storage keys.
+// Bound each packet to 64 rows and 16 KiB per row. Larger records keep
+// their own position and never share a D1 response cell with another row.
+const packet=(type:"links"|"trust"|"rides",select:string,packed:boolean)=>packed?
+  `SELECT min(position) AS position,'@${type}' AS id, '['||group_concat('['||position||','||payload||']')||']' AS payload
+   FROM (${select})
+   GROUP BY position >> 6, CASE WHEN length(CAST(payload AS BLOB))>16384 THEN position END`:select
 const scopedSQL = (region=false,scheduled=false)=>`WITH
   mine AS (SELECT payload FROM community_records WHERE id='users/'||?1),
   memberships AS (
@@ -77,7 +84,7 @@ const scopedSQL = (region=false,scheduled=false)=>`WITH
       WHERE ?4 AND id GLOB 'trust/*' AND json_extract(payload,'$.kind')='driver'
   )
 SELECT id,payload FROM (
-  SELECT rowid AS position,id,payload FROM community_records
+  ${packet("rides",`SELECT rowid AS position,id,payload FROM community_records
   WHERE rowid IN ride_rows
   AND CASE
     WHEN json_extract(payload,'$.archived')=1 THEN 0
@@ -90,19 +97,19 @@ SELECT id,payload FROM (
       AND json_extract(payload,'$.time')<'24:00' THEN 0
     WHEN json_extract(payload,'$.limit')=0 AND json_type(payload,'$.p.gid')='text' AND json_extract(payload,'$.p.gid')!=''
       THEN json_extract(payload,'$.p.gid') IN memberships
-    ELSE 1 END
+    ELSE 1 END`,scheduled)}
   UNION ALL SELECT rowid,id,CASE WHEN id='users/'||?1 THEN payload
     WHEN json_type(payload,'$.name') IS NULL THEN '{}'
     ELSE json_object('name',json_extract(payload,'$.name')) END
     FROM community_records WHERE id='users/'||?1 OR id IN people
-  UNION ALL SELECT rowid,id,CASE
+  UNION ALL ${packet("links",`SELECT rowid AS position,id,CASE
     WHEN NOT ?2 AND json_extract(payload,'$.user')!=?1 AND json_extract(payload,'$.gid') NOT IN managed
     THEN json_object('user',json_extract(payload,'$.user'),'gid',json_extract(payload,'$.gid'),
                      'status',json_extract(payload,'$.status'))
-    ELSE payload END FROM community_records WHERE id GLOB 'links/*'
-  UNION ALL SELECT rowid,id,payload FROM community_records WHERE id GLOB 'trust/*'
+    ELSE payload END AS payload FROM community_records WHERE id GLOB 'links/*'`,scheduled)}
+  UNION ALL ${packet("trust",`SELECT rowid AS position,id,payload FROM community_records WHERE id GLOB 'trust/*'
     AND (json_extract(payload,'$.kind') IN ('driver','rating')
-      OR json_extract(payload,'$.user')=?1 OR json_extract(payload,'$.target')=?1)
+      OR json_extract(payload,'$.user')=?1 OR json_extract(payload,'$.target')=?1)`,scheduled)}
   UNION ALL SELECT rowid,id,payload FROM community_records WHERE id='head' OR id GLOB 'dir/*'
     OR (id GLOB 'flags/*' AND (json_extract(payload,'$.user')=?1 OR (CASE WHEN json_extract(payload,'$.kind')='ride' THEN ?4 ELSE ?2 END)))
     OR (id GLOB 'invites/*' AND (?2 OR json_extract(payload,'$.gid') IN managed))
@@ -177,7 +184,19 @@ function readProjection(rows:Stored[]):State {
   if(!rows.some(row=>row.id==="head"))
     return JSON.parse(rows.find(row=>row.id==="legacy")?.payload||'{"users":{},"rides":[]}')
   const state:State={users:{},rides:[],dir:[],links:[],flags:[],invites:[]}
-  for(const {id,payload} of rows) appendRecord(state,id,payload)
+  const rides:[number,Ride][]=[]
+  const links:[number,NonNullable<State["links"]>[number]][]=[]
+  const trust:[number,NonNullable<State["trust"]>[number]][]=[]
+  for(const {id,payload} of rows){
+    if(id==="@rides")rides.push(...JSON.parse(payload))
+    else if(id==="@links")links.push(...JSON.parse(payload))
+    else if(id==="@trust")trust.push(...JSON.parse(payload))
+    else appendRecord(state,id,payload)
+  }
+  // An oversized singleton can fall inside a packet's rowid range.
+  if(rides.length)state.rides=rides.sort((a,b)=>a[0]-b[0]).map(pair=>pair[1])
+  if(links.length)state.links=links.sort((a,b)=>a[0]-b[0]).map(pair=>pair[1])
+  if(trust.length)state.trust=trust.sort((a,b)=>a[0]-b[0]).map(pair=>pair[1])
   return state
 }
 function decodeRows(entries:Iterable<[string,string]>):State {

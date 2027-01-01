@@ -2,11 +2,13 @@
 import {createServer} from "node:http"
 import {randomBytes,timingSafeEqual} from "node:crypto"
 import {pathToFileURL} from "node:url"
-import {decode,readLines} from "./metrics.mjs"
+import {incidentRouter} from "./alerts.mjs"
+import {decode,readLines,report} from "./metrics.mjs"
 import {dashboard} from "./dashboard.mjs"
 
 const lifetime=300000
 export function windowFeed(now=Date.now) {
+  const route=incidentRouter(),started=now()
   const rows=new Map()
   let seq=0,lastHttp=null,lastCleanup=null,dropped=null,ended=false
   function expire(){
@@ -45,7 +47,15 @@ export function windowFeed(now=Date.now) {
       <p><b>${cleanup}</b> · Verify the database heartbeat before enabling sharing.</p>
       <p>Receipt time only. A replay can look current. A quiet stream does not prove an outage.</p>`)
   }
-  return {push,expire,render,end(){ended=true}}
+  async function incidents(acknowledged=[]){
+    expire()
+    const at=now()
+    const summary=await report(Array.from(rows.values(),r=>r.line))
+    summary.cleanupOverdue=at-(lastCleanup??started)>=150000
+    summary.overflow ||= dropped!==null && at-dropped<lifetime
+    return route(summary,at,acknowledged)
+  }
+  return {push,expire,render,incidents,end(){ended=true}}
 }
 
 export function operatorServer(feed,password,audit){
@@ -90,7 +100,9 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
     console.error("Open http://127.0.0.1:"+server.address().port+"/ in a private browser window.")
     console.error("User ops · temporary password",key)
   })
-  setInterval(feed.expire,5000).unref()
+  setInterval(async()=>{
+    for(const decision of await feed.incidents())console.error(JSON.stringify(decision))
+  },15000).unref()
   try{
     for await(const line of readLines(process.stdin))feed.push(line)
   }finally{feed.end()}

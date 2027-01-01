@@ -99,10 +99,29 @@ export async function runStep(bindings,index){
   if(index===6){
     const ride=(await call(a,search)).find(r=>!r.mine&&r.start===query.from)
     const join={op:"join",activeId:"g",id:ride.id,revision:ride.revision,from:query.from,to:query.to,query}
-    const outcomes=await Promise.all([a,b].map((u,i)=>call(u,join,50+i,true)))
-    const {state:s}=await readState(db)
-    check(outcomes.filter(Boolean).length===1&&s.rides.filter(r=>r.parentRide===ride.id&&r.status==="Pending").length===1,"seat")
-    summary="2 attempts · 1 reservation"
+    // Pending responses do not allocate seats. Establish both before racing
+    // approval so a conflict while posting cannot masquerade as a safe booking.
+    await call(a,join,51)
+    await call(b,join,52)
+    const children=state=>state.rides.filter(r=>r.parentRide===ride.id&&!r.archived)
+    const before=(await readState(db)).state
+    const pending=children(before).filter(r=>r.status==="Pending")
+    check(pending.length===2&&[a,b].every(u=>pending.some(r=>r.guest===u)),"pending")
+    check(!before.rides.find(r=>r.id===ride.id).occupied?.length,"premature-seat")
+    const approve=r=>({op:"approve",id:r.id,revision:r.revision})
+    const outcomes=await Promise.all(pending.map((r,i)=>call(driver,approve(r),60+i,true)))
+    const winner=outcomes.findIndex(Boolean)
+    check(winner>=0&&outcomes.filter(Boolean).length===1,"approval-count")
+    await call(driver,approve(pending[winner]),60+winner)
+    const after=(await readState(db)).state
+    const active=children(after)
+    const confirmed=active.filter(r=>r.status==="Confirmed")
+    check(confirmed.length===1&&confirmed[0].id===pending[winner].id&&
+      !active.some(r=>r.status==="Pending")&&after.rides.find(r=>r.id===ride.id).occupied?.length===1,"seat")
+    const [won,lost]=await Promise.all([winner,1-winner].map(i=>call(pending[i].guest,{op:"read"})))
+    check(won.some(r=>r.id===confirmed[0].id&&r.status==="Confirmed")&&
+      !lost.some(r=>pending.some(p=>p.id===r.id)),"participant-views")
+    summary="2 pending responses · 1 confirmed seat after competing approvals and replay"
   }
   state.results.push({summary,completed:Date.now()})
   check((await replace(lease,JSON.stringify({date,results:state.results}))).meta.changes,"late")

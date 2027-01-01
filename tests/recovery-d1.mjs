@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import {readFileSync,readdirSync} from "node:fs"
-import {Miniflare} from "miniflare"
+import {Miniflare} from "./local-runtime.mjs"
 import {handleBoard} from "../app/api/board/store.js"
 import {sendBoard} from "../app/board-client.js"
 import {pendingBookings} from "../app/recovery.js"

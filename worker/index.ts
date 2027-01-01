@@ -6,46 +6,88 @@ import handler from "vinext/server/fetch-handler";
 import { runWithConnectorBinding } from "../lib/connector-context";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 
-const worker = {
-  async scheduled(_event: ScheduledController, env: Cloudflare.Env) {
+async function maintain(env: Cloudflare.Env, scheduledTime?: number) {
     if (!env.DB) throw new Error("Missing maintenance database")
     const now = Date.now()
+    const db = env.DB
+    const native = scheduledTime !== undefined
+    const slot = Math.floor((scheduledTime ?? now) / 60000)
+    const event = native ? "wayfolk.cleanup" : "wayfolk.fallback"
+    const previous = await db.prepare("SELECT completed FROM trip_cleanup WHERE id=1").first<number>("completed")
+    const gap = previous === null ? null : now - previous
+    if (!native && gap !== null && gap >= 0 && gap < 150000) return {state:"native",previous}
+    const owner = crypto.randomUUID()
+    // A single persistent receipt fences replayed slots and concurrent isolates.
+    // An interrupted run cannot hold the next minute indefinitely.
     try {
-      await env.DB.batch([
-        env.DB.prepare("DELETE FROM community_records WHERE id GLOB 'trust/*' AND json_extract(payload,'$.kind') IN ('contact','signal','share') AND json_extract(payload,'$.expires')<=?").bind(now),
-        env.DB.prepare("DELETE FROM trip_call WHERE expires<=?").bind(now),
-        env.DB.prepare("DELETE FROM search_draft WHERE expires<=?").bind(now),
-        env.DB.prepare("DELETE FROM trip_message WHERE expires<=?").bind(now),
-        env.DB.prepare("DELETE FROM route_watch WHERE expires<=?").bind(now),
-        env.DB.prepare("DELETE FROM trip_push WHERE expires<=?").bind(now),
-        env.DB.prepare("DELETE FROM trip_fix WHERE expires<=?").bind(now),
-        env.DB.prepare("INSERT INTO trip_cleanup(id,completed) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET completed=max(completed,excluded.completed)").bind(now),
+      const claimed = await db.prepare(`INSERT INTO community_records(id,payload)
+        VALUES('receipt/scheduled-maintenance',json_object('slot',?1,'owner',?2,'until',?3+55000))
+        ON CONFLICT(id) DO UPDATE SET payload=excluded.payload
+        WHERE json_extract(payload,'$.slot')<?1 AND json_extract(payload,'$.until')<=?3
+        RETURNING id`).bind(slot,owner,now).first()
+      if (!claimed) return {state:"duplicate"}
+      if (native && gap !== null && (gap >= 150000 || gap < 0))
+        console.error(JSON.stringify({event,signal:"gap",gapMs:gap}))
+      const batch = await db.batch([
+        db.prepare("DELETE FROM community_records WHERE id GLOB 'trust/*' AND json_extract(payload,'$.kind') IN ('contact','signal','share') AND json_extract(payload,'$.expires')<=?").bind(now),
+        db.prepare("DELETE FROM trip_call WHERE expires<=?").bind(now),
+        db.prepare("DELETE FROM search_draft WHERE expires<=?").bind(now),
+        db.prepare("DELETE FROM trip_message WHERE expires<=?").bind(now),
+        db.prepare("DELETE FROM route_watch WHERE expires<=?").bind(now),
+        db.prepare("DELETE FROM trip_push WHERE expires<=?").bind(now),
+        db.prepare("DELETE FROM trip_fix WHERE expires<=?").bind(now),
+        db.prepare("DELETE FROM community_records WHERE id GLOB 'receipt/match-*' AND json_extract(payload,'$.until')<=?").bind(now),
+        db.prepare("DELETE FROM event_totals WHERE bucket < date(?/1000,'unixepoch','-30 days')").bind(now),
+        db.prepare("DELETE FROM event_outbox WHERE attempts>=5 AND created<=?").bind(now-604800000),
+        db.prepare("UPDATE trip_push SET pending=0,retry=0 WHERE pending>0 AND pending<=?").bind(now-300000),
+        db.prepare(`INSERT INTO trip_cleanup(id,completed)
+          SELECT ?3,?1 FROM community_records WHERE id='receipt/scheduled-maintenance'
+          AND json_extract(payload,'$.owner')=?2
+          ON CONFLICT(id) DO UPDATE SET completed=max(completed,excluded.completed)`).bind(now,owner,native ? 1 : 2),
       ])
+      if (!batch.at(-1)?.meta.changes) throw new Error("Superseded maintenance")
+      console.info(JSON.stringify({event,signal:"ok"}))
+      let degraded = false
       try {
-        const delivered=await drain(env.DB,now)
-        const health=await operationalReview(env.DB,now)
-        const warning=Object.values(health).some(v=>Number(v)>0)
-        const line=JSON.stringify({event:"wayfolk.operations",delivered,...health})
-        if(warning)console.warn(line)
+        const delivered = await drain(db,now)
+        const health = await operationalReview(db,now)
+        const line = JSON.stringify({event:"wayfolk.operations",delivered,...health})
+        if (Object.values(health).some(v=>Number(v)>0)) console.warn(line)
         else console.info(line)
-        await env.DB.batch([
-          env.DB.prepare("DELETE FROM community_records WHERE id GLOB 'receipt/match-*' AND json_extract(payload,'$.until')<=?").bind(now),
-          env.DB.prepare("DELETE FROM event_totals WHERE bucket < date(?/1000,'unixepoch','-30 days')").bind(now),
-          env.DB.prepare("DELETE FROM event_outbox WHERE attempts>=5 AND created<?").bind(now-604800000),
-          env.DB.prepare("UPDATE trip_push SET pending=0,retry=0 WHERE pending>0 AND pending<?").bind(now-300000)
-        ])
-      } catch {
-        console.error("Wayfolk event processing needs review")
-      }
-      await notifyRoutes(env.DB,null,pushConfig(env),now).catch(()=>console.warn("Wayfolk match retry unavailable"))
-      await flushPush(env.DB,pushConfig(env),now).catch(()=>console.warn("Wayfolk push retry unavailable"))
-      console.info(JSON.stringify({event:"wayfolk.cleanup",signal:"ok"}))
+      } catch { degraded = true }
+      const push = pushConfig(env)
+      try {
+        const queued = await notifyRoutes(db,null,push,Date.now(),()=>{ degraded=true })
+        if (!queued) await flushPush(db,push,Date.now())
+      } catch { degraded = true }
+      if (degraded) console.error(JSON.stringify({event:"wayfolk.delivery",signal:"deferred"}))
+      const stats = await db.prepare(`SELECT count(*) queued,
+        coalesce(max(?1-created),0) oldestMs, coalesce(sum(attempts),0) attempts,
+        (SELECT count(*) FROM trip_push WHERE pending>0 AND retry<=?1) duePush
+        FROM event_outbox`).bind(now).first()
+      await db.prepare(`UPDATE community_records SET payload=json_set(payload,'$.until',0)
+        WHERE id='receipt/scheduled-maintenance' AND json_extract(payload,'$.owner')=?`).bind(owner).run()
+      return {state:degraded?"deferred":"completed",completed:now,stats}
     } catch {
-      console.error(JSON.stringify({event:"wayfolk.cleanup",signal:"failed"}))
-      throw new Error("Trip cleanup failed")
+      console.error(JSON.stringify({event,signal:"failed"}))
+      throw new Error("Trip maintenance failed")
     }
+}
+
+const worker = {
+  async scheduled(controller: ScheduledController, env: Cloudflare.Env) {
+    await maintain(env,controller.scheduledTime)
   },
-  fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
+  async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
+    // Owner-private Sites dispatch authenticates the service token and consumes it.
+    // Disable this route before changing the audience. Never accept browser calls.
+    if (new URL(request.url).pathname === "/internal/maintenance") {
+      if (request.method !== "POST" || request.headers.has("origin") ||
+          request.headers.has("sec-fetch-site") || request.headers.has("oai-authenticated-user-id") ||
+          request.headers.get("X-Wayfolk-Maintenance") !== "1") return new Response(null,{status:403})
+      const result = await maintain(env)
+      return Response.json(result,{headers:{"Cache-Control":"no-store"}})
+    }
     if ((request.method === "GET" || request.method === "HEAD") &&
         new URL(request.url).pathname === "/favicon.ico") {
       return new Response(null, { status: 302, headers: { Location: "/favicon.svg" } });

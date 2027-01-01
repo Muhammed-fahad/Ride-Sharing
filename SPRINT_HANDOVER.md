@@ -1,5 +1,41 @@
 # Engineering handover
 
+## Phase 05 · Booking lifecycle · 1 January 2027
+
+Started from the private Phase 04 checkpoint over GitHub dev eb3645c. Preserve both sets of changes. No promotion or new service. See PHASE05.md for evidence and open acceptance items. Real rides remain blocked.
+
+New stored data is optional and lives on the private member profile. Up to 30 recent closure receipts contain a booking ID, schedule and outcome only. They are independent of normal notification dismissal. No migration or historical backfill. Before rollback, preserve the current records and review the older strict response schema for compatibility with closedBookings.
+
+The local mobile-width check used a disposable React harness around RideDetails and the board client with two synthetic principals on local D1. The first successful join response was dropped. The client retried, the driver approved and arrived, the passenger verified pickup, a fresh passenger browser context recovered the active trip and both contexts displayed completion after refresh. A separate 375px component check verified offline cancellation lockout, cancellation after arrival, rejecting and accepting the finish prompt and selecting the completion report. This excludes the hosted login, background notifications and physical device lifecycle.
+
+## Phase 04 · Private engineering checkpoint · 31 December 2026
+
+Based on GitHub dev eb3645c. Keep Phase 04 open. See PHASE04.md and the acceptance matrix. No promotion or audience change. Keep live tracking and real rides on hold.
+
+Local npm run verify passed across development, including D1, 12 and 36 account loads, build, restore, scheduled cleanup and browser grant enforcement. The original unit run covered 303 tests. After adding independent restoration and item classification, the final release scan, domain compilation and 304 unit tests passed. Re-ran the safety, reviewer and pilot D1 exercises. A separate 375px Chromium component harness exercised GPS denial, the dial link without a call, document inputs, mismatch confirmation, item selection and required resolution. No production credentials, external messages or real documents were used in these drills.
+
+Review stored approvals created before this change. They retain the original single cutoff and lack the new plate hint. This is manual review, not registry validation. The suspension applies to board access. Check separately authorized services and review account deletion implications before use. An account hold is retained after profile deletion to prevent re-registration bypass. Approve retention and redress before collecting real information. Reviewers must use independent verification outside the case category before acting. No responder was contacted or assigned. The next gate is a private, staffed, independently witnessed exercise and remediation of all remaining matrix items.
+
+### Verification record
+
+Node 24.24.0 on Linux. All 300 unit checks passed. D1 ran migrations, malformed access and consent cases, concurrent booking, reviewer separation, account deletion and paired location revocation. The local 12 and 36 account loads preserved projection parity. The restore and scheduled cleanup drills ran locally. The built worker exercised a synthetic provider through the real mobile, board and maps routes. Missing and revoked cookies returned 403 on both protected routes. A valid browser returned 200. The upgraded runtime originally returned 503 during SMS dispatch until the redirect compatibility flag was enabled. Keep this regression in verification.
+
+Chromium exercised rejected codes and recovery in English, Tamil and Kannada. A separate mobile-width component check exercised listing browsers, cancelling and confirming sign-out, then returning to verification. The full-tree npm audit returned zero findings. Repeat these checks against each release revision. Remote CI, hosted SMS, physical devices and external review require their own evidence.
+
+## Phase 03 · Browser sessions and dependency update
+
+Migration 0018 invalidates old grants and pending codes. It preserves phone tags from completed verifications with no outstanding challenge. A legacy pending row cannot prove its previous number. Review these cases before expanding enrollment. Preserve the phone-tag secret. Rotating it without a recovery plan can lock members out.
+
+Verify with Node 24, npm ci, npm audit --audit=true --audit-level=high, npm run verify and node tests/browser-grants.mjs. The built worker needs fetch_redirect_error to fail closed on upstream redirects. The provider in the worker test is synthetic. Check the actual host accepts this runtime flag and forwards the secure cookie before relying on private Dev. Do not use a real phone number in fixtures.
+
+After deployment, use two independent browsers under the same host identity. Confirm the second prompts for verification, both appear under Your profile → Signed-in browsers, then sign out everywhere. Check both require a new code on the next protected request and no previous alerts or paired location resume. Repeat with real phones in an approved private environment. Capture only status codes and redacted observations.
+
+If the host cannot support the new gate, restrict access and roll forward with a compatible build. Keep the additive columns. Do not revert to an account-wide grant while sessions remain active. Never restore session, location or push data from backups. See the Phase 03 matrix for unresolved release conditions.
+
+## Background maintenance · 31 December 2026
+
+Keep tracking off. Verify unattended service executions separately from native ticks. Collect 24 hours of consecutive native completed timestamps with no unexplained gap of 150 seconds or longer. Require an automatic failure notification and recovery before reconsidering release. Repeat on Dev without injecting customer fixtures.
+
 ## Isolated hosted QA · 31 December 2026
 
 The isolated hosted run completed all seven steps. Results persisted after redeployment. No automatic cleanup was observed on either site. Retain the independent heartbeat requirement. A larger hosted pilot needs separate scope and a reasonable workload budget.

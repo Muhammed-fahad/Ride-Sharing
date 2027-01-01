@@ -28,7 +28,7 @@ export async function POST(req){
     const uid=user.userId
     const viewer=await viewerFor(nonce,uid)
     if(!viewer)return fail(401)
-    if(req.headers.get("X-Wayfolk-Viewer")!==viewer||!await isVerified(env.DB,uid))return fail(403)
+    if(req.headers.get("X-Wayfolk-Viewer")!==viewer||!await isVerified(env.DB,uid,req))return fail(403)
     let input
     try{
       const raw=await req.text()

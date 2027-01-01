@@ -33,7 +33,7 @@ export function allocate(parent:Capacity,booking:Reservation,confirm:()=>void){
 // Repair occupancy after withdrawal, cancellation or membership revocation.
 export function reconcileSeats(rides:Ride[],forceParent?:string){
   const booked=new Map<string,Leg[]>()
-  for(const x of rides)if(x.parentRide&&!x.archived&&x.status==="Confirmed"){
+  for(const x of rides)if(x.parentRide&&!x.archived&&!x.noShowAt&&x.status==="Confirmed"){
     if(!booked.has(x.parentRide))booked.set(x.parentRide,[])
     if(x.legs)booked.get(x.parentRide)!.push(...reserved({legs:x.legs,seats:x.seats}))
   }

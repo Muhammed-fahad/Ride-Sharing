@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { Miniflare } from "miniflare";
+import { Miniflare } from "./local-runtime.mjs";
 import { handleBoard, readState } from "../app/api/board/store.js";
 import { sync } from "../app/directory.js";
 import { discover } from "../app/feed.js";
@@ -112,7 +112,7 @@ try {
   assert.equal(status, "Open");
   await call(db, "outsider", report, 400, key);
   const review = { op: "reviewIncident", fid, status: "Reviewing" };
-  const resolve = { ...review, status: "Resolved" };
+  const resolve = { ...review, status: "Resolved", outcome:"Action taken" };
   await call(db, "steward", { ...review, admin: true }, 400);
   await call(db, "admin", resolve, 400);
   await call(db, "admin", review);

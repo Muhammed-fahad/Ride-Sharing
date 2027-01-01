@@ -71,6 +71,10 @@ export function privateView(s,u,admin,safety,q) {
 // Keep the listing open. Each response has a separate revision and deadline.
 // All changes to a family of rides are committed under one database head.
 export function privateUpdate(s,u,a,admin=false,safety=admin,identity) {
+  if(s.trust?.some(t=>t.kind==="suspension"&&t.user===u)&&
+     !["deleteAccount","reportRide","stopShare","blockMember"].includes(a.op)&&
+     !(a.op==="reviewIncident"&&["appeal","escalate"].includes(a.action)&&s.flags.some(f=>f.id===a.fid&&f.user===u)))
+    throw Error("Account suspended. Contact support for independent review.")
   const run=action=>{
     update(s,u,action,admin,safety)
     if(identity&&action.op==="apply"&&action.work==="yes")s.links.find(l=>l.gid===a.gid&&l.user===u).workMatch=true
@@ -138,7 +142,7 @@ export function privateUpdate(s,u,a,admin=false,safety=admin,identity) {
       const parent=s.rides.find(x=>x.id===r.parentRide)
       requireThat(parent&&!parent.archived&&parent.owner===u&&departure(parent)>Date.now()&&
         segment(parent,{gid:r.p.gid,kind:r.kind,from:r.start,to:r.end,date:r.date,time:r.time}))
-      requireThat(!s.rides.some(x=>!x.archived&&x.status==='Confirmed'&&x.parentRide!==parent.id&&
+      requireThat(!s.rides.some(x=>!x.archived&&!x.noShowAt&&x.status==='Confirmed'&&x.parentRide!==parent.id&&
         [x.owner,x.guest].includes(u)&&overlaps(x,parent)),'A confirmed ride conflicts with this trip.')
       // Passengers who have blocked each other cannot share an overlapping leg.
       requireThat(!s.rides.some(x=>x.parentRide===parent.id&&!x.archived&&x.status==="Confirmed"&&

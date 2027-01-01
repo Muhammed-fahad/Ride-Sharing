@@ -10,6 +10,10 @@ export function pickupDeadline(r:Ride,start:number){
   const until=r.pickupGrace?Math.max(normal,start+300000):normal
   return Math.min(start+r.durationMinutes*60000,until)
 }
+export function canEndBeforeBoarding(r:Ride,now:number,start:number){
+  return !!r.parentRide && r.status==="Confirmed" && !r.archived && !r.boardedAt && !r.finishedAt &&
+    now < start+r.durationMinutes*60000
+}
 export function canReportAbsence(r:Ride,driver:boolean,now:number,start:number){
   return r?.parentRide && r.status==="Confirmed" && !r.archived && !r.finishedAt && !r.boardedAt &&
     now>=start+300000 && now<start+r.durationMinutes*60000+900000 &&

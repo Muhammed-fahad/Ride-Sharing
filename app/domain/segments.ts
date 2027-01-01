@@ -19,7 +19,7 @@ import {nearby} from "../nearby.js"
 export const roadMatches=Symbol("roadMatches")
 export function segment(r:Listing,q:Search) {
   if (!q || q.gid!==r.p.gid || q.kind!==r.kind || !q.gid)return
-  if(r.kind==="request"&&["Car","Bike"].includes(q.vehicle??"")&&r.vehicle!=="Either"&&r.vehicle!==q.vehicle)return
+  if(["Car","Bike"].includes(q.vehicle??"")&&r.vehicle!=="Either"&&r.vehicle!==q.vehicle)return
   if(q.mode==="road")return road(r,q)
   if(q.mode==="nearby")return nearby(r,q,Date.now(),departure(r))
   return scheduled(r,q)

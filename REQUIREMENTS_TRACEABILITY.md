@@ -1,5 +1,62 @@
 # Wayfolk acceptance matrix
 
+## Phase 05 · Booking lifecycle · 1 January 2027
+
+**Open for independent hosted and device verification.** See PHASE05.md for the local redacted state and notice counts. Phase 04 remains a release dependency.
+
+| ID | Change and evidence | Remaining verification |
+| --- | --- | --- |
+| 05A | booking-orders.mjs exercises six journey shapes in both posting orders. lifecycle-d1.mjs rejects wrong vehicle, community, time and direction. Existing segment and routing checks cover capacity and detour limits. | Compare hosted board, search, real route result and alert delivery for each shape. |
+| 05B | lifecycle-d1.mjs races approvals, checks duplicate responses, stale callbacks, expiry and overlap. parallel, recovery, upgrade and contention D1 tests cover competing writes, retries and rollback. | Hosted independent sessions, out-of-order delivery and real carrier failure. |
+| 05C | Driver cancellation after arrival, missed pickup by either party, explicit replacement, wrong code, incorrect completion review, private resolution, one rating and closure history after dismissal in lifecycle-d1.mjs. Existing safety tests cover mismatches. | Staffed, witnessed resolution and appeal, policy for correcting disputed trip records and real notification receipts. |
+| 05D | Local database reboot with an active booking. Two browser contexts, lost response and new passenger context. Mobile D1 checks expiry and revocation. | Physical phone changes, app kill, offline recovery in background, delayed reconciliation and escalation drills. |
+
+## Phase 04 · Passenger and driver safety · 31 December 2026
+
+**Open, blocks real rides.** GitHub dev baseline eb3645c. Evidence below is local with synthetic accounts on Node 24.24.0. See PHASE04.md for the no-call rehearsal.
+
+| Control | Implementation and local evidence | Still required before sign-off |
+| --- | --- | --- |
+| Driver identity | In-person adult ID and name attestation, independent role, no document images. sprint15 and privacy-d1 | Witnessed document and forgery exercises, approved verification process |
+| Driving licence | Class attestation, future calendar date and expiry checks in trust.ts | Confirm authenticity and class with authorized process |
+| Vehicle registration | Authorization and registration date, private plate suffix on confirmed active bookings. safety-d1 | Validate actual vehicle, handle changed vehicles and legacy reviews lacking suffix |
+| Insurance | Earliest of four IST cutoffs, server checks through trip end and again at pickup. sprint15 | Confirm scope and validity with insurer, operational renewal process |
+| Pickup | Existing bounded driver code, passenger confirmation and version check. pilot and progress tests | Paired physical misuse and recovery drill |
+| Wrong driver or vehicle | Mismatch closes an unstarted booking and removes code and share. sprint15 and mobile component check | Witness each mismatch and safe alternative pickup |
+| Emergency | Existing tel link, accuracy, offline guidance. Chromium inspected URI and denied location fallback | Physical dialler handoff and offline recovery, no call |
+| Trusted contact | One-use private status grants, cancellation and block. privacy-d1 and sprint15 | Paired device revocation including cached display |
+| Route deviation | Existing local off-route and recovery detection, manual report. sprint15 | Field accuracy and offline behavior. Keep live tracking gated |
+| Harassment | Concurrent categories, excludes peer and reporter from review. incidents and sprint15 | Confidential evidence, welfare follow-up and staffed channel |
+| Fraud suspension | Assigned reviewer closes bookings, revokes driving, restricts board and hands off. Independent restoration does not revive rides. safety-d1 | Staff investigation, account-holder appeal, retention approval, cross-service enforcement and active-trip welfare drill |
+| Lost belongings | Post-trip category with item type only. sprint15 and Chromium | Private ownership proof and supervised return exercise |
+| Support escalation | Manual handoff, timestamped events and one reporter appeal. reviewers and assignment | Staffed hours, measured acknowledgement, backup delivery, non-ride support and follow-up |
+| Investigation and resolution | Stored reviewer events, mandatory controlled outcome, private projection. pilot, safety-d1 and incidents | Witnessed investigation, evidence custody, audit access policy and independent sign-off |
+
+
+## Phase 03 · Security and privacy · 31 December 2026
+
+**Open.** Baseline dev 040e8286. This section applies to the commit introducing migration 0018. Keep Dev owner-only and tracking gated. Local tests use synthetic accounts and a simulated SMS provider. No independent security sign-off has been issued.
+
+| Requirement | Acceptance and implementation | Evidence and remaining work |
+|---|---|---|
+| 03.01 OTP | Server enforces one-minute cooldown, five sends per account per fixed hour, five attempts per challenge, five-minute expiry and single consumption. Bound the request body before parsing. | mobile.test, mobile-d1 and browser-grants. Verify real delivery, resend and provider fraud/spending controls in hosted Dev. Per-account limits alone do not bound aggregate SMS spending. |
+| 03.02 Recovery | Return with the same host identity and linked number. Reject a replacement number for an existing binding. | mobile-d1. Number loss, number reassignment, host recovery and key rotation need a separately verified process. No manual override. |
+| 03.03 Lost phone | Sign out everywhere revokes browser grants and pending codes, removes push and route subscriptions, location sessions and call signaling. | mobile-d1. Verify across two physical devices. Secure the SIM and host account separately. Existing screens and established peer connections cannot be remotely erased. |
+| 03.04 Sessions | Secure HttpOnly SameSite=Strict host cookie. Compare only digests in D1. Each grant expires after 24 hours. Reject missing, mismatched, expired or revoked grants. | mobile.test, browser-grants, hosted-gate. Check cookie forwarding, old-tab behavior and reauthentication on the deployed host. |
+| 03.05 Devices | Profile lists expiry and current browser for at most five active grants. Evict oldest on sixth. | mobile.test and mobile-d1. Sessions represent browsers rather than hardware. Individual remote eviction and per-device push control need separate mapping. |
+| 03.06 Fake communities | Pending proposals, normalized duplicate and alias checks, admin-only publication. | test-communities. Review actual organization evidence and dispute handling before public enrollment. |
+| 03.07 Isolation | Deny access across groups and after membership revocation. | privacy-d1, pilot, hosted-qa/local, parallel. Local five-group fixture and outsider exclusion passed. Repeat with hosted identities before expanding access. |
+| 03.08 Administration | Reject client privilege claims, separate reviewers from managers and enforce revocation. | test-communities, reviewers, wayfolk.test. Verify live assignments, privileged action logging, rotation and replacement of the fixed administrator email digest. |
+| 03.09 Sensitive data | Reject extra response fields. Exclude phone, OTP and raw session tokens from persisted verification state. | mobile.test, mobile-d1, platform and telemetry. Check hosted log and provider retention separately. |
+| 03.10 Location | Confirm participants, memberships and time windows before access. Remove paired locations on revocation. | location-d1 and mobile-d1. Keep live tracking off pending unattended cleanup evidence and physical-device checks. |
+| 03.11 Erasure | Remove membership, profile, verification, pushes and related active records in guarded writes. | privacy-d1, trust and restore drill. Prove provider erasure, retention exceptions and deletion after backup restoration before claiming full erasure. |
+| 03.12 Dependencies | Require no high or critical findings including build dependencies. | Root npm audit with dev dependencies found zero after upgrade. Repeat on the release revision and assess native and cloud components separately. |
+| 03.13 Independent assessment | A separate qualified reviewer must assess access boundaries, recovery, isolation, deletion and service configuration and retest remediations. | Pending. Record reviewer, scope, revision, severity, disposition and retest evidence. Automated tests do not close this item. |
+
+## Background maintenance · 31 December 2026
+
+01A–B · Native trigger declared, no row 1 observed. Host resolution open. Worker service fallback uses row 2. 01C · Seven synthetic pairs passed on hosted QA via direct service request. Unattended proof open. 01D · Local lease interruption, duplicate, quiet hours and provider tests plus hosted duplicate and simulated provider recovery. Automatic alert, uninterrupted 24-hour run and Dev confirmation remain open. See TEST_STATUS.md and OPERATIONS.md.
+
 ## Isolated hosted QA · 31 December 2026
 
 Private hosted QA checked driver and passenger matches in both orders with one simulated alert per match, cross-community exclusion, four parallel posts with idempotent replay, and a contested seat. See tests/hosted-qa for the reproducible suite. Automatic cleanup remains unverified and independent of these checks.

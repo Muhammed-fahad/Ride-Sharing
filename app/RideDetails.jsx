@@ -6,7 +6,7 @@ import {translate} from "./journey.js"
 import RoadEstimate from "./RoadEstimate.jsx"
 import {StreetMap} from "./StreetMap.jsx"
 import {navigationUrl} from "./maps-client.js"
-import {progress, canReportAbsence, pickupDeadline, maxAttempts} from "./trip-progress.js"
+import {progress, canEndBeforeBoarding, canReportAbsence, pickupDeadline, maxAttempts} from "./trip-progress.js"
 import TripSharing from "./TripSharing.jsx"
 import StopMap from "./StopMap.jsx"
 import {ReportRide} from "./Reports.jsx"
@@ -90,13 +90,15 @@ export default function Ride({ autoReplace,setAutoReplace,seen, request, r, sync
       {!r.finishedAt&&<StopNote ride={r}/>}
       {phase&&<section className="wf-progress" lang={language} aria-label="Trip progress">
         <strong lang={language} role="status">{translate(language,phase.label)}</strong>
+        {!driver&&!r.boardedAt&&!r.finishedAt&&<p>Check the driver’s name, pickup point and {r.vehicle} {r.plateEnd?"· plate ending "+r.plateEnd:"· plate unverified"}. If anything differs, stay out and report the mismatch. A code alone cannot verify identity.</p>}
         {phase.hint&&<p>{tr(phase.hint)}</p>}
         {driver&&!sync?.failed&&(!live||!offline)&&phase.label==="At pickup"&&r.pickupCode&&<p>{tr("Pickup code")} <strong data-testid="pickup-code">{r.pickupCode}</strong> · {tr("valid until")} {new Date(pickupDeadline(r,departure(r))).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})} IST</p>}
         {phase.op==="board"&&<label>{tr("Pickup code")}<input inputMode="numeric" autoComplete="off" maxLength={6} value={pickupCode} onChange={e=>setPickupCode(e.target.value.replace(/\D/g,""))}/></label>}
         {phase.op==="board"&&r.codeAttempts>0&&<p role="alert">{tr("Code did not match. {n} attempts left.").replace("{n}",maxAttempts-r.codeAttempts)}</p>}
         {canReportAbsence(r,driver,now,departure(r))&&<button type="button" className="outline" disabled={busy||offline||sync?.failed} onClick={()=>{if(window.confirm(tr("Couldn’t meet? This ends the booking for both of you without boarding or a contribution.")))run("noShow")}}>{tr("Report missed pickup")}</button>}
-        {phase.op&&<button type="button" className="primary" disabled={busy||offline||sync?.failed||(phase.op==="board"&&pickupCode.length!==6)} onClick={()=>run(phase.op)}>{tr(phase.button)}</button>}
+        {phase.op&&<button type="button" className="primary" disabled={busy||offline||sync?.failed||(phase.op==="board"&&pickupCode.length!==6)} onClick={()=>{if(phase.op!=="finish"||window.confirm(tr("Has the passenger reached their stop? This marks the trip complete for both of you.")))run(phase.op)}}>{tr(phase.button)}</button>}
         {r.finishedAt&&!r.noShowAt&&<p>Completed at {new Date(r.finishedAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</p>}
+        {r.finishedAt&&r.boardedAt&&<small>Ended by mistake? Choose Report this ride → Incorrect trip completion.</small>}
       </section>}
       {live&&phase&&!driver&&!r.finishedAt&&!r.boardedAt&&<label className="wf-consent">
         <input type="checkbox" checked={autoReplace===r.id} onChange={e=>setAutoReplace(e.target.checked?r.id:false)}/>
@@ -127,7 +129,8 @@ export default function Ride({ autoReplace,setAutoReplace,seen, request, r, sync
       {r.seats&&r.kind==="offer"&&<p>{r.seats} {tr(r.seats>1?"passenger seats":"passenger seat")} · ₹{r.cost*r.seats} {tr("total")}</p>}
       {!r.mine&&!r.joined&&<small>{tr("Wayfolk charges no fees or cancellation penalty. Agree on any shared cost before travelling.")}</small>}
       {r.capacity>1&&<p>{r.capacity} {tr("passenger seats per leg")}</p>}
-      {r.boardedAt?null:r.past||elapsed?(phase?null:<p>{tr("Departure time has passed. This record is read-only.")}</p>):<>
+      {r.boardedAt||r.finishedAt?null:r.past||elapsed||now>=departure(r)?(canEndBeforeBoarding(r,now,departure(r))?
+        <EndBooking language={language} key={r.id+"-"+r.revision} r={r} run={run} busy={busy||offline||!!sync?.failed}/>:phase?null:<p>{tr("Departure time has passed. This record is read-only.")}</p>):<>
       {!r.mine && !r.joined && (
         <>
           <div className="journey-check">
@@ -157,7 +160,7 @@ export default function Ride({ autoReplace,setAutoReplace,seen, request, r, sync
           {tr("Accept response")}
         </button>
       )}
-      {(r.joined||r.mine)&&<EndBooking language={language} key={r.status+"-"+r.revision} r={r} run={run} busy={busy||!!sync?.failed}/>}
+      {(r.joined||r.mine)&&<EndBooking language={language} key={r.status+"-"+r.revision} r={r} run={run} busy={busy||offline||!!sync?.failed}/>}
       </>}
       </>}
       <ReportRide language={language} key={"report-"+r.id} ride={r} {...{data,act,live,busy,request}}/>

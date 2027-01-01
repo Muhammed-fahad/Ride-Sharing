@@ -16,10 +16,15 @@ function Review({item,act,busy}){
     <summary>{item.name} · {item.vehicle} · {item.status}</summary>
     <p>Match the applicant’s on-screen reference in person. Check originals. Do not copy or photograph documents.</p>
     <code>{item.id}</code>
-    {item.status==="Pending"?<form onSubmit={submit(({until})=>decide("Approved",{until,identity:true,licence:true,registration:true,insurance:true}))}>
-      {["Adult photo ID and name match","Valid licence for this vehicle","Registration matches vehicle","Insurance is current"].map(label=>
+    {item.status==="Pending"?<form onSubmit={submit(fields=>decide("Approved",{...fields,authorized:true,identity:true,licence:true,registration:true,insurance:true}))}>
+      {["Adult photo ID and name match","Valid licence for this vehicle","Registration matches plate and driver is authorized","Insurance is current"].map(label=>
         <label key={label}><input type="checkbox" required/> {label}</label>)}
-      <label>Earliest expiry or next review within one year<input type="date" name="until" required/></label>
+      <label>Next review or ID expiry within one year, whichever comes first<input type="date" name="until" required/></label>
+      <label>Licence expiry<input type="date" name="licenceUntil" required/></label>
+      <label>Registration expiry<input type="date" name="registrationUntil" required/></label>
+      <label>Insurance expiry<input type="date" name="insuranceUntil" required/></label>
+      <label>Last four plate digits<input name="plateEnd" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} required/></label>
+      <small>Approval stops at midnight IST as the earliest date begins. Decline if anything appears altered or cannot be confirmed.</small>
       <button className="primary" disabled={busy}>Approve documents</button>
       <button className="outline" type="button" disabled={busy} onClick={()=>decide("Declined")}>Decline review</button>
     </form>:<button className="outline" disabled={busy} onClick={()=>window.confirm("Revoke this approval and close outstanding bookings for this vehicle type?")&&decide("Revoked")}>Revoke approval</button>}
@@ -50,7 +55,7 @@ export function SafetyCenter({data:{trust={}},act,busy}){
       <button className="outline" disabled={busy} onClick={()=>stop(t.id)}>Stop following</button></div>)}
     {sharing.map(t=><div key={t.id}>Sharing until {date(t.expires)} <button className="outline" disabled={busy} onClick={()=>stop(t.id)}>Stop sharing trip</button></div>)}
     <h3>Drive with Wayfolk</h3>
-    <p>Before offering a ride, show your reference, ID, licence, registration and insurance to a safety reviewer in person. Only use the vehicle reviewed. We store the decision and expiry.</p>
+    <p>Before offering a ride, show your reference, ID, licence, registration and insurance to a safety reviewer in person. Only use the vehicle reviewed. We store the decision, review dates and last four plate digits for pickup.</p>
     {reviews.filter(t=>t.mine).map(t=><p key={t.id}><b>{t.vehicle} · {t.status}</b> {t.expires&&date(t.expires)} {t.status==="Pending"&&<code>{t.id}</code>}</p>)}
     <form onSubmit={submit(({vehicle})=>act({op:"applyDriver",vehicle,attest:true},"Review requested"))}>
       <label>Vehicle for review<select name="vehicle"><option>Car</option><option>Bike</option></select></label>
@@ -112,6 +117,7 @@ export function TripHelp({ride,language}){
   return <div className="wf-trip-help">
     <a href="tel:112">{t("SOS · Dial 112 in India")}</a>
     <small>{t("Opens your dialler. Wayfolk does not monitor emergencies.")}</small>
+    <small>Without internet, use your phone dialler if service is available. Give a street or landmark. GPS may be inaccurate. Submit reports when reconnected.</small>
     <details onToggle={e=>{if(!e.currentTarget.open)clear()}}>
       <summary>{t("Emergency details")}</summary>
       {ride&&<p>{t("Planned trip")} · {ride.start} → {ride.end} · {ride.vehicle}</p>}

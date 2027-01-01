@@ -102,7 +102,7 @@ export async function postMatches(db,user,now=Date.now()){
 }
 
 
-export async function notifyRoutes(db,posts,push,now=Date.now()){
+export async function notifyRoutes(db,posts,push,now=Date.now(),deferred=()=>console.warn("Wayfolk match job deferred")){
   return deliverMatches({
     pending:()=>pendingMatches(db,posts,now),
     async commit(job){
@@ -128,7 +128,7 @@ export async function notifyRoutes(db,posts,push,now=Date.now()){
       }
       return 0
     }
-  },{flush:()=>flushPush(db,push,now)},()=>console.warn("Wayfolk match job deferred"))
+  },{flush:()=>flushPush(db,push,now)},deferred)
 }
 
 async function commitMatches(db,job,ride,segments,at,push,now){

@@ -1,6 +1,6 @@
 import type {CommunityState as Board,Trust,Trip} from "./domain/community.ts"
 type Identity={domains?:Record<string,string>;email?:string}
-type Decision={op:string;vehicle:string;attest?:boolean;ref?:string;revision?:number;decision:string;until:string;identity?:boolean;licence?:boolean;registration?:boolean;insurance?:boolean;score:number;message:string;code?:string;confirm?:string}
+type Decision={op:string;vehicle:string;attest?:boolean;ref?:string;revision?:number;decision:string;until:string;licenceUntil:string;insuranceUntil:string;registrationUntil:string;plateEnd:string;authorized?:boolean;identity?:boolean;licence?:boolean;registration?:boolean;insurance?:boolean;score:number;message:string;code?:string;confirm?:string}
 type Review={op:string;gid:string;status?:string;checkedAdult?:string;checkedMember?:string;work?:string;query?:{vehicle?:string}} & Pick<Trip,"kind"|"vehicle"|"date"|"time"|"durationMinutes"> & Partial<Pick<Trip,"owner"|"guest">>
 import {eligible} from "./directory.js"
 import {reserved} from "./capacity.js"
@@ -38,6 +38,9 @@ export function enforceReview(s:Board,u:string,a:Review,r:Trip|undefined,identit
       /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain)&&identity.email?.split("@").length===2&&
       identity.email.split("@")[1].toLowerCase()===domain.toLowerCase(),"Sign in with the configured work account or apply for manual review.")
   }
+  if(["arrive","renewPickup","board"].includes(a.op)){
+    requireOk(r&&driverValid(s,r.kind==="offer"?r.owner:r.guest,r.vehicle,end(r)),"Driver review is no longer current. Do not board.")
+  }
   const offer=a.op==="post"&&a.kind==="offer"
   if(offer||a.op==="join"||a.op==="approve"){
     const ride=offer?a:r
@@ -50,6 +53,7 @@ export function enforceReview(s:Board,u:string,a:Review,r:Trip|undefined,identit
 }
 
 export function trustIndex(s:Board,u:string,now:number){
+  const plates=new Map<string,string>()
   const excluded=new Set<string>(),ratings=new Map<string,Map<string,Trust>>(),voted=new Set<string>(),drivers=new Map<string,Map<string,number>>()
   for(const t of s.trust||[]){
     if(t.kind==="block"){
@@ -59,6 +63,7 @@ export function trustIndex(s:Board,u:string,now:number){
     if(t.kind==="driver"&&t.vehicle&&t.expires&&t.status==="Approved"&&(t.expires??0)>now){
       if(!drivers.has(t.user))drivers.set(t.user,new Map())
       drivers.get(t.user)!.set(t.vehicle,t.expires)
+      if(t.plateEnd)plates.set(JSON.stringify([t.user,t.vehicle]),t.plateEnd)
     }
     if(t.kind==="rating"&&t.target&&t.rideId&&typeof t.score==="number"){
       if(t.user===u)voted.add(t.rideId)
@@ -67,9 +72,13 @@ export function trustIndex(s:Board,u:string,now:number){
       if((scores.get(t.user)?.created??0)<(t.created??0))scores.set(t.user,t)
     }
   }
-  return {excluded,decorate(post:{reviewed?:boolean;rated?:boolean;rating?:string},r:Trip){
+  return {excluded,decorate(post:{plateEnd?:string;reviewed?:boolean;rated?:boolean;rating?:string},r:Trip){
     const driver=r.kind==="offer"?r.owner:r.guest
     if(driver&&(drivers.get(driver)?.get(r.vehicle)??0)>end(r))post.reviewed=true
+    if(post.reviewed&&r.parentRide&&r.status==="Confirmed"&&(r.owner===u||r.guest===u)&&!r.finishedAt){
+      const suffix=plates.get(JSON.stringify([driver,r.vehicle]))
+      if(suffix)post.plateEnd=suffix
+    }
     if(voted.has(r.id))post.rated=true
     const peer=r.owner===u?r.guest:r.owner
     const scores=peer?ratings.get(peer):undefined
@@ -101,7 +110,7 @@ export function trustView(s:Board,u:string,safety:boolean,now:number){
   return {trust:{reviews,blocks,sharing,following,contactCode,...(signalUntil?{signalUntil}:{})}}
 }
 
-function closeBookings(s:Board,predicate:(r:Trip)=>boolean){
+export function closeBookings(s:Board,predicate:(r:Trip)=>boolean){
   const changed=new Set()
   for(const r of s.rides){
     if(r.archived||r.finishedAt||!predicate(r))continue
@@ -131,10 +140,12 @@ function removeAccount(s:Board,u:string){
     if(g.status==="Pending")g.status="Rejected"
   }
   s.invites=(s.invites||[]).filter(t=>!managed.has(t.gid))
-  s.trust=(s.trust??[]).filter(t=>t.user!==u&&t.target!==u&&!removed.has(t.rideId??""))
+  s.trust=(s.trust??[]).filter(t=>t.kind==="suspension"||t.user!==u&&t.target!==u&&!removed.has(t.rideId??""))
   for(const t of s.trust)if(t.reviewer===u)delete t.reviewer
   for(const f of s.flags){
     if(f.user===u)delete f.user
+    if(f.subject===u)delete f.subject
+    for(const entry of f.history??[])if(entry.actor===u)delete entry.actor
     if(f.assignee===u){
       delete f.assignee
       if(f.status==="Reviewing"){f.status="Open";f.revision=(f.revision??0)+1}
@@ -166,11 +177,20 @@ export function safetyAction(s:Board,u:string,a:Decision,r:Trip|undefined,safety
       requireOk(safety&&item&&!own(item)&&item.revision===a.revision)
       requireOk(item.status==="Pending"?["Approved","Declined"].includes(a.decision):item.status==="Approved"&&a.decision==="Revoked")
       if(a.decision==="Approved"){
-        const expires=Date.parse(a.until+"T00:00:00+05:30")
+        const checks=[a.until,a.licenceUntil,a.registrationUntil,a.insuranceUntil].map(value=>{
+          requireOk(typeof value==="string"&&/^\d{4}-\d\d-\d\d$/.test(value),"Enter all review dates.")
+          const date=Date.parse(value+"T00:00:00+05:30")
+          requireOk(date>now&&new Date(date+19800000).toISOString().slice(0,10)===value,"Choose valid future dates.")
+          return date
+        })
+        requireOk(a.authorized===true&&typeof a.plateEnd==="string"&&/^\d{4}$/.test(a.plateEnd),"Check authorization and plate.")
+        const expires=checks[0]
         requireOk(a.identity===true&&a.licence===true&&a.registration===true&&a.insurance===true&&
           /^\d{4}-\d\d-\d\d$/.test(a.until)&&expires>now&&expires<=now+366*day&&
           new Date(expires+19800000).toISOString().slice(0,10)===a.until,"Check all documents and choose the earliest expiry within a year.")
-        item.expires=expires
+        item.expires=Math.min(...checks)
+        item.checks=checks
+        item.plateEnd=a.plateEnd
       }else if(a.decision==="Revoked"){
         closeBookings(s,x=>x.vehicle===item.vehicle&&(x.kind==="offer"?x.owner:x.guest)===item.user)
       }

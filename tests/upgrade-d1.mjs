@@ -1,5 +1,5 @@
 // Exercise the incremental upgrade with existing records, including a failed batch.
-import {Miniflare} from "miniflare"
+import {Miniflare} from "./local-runtime.mjs"
 import {readFileSync,readdirSync} from "node:fs"
 import assert from "node:assert/strict"
 import {cleanupReady} from "../app/api/maps/cleanup.js"

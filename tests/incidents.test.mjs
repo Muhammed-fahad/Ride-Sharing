@@ -30,7 +30,7 @@ test("Only the reporter and administrators see a case, with no reporter or ride 
   update(s, "member", { ...report, user: "other", status: "Resolved", note: "ignore", admin: true });
   const [f] = s.flags;
   assert.deepEqual(f, {
-    id: f.id, kind: "ride", excluded:["poster"], rideId: report.id, user: "member",
+    history:[{event:"filed",actor:"member",at:f.createdAt}], id: f.id, kind: "ride", excluded:["poster"], rideId: report.id, user: "member",
     category: categories[0], status: "Open", createdAt: f.createdAt, updatedAt: f.createdAt,
   });
   assert.ok(Number.isFinite(f.createdAt));
@@ -77,12 +77,12 @@ test("Independent admin review is forward only and cannot bypass directory case 
   update(s, "member", report);
   const fid = s.flags[0].id;
   const review = { op: "reviewIncident", fid, status: "Reviewing" };
-  const resolve = { ...review, status: "Resolved" };
+  const resolve = { ...review, status: "Resolved", outcome:"Action taken" };
   assert.throws(() => update(s, "steward", { ...review, admin: true }));
   assert.throws(() => update(s, "member", review, true));
   assert.throws(() => update(s, "other", resolve, true));
   assert.throws(() => update(s, "other", { op: "resolve", fid, reason: "Bypass" }, true));
-  assert.throws(() => update(s, "member", { ...report, category: categories[1] }));
+  assert.throws(() => update(s, "member", report));
   update(s, "other", review, true);
   assert.equal(view(s, "member").incidents[0].status, "Reviewing");
   assert.throws(() => update(s, "other", review, true));

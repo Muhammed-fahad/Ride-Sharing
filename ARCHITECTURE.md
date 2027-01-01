@@ -1,5 +1,9 @@
 # Wayfolk architecture · Dev
 
+## Background maintenance · 31 December 2026
+
+Worker maintenance uses one D1 receipt per scheduler, shared across native and service calls. A newer minute can take over a dead lease after 55 seconds. The expiry batch includes its completion timestamp. Row 1 is native only, row 2 is private service cleanup only. Delivery has separate failure signals and leases. Ambiguous network acknowledgement still allows redelivery.
+
 ## Isolated hosted QA · 31 December 2026
 
 The QA dashboard calls a fixed set of checks against an isolated QA_DB. The checks call serveBoard after the identity boundary with synthetic principals. A mock push transport counts generic alerts. Results and step leases are isolated from the application database.

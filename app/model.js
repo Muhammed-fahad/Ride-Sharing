@@ -1,7 +1,7 @@
 import {hold,confirm,release} from "./domain/booking.ts"
 import {trustIndex,trustView} from "./trust.js"
 import {seatsLeft,reserved} from "./capacity.js"
-import {advance,progressOps,pickupDeadline,maxAttempts} from "./trip-progress.js"
+import {advance,canEndBeforeBoarding,progressOps,pickupDeadline,maxAttempts} from "./trip-progress.js"
 import { publicPins } from "./geo.js"
 import { incidentAction, incidentsView } from "./incidents.js"
 import { timetable } from "./timetable.js"
@@ -58,6 +58,15 @@ export function futureDate(date,time){
 function activity(p,r,message,id=crypto.randomUUID(),at=Date.now()){
  return [{id,at,message,...(r.parentRide?{bookingId:r.id}:{}),route:r.start+' → '+r.end,date:r.date,time:r.time},...(p.activity||[])].slice(0,30)
 }
+// Keep a bounded participant receipt independent of dismissible notifications.
+// Only the booking reference, schedule and outcome survive here.
+function closed(p,r,outcome){
+ if(!p||!r.parentRide)return
+ p.closedBookings=[{id:r.id,date:r.date,time:r.time,outcome},...(p.closedBookings||[]).filter(x=>x.id!==r.id)].slice(0,30)
+}
+function closeForBoth(s,r,outcome){
+ for(const id of [r.owner,r.guest])closed(s.users[id],r,outcome)
+}
 function notify(s,user,r,message){
  if(!user)return
  const p=s.users[user]
@@ -77,7 +86,10 @@ function expireHolds(s,now){
   index??=viewIndex(s)
   for(const id of [r.owner,r.guest]){
    const p=s.users[id]
-   if(p&&eligible(s,id,id===r.owner?r.p.gid:r.peer?.gid,index))p.activity=expiryActivity(p,r,id===r.owner)
+   if(p&&eligible(s,id,id===r.owner?r.p.gid:r.peer?.gid,index)){
+     p.activity=expiryActivity(p,r,id===r.owner)
+     closed(p,r,'Expired before approval')
+   }
   }
   release(r)
  }
@@ -101,6 +113,10 @@ export function view(s,u,admin=false,safety=admin){
  init(s)
  const index=viewIndex(s)
  let me=s.users[u]
+ if(s.trust?.some(t=>t.kind==="suspension"&&t.user===u)){
+   return {me:me?{name:me.name,groups:[],suspended:true}:null,rides:[],directory:[],memberships:[],invites:[],
+     admin:false,reviewer:false,flags:[],incidents:incidentsView(s,u,false)}
+ }
  const rides=[],now=Date.now()
  const trust=trustIndex(s,u,now)
  for(const stored of s.rides){
@@ -110,6 +126,7 @@ export function view(s,u,admin=false,safety=admin){
   if(!past&&holdExpired(r,now)){
    if(me&&(r.owner===u||r.guest===u)&&eligible(s,u,r.owner===u?r.p.gid:r.peer?.gid,index)){
     me={...me,activity:expiryActivity(me,r,r.owner===u)}
+    closed(me,r,'Expired before approval')
    }
    r={...stored}
    release(r)
@@ -167,7 +184,7 @@ export function update(s,u,a,admin=false,safety=admin,sweepTime){
  check(!s.users[u]||s.users[u].name===name||!s.trust?.some(t=>t.user===u&&t.kind==="driver"&&t.status==="Approved"&&t.expires>Date.now()),"Contact a safety reviewer before changing a reviewed name.")
  check(!/[\p{Cc}\p{Cf}]/u.test(name)&&!/^wayfolk[\s._-]*(admin|support|safety|staff|verified)/i.test(name),"Use your regular display name.")
  check(name&&a.adult===true&&!a.groups,'Enter your name and confirm you are an adult.')
- s.users[u]={name,groups:groups(s.users[u]),activity:s.users[u]?.activity||[],...(s.users[u]?.savedPlaces?{savedPlaces:s.users[u].savedPlaces}:{})}
+ s.users[u]={name,...(s.users[u]?.closedBookings?{closedBookings:s.users[u].closedBookings}:{}),groups:groups(s.users[u]),activity:s.users[u]?.activity||[],...(s.users[u]?.savedPlaces?{savedPlaces:s.users[u].savedPlaces}:{})}
  }else if(!['post','join','cancel','approve','leave',...progressOps].includes(a.op)){
  govern(s,u,a,admin);reconcile(s)
  }else if(a.op==='post'){
@@ -184,7 +201,7 @@ export function update(s,u,a,admin=false,safety=admin,sweepTime){
  const durationMinutes=a.durationMinutes===undefined?DEFAULT_DURATION:a.durationMinutes
  check(Number.isInteger(durationMinutes)&&durationMinutes>=1&&durationMinutes<=1440,'Enter a duration of 1 to 1440 whole minutes.')
  check(!s.rides.some(x=>!x.archived&&x.owner===u&&x.date===a.date&&x.time===a.time&&x.kind===a.kind&&x.p.gid===p.gid&&key(x.start)===key(a.start)&&key(x.end)===key(a.end)),'You already posted this trip. Check My rides.')
- check(!s.rides.some(x=>!x.archived&&x.status==='Confirmed'&&[x.guest,x.owner].includes(u)&&overlaps(x,a)),'You already have a confirmed ride during that time.')
+ check(!s.rides.some(x=>!x.archived&&!x.noShowAt&&x.status==='Confirmed'&&[x.guest,x.owner].includes(u)&&overlaps(x,a)),'You already have a confirmed ride during that time.')
  check(Number.isInteger(a.cost)&&a.cost>=0&&a.cost<=999)
  check(clean(a.point),'Enter a public meeting point.');let {start,end,via,via2,date,time,limit,vehicle,kind,cost}=a
  s.rides.unshift({id:crypto.randomUUID(),revision:0,owner:u,p,durationMinutes,...timetable(a,durationMinutes),...publicPins(a.pins,stops(a).length),start,end,via,via2,date,time,limit,vehicle,kind,cost,point:clean(a.point)})
@@ -197,14 +214,16 @@ export function update(s,u,a,admin=false,safety=admin,sweepTime){
   return s
  }
  check(!r.boardedAt,'This trip already started.')
- check(departure(r)>now,'This ride has departed.')
+ const ending=['cancel','leave'].includes(a.op)&&canEndBeforeBoarding(r,now,departure(r))
+ check(!r.finishedAt&&(departure(r)>now||ending),'This ride has departed.')
  check((a.revision??0)===(r.revision||0),'This booking changed. Refresh My rides before taking action.')
  const sharedOffer=x=>r.kind==="offer"&&r.parentRide&&r.parentRide===x.parentRide&&x.owner===r.owner
- const conflicts=person=>s.rides.some(x=>x!==r&&!(person===r.owner&&sharedOffer(x))&&!x.archived&&x.status==='Confirmed'&&[x.owner,x.guest].includes(person)&&overlaps(x,r))
+ const conflicts=person=>s.rides.some(x=>x!==r&&!(person===r.owner&&sharedOffer(x))&&!x.archived&&!x.noShowAt&&x.status==='Confirmed'&&[x.owner,x.guest].includes(person)&&overlaps(x,r))
  if(a.op==='cancel'){
   check(r.owner===u)
-  notify(s,r.guest,r,'The poster cancelled the ride')
-  notify(s,u,r,'You cancelled this post')
+  closeForBoth(s,r,ending?(r.kind==='offer'?'Driver cancelled':'Passenger cancelled'):'Listing closed')
+  notify(s,r.guest,r,ending?'Booking cancelled by the '+(r.kind==='offer'?'driver':'passenger'):'The poster cancelled the ride')
+  notify(s,u,r,ending?'You cancelled this booking':'You cancelled this post')
   s.rides=s.rides.filter(x=>x!==r)
  }else if(a.op==='join'){
   check(!r.guest&&u!==r.owner&&allowed(r,p),'Ride no longer available.')
@@ -233,15 +252,18 @@ export function update(s,u,a,admin=false,safety=admin,sweepTime){
     }
    }
    if([u,r.guest].includes(x.owner)){
+    closeForBoth(s,x,'Closed by an overlapping booking')
     x.archived=true;notify(s,x.owner,x,'Overlapping post closed');notify(s,x.guest,x,'Post closed due to a conflicting booking')
    }else if([u,r.guest].includes(x.guest)){
+    closeForBoth(s,x,'Closed by an overlapping booking')
     notify(s,x.owner,x,'Seat reopened due to a conflicting booking');notify(s,x.guest,x,'Overlapping response withdrawn');release(x)
    }
   }
  }else if(a.op==='leave'){
   check(r.guest&&(r.guest===u||r.owner===u&&r.status==='Pending'))
-  notify(s,u===r.guest?r.owner:r.guest,r,u===r.guest?'The other member withdrew. Your seat is open.':'Your response was declined')
-  notify(s,u,r,u===r.guest?'You withdrew from the ride':'You declined the response')
+  closeForBoth(s,r,ending?(r.kind==='offer'?'Passenger cancelled':'Driver cancelled'):u===r.guest?'Withdrawn':'Declined')
+  notify(s,u===r.guest?r.owner:r.guest,r,ending?'Booking cancelled by the '+(r.kind==='offer'?'passenger':'driver'):u===r.guest?'The other member withdrew. Your seat is open.':'Your response was declined')
+  notify(s,u,r,ending?'You cancelled this booking':u===r.guest?'You withdrew from the ride':'You declined the response')
   release(r)
  }
  else throw Error('Unknown action')

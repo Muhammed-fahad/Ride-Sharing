@@ -1,5 +1,9 @@
 # Backend dependency map
 
+## Background maintenance · 31 December 2026
+
+worker/index.ts uses the private host authentication boundary, D1 receipts, expiry queries, event drain, route matching and push leases. tests/scheduled-drill.mjs checks the built worker. The QA-only transport and fixture code live under tests/hosted-qa.
+
 ## Isolated hosted QA · 31 December 2026
 
 tests/hosted-qa/checks.mjs exercises the board, matching and notification adapters. local.mjs runs the same sequence on Miniflare. The files in tests/hosted-qa/site belong exclusively to the private QA deployment. The main application does not expose the test endpoint.

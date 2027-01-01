@@ -10,7 +10,7 @@ import {pendingBookings, dismissBooking} from "./recovery.js"
 import {searchOutcome} from "./dispatch-health.js"
 import TripAlerts, {useTabAlerts, usePostMatches, MatchAlerts} from "./TripAlerts.jsx"
 import Driver from "./Driver.jsx"
-import Mobile from "./Mobile.jsx"
+import Mobile,{BrowserAccess} from "./Mobile.jsx"
 import {translate} from "./journey.js"
 import {PlaceSearch} from "./StreetMap.jsx"
 import {progressOps} from "./trip-progress.js"
@@ -752,6 +752,13 @@ export default function Page() {
               })}
               <button disabled={busy} onClick={()=>act({op:"clearActivity",ids:me.activity.map(x=>x.id)})}>Dismiss updates</button>
             </details>}
+            {mine&&me.closedBookings?.length>0&&<details className="wf-inbox">
+              <summary>Recently closed bookings · {me.closedBookings.length}</summary>
+              {me.closedBookings.map(x=><article key={x.id}>
+                <div><b>{x.outcome}</b><small>{date(x.date)} · {time(x.time)} IST · Ref {x.id.slice(0,8)}</small></div>
+              </article>)}
+              <small>Last 30 closures across your communities. No replacement is booked automatically.</small>
+            </details>}
             {mine&&<History rides={active} language={language}/>}
             {mine&&<MyTrips request={live&&!offline&&!modal?channel.current:null} seen={seenMessages} language={language} rides={active} details={details} date={date} time={time}/>}
               <RideResults {...{
@@ -858,6 +865,7 @@ export default function Page() {
                   <ThemePicker {...{prefs,language}} update={updatePrefs}/>
                   <label><span>{tr("Language")}</span><LanguagePicker language={language} onChange={changeLanguage}/></label>
                 </div>
+                {live&&<BrowserAccess/>}
                 <details className="wf-account" open={!me}>
                   <summary>{tr("Account")}<small>{me?.name}</small></summary>
                   <form className="wf-profile" onSubmit={submit}>

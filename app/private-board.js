@@ -1,4 +1,4 @@
-import {roadMatches,segment} from "./domain/matching.js"
+import {roadMatches,segment,matcher} from "./domain/matching.js"
 export {roadMatches,segment}
 import {comparePickup} from "./match-order.js"
 import {safetyAction,safetyOps,blocked,enforceReview} from "./trust.js"
@@ -21,6 +21,7 @@ export function privateBoard(board,q,hosted=false) {
     board.memberships.find(l=>l.mine&&l.gid===q?.gid)?.status==='Confirmed'&&
     board.directory.some(g=>g.id===q?.gid&&g.status==='Approved')
   const ranked=q?.mode==="nearby"||typeof q?.date==="string"&&typeof q.time==="string"&&!q.mode
+  const matchRide=matcher(q)
   const candidates=[]
   const compare=q?.mode==="nearby"?(a,b)=>a.areaKm-b.areaKm||departure(a)-departure(b)||String(a.id).localeCompare(String(b.id)):ranked?comparePickup(q):null
   for (const r of board.rides) {
@@ -41,7 +42,7 @@ export function privateBoard(board,q,hosted=false) {
     }
     if(hosted&&r.kind==="offer"&&!r.reviewed)continue
     if (!member||r.status||r.parentRide||responding.has(r.id)||(!ranked&&candidates.length>=20)) continue
-    const match=segment(r,q)
+    const match=matchRide(r)
     if (!match) continue
     const {id,kind,vehicle,cost,revision}=r
     const {start,end,date,time,durationMinutes}=match

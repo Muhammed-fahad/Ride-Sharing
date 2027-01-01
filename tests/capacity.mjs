@@ -73,6 +73,13 @@ async function stage(n,sustained=false,concurrency=n,seed=12){
       if(!bridge)(elapsed[op]??=[]).push(Number(res.headers.get("X-Fixture-Elapsed")))
     }
     const summary={}
+    async function verifyWrites(){
+      const {state:final}=await readState(db)
+      assert.equal(final.rides.length,n*seed+expected.length)
+      for(const [owner,time] of expected)
+        assert.equal(final.rides.filter(r=>r.owner===owner&&r.time===time).length,1)
+      return expected.length
+    }
     for(let round=0;round<rounds;round++){
       const results=[]
       for(let offset=0;offset<n;offset+=concurrency){
@@ -91,17 +98,17 @@ async function stage(n,sustained=false,concurrency=n,seed=12){
         const p=q=>Math.ceil(values[Math.ceil(q*values.length)-1])
         summary[op]={count:values.length,p50:p(.5),p95:p(.95),max:p(1)}
         if(!bridge)summary[op].isolateP95=[...elapsed[op]].sort((a,b)=>a-b)[Math.ceil(values.length*.95)-1]
-        if(p(.95)>=(["post","replay"].includes(op)?1500:300)){
-          console.log(JSON.stringify({n,concurrency,seed,round,sustained,elapsed,observations:Object.fromEntries(Object.entries(samples).map(([key,v])=>[key,v.map(Math.ceil)]))}))
-          throw Error(op+" exceeded latency gate")
-        }
+      }
+      const exceeded=Object.keys(summary).filter(op=>summary[op].p95>=(["post","replay"].includes(op)?1500:300))
+      if(exceeded.length){
+        // Inspect completed intents even on a latency stop. Send no more traffic.
+        const checked=await verifyWrites()
+        console.log(JSON.stringify({n,concurrency,seed,round,sustained,summary,checked,exceeded}))
+        throw Error(exceeded.join(", ")+" exceeded latency gate")
       }
     }
-    const {state:final}=await readState(db)
     assert.equal(expected.length,sustained?n*2:n/10)
-    assert.equal(final.rides.length,n*seed+expected.length)
-    for(const [owner,time] of expected)
-      assert.equal(final.rides.filter(r=>r.owner===owner&&r.time===time).length,1)
+    await verifyWrites()
     if(sustained)for(const op of ["search","activity","post","replay"])assert.ok(summary[op].count>=100)
     console.log(JSON.stringify({local:true,bridge,n,concurrency,seed,rounds,sustained,summary}))
   }finally{await runtime.dispose()}

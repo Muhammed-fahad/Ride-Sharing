@@ -61,8 +61,8 @@ export function trustIndex(s:Board,u:string,now:number){
       if(t.target===u)excluded.add(t.user)
     }
     if(t.kind==="driver"&&t.vehicle&&t.expires&&t.status==="Approved"&&(t.expires??0)>now){
-      if(!drivers.has(t.user))drivers.set(t.user,new Map())
-      drivers.get(t.user)!.set(t.vehicle,t.expires)
+      if(!drivers.has(t.vehicle))drivers.set(t.vehicle,new Map())
+      drivers.get(t.vehicle)!.set(t.user,t.expires)
       if(t.plateEnd)plates.set(JSON.stringify([t.user,t.vehicle]),t.plateEnd)
     }
     if(t.kind==="rating"&&t.target&&t.rideId&&typeof t.score==="number"){
@@ -74,7 +74,7 @@ export function trustIndex(s:Board,u:string,now:number){
   }
   return {excluded,decorate(post:{plateEnd?:string;reviewed?:boolean;rated?:boolean;rating?:string},r:Trip,starts?:number){
     const driver=r.kind==="offer"?r.owner:r.guest
-    if(driver&&(drivers.get(driver)?.get(r.vehicle)??0)>end(r,starts))post.reviewed=true
+    if(driver&&(drivers.get(r.vehicle)?.get(driver)??0)>end(r,starts))post.reviewed=true
     if(post.reviewed&&r.parentRide&&r.status==="Confirmed"&&(r.owner===u||r.guest===u)&&!r.finishedAt){
       const suffix=plates.get(JSON.stringify([driver,r.vehicle]))
       if(suffix)post.plateEnd=suffix

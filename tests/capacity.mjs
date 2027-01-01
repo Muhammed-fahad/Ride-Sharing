@@ -16,7 +16,10 @@ function send(url,headers,body){
       const chunks=[]
       res.on("error",reject)
       res.on("data",chunk=>chunks.push(chunk))
-      res.on("end",()=>resolve(new Response(Buffer.concat(chunks),{status:res.statusCode,headers:res.headers})))
+      res.on("end",()=>resolve({
+        status:res.statusCode,elapsed:res.headers["x-fixture-elapsed"],
+        json:()=>JSON.parse(Buffer.concat(chunks).toString("utf8"))
+      }))
     })
     req.on("error",reject)
     req.setTimeout(10000,()=>req.destroy(Error("Local HTTP timeout")))
@@ -102,7 +105,7 @@ async function stage(n,sustained=false,concurrency=n,seed=12){
         else assert.ok(data.rides.some(r=>!r.mine&&r.start==="A"&&r.end==="B"))
       }
       ;(samples[op]??=[]).push(performance.now()-start)
-      if(!bridge)(elapsed[op]??=[]).push(Number(res.headers.get("X-Fixture-Elapsed")))
+      if(!bridge)(elapsed[op]??=[]).push(Number(res.elapsed))
     }
     const summary={}
     async function verifyWrites(){

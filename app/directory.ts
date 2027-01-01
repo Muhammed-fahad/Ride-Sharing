@@ -25,14 +25,15 @@ export function viewIndex(s:Board) {
   if (!groups.has(group.id)) groups.set(group.id,group)
  }
  for (const row of s.links) {
-  if (!links.has(row.user)) links.set(row.user,new Map())
-  const byGroup = links.get(row.user)!
-  if (!byGroup.has(row.gid)) byGroup.set(row.gid,row)
+  // Many members share a community. Allocate one map per community.
+  if (!links.has(row.gid)) links.set(row.gid,new Map())
+  const byUser = links.get(row.gid)!
+  if (!byUser.has(row.user)) byUser.set(row.user,row)
  }
  return {groups,links}
 }
 const find=(s:Board,id?:string,index?:Index)=>!id?undefined:index ? index.groups.get(id) : s.dir.find(g=>g.id===id)
-const link=(s:Board,u:string,id:string,index?:Index)=>index ? index.links.get(u)?.get(id) : s.links.find(l=>l.user===u&&l.gid===id)
+const link=(s:Board,u:string,id:string,index?:Index)=>index ? index.links.get(id)?.get(u) : s.links.find(l=>l.user===u&&l.gid===id)
 const valid=(s:Board,l?:Link,index?:Index):l is Link=>l?.status==='Confirmed'&&find(s,l.gid,index)?.status==='Approved'
 const manages=(s:Board,u:string,gid:string,index?:Index)=>{let l=link(s,u,gid,index);return valid(s,l,index)&&l.manager}
 export function init(s:Board,demo=false){

@@ -140,9 +140,17 @@ export function view(s,u,admin=false,safety=admin){
  }
  const rides=[],now=Date.now()
  const trust=trustIndex(s,u,now)
+ // Eligibility and departure timestamps are stable for this snapshot only.
+ const visibleGroups=groups(me).filter(g=>eligible(s,u,g.gid,index))
+ let lastDate,lastTime,lastDeparture
  for(const stored of s.rides){
   let r=stored
-  const starts=departure(r),past=starts<=now
+  if(lastDeparture===undefined||lastDate!==r.date||lastTime!==r.time){
+   lastDate=r.date
+   lastTime=r.time
+   lastDeparture=departure(r)
+  }
+  const starts=lastDeparture,past=starts<=now
   if(r.archived||!eligible(s,r.owner,r.p.gid,index))continue
   if(!past&&holdExpired(r,now)){
    if(me&&(r.owner===u||r.guest===u)&&eligible(s,u,r.owner===u?r.p.gid:r.peer?.gid,index)){
@@ -155,7 +163,7 @@ export function view(s,u,admin=false,safety=admin){
   const mine=r.owner===u,joined=r.guest===u
   if(trust.excluded.has(mine?r.guest:r.owner))continue
   if(r.guest&&!eligible(s,r.guest,r.peer?.gid,index))continue
-  if(!mine&&!joined&&(past||r.guest||!groups(me).some(g=>eligible(s,u,g.gid,index)&&allowed(r,g))))continue
+  if(!mine&&!joined&&(past||r.guest||!visibleGroups.some(g=>allowed(r,g))))continue
   // Omit private identifiers while copying. Avoid degrading every result
   // to dictionary properties and reuse the parsed departure for trust checks.
   const {owner,guest,pickupCode,...post}=r

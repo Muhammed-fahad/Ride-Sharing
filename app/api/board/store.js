@@ -78,13 +78,13 @@ export async function handleBoard(req, db, user, admin, safety = admin, policy) 
     flush:()=>flushPush(db,policy?.push),
     drain:()=>drain(db)
   }
-  const context={...viewer,repository:boardRepository(db,viewer),effects,policy,action}
+  const context={...viewer,repository:boardRepository(db,viewer,!!policy?.projectRead&&action.op==="post"),effects,policy,action}
   /** @type {Measure} */
   const measure=policy?.span??((_name,run)=>run())
   if(policy?.projectRead&&action.op==="read"&&action.query&&!action.query.mode&&
     !action.alternatives&&!action.activityOnly&&action.checkBooking===undefined&&typeof db.batch==="function"){
     const group=typeof action.query.gid==="string"?action.query.gid:""
-    const board=await measure("query",()=>searchView(db,viewer,group))
+    const board=await measure("query",()=>searchView(db,viewer,group,action.query))
     if(!board)return result({error:"Too many searches. Try again in a minute."},429)
     policy.query=action.query
     policy.projected=true

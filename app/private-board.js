@@ -56,8 +56,15 @@ export function privateBoard(board,q,hosted=false) {
       partial:start!==r.start||end!==r.end,detourMinutes:r.detourMinutes}
     // Retain only the best 20 eligible legs even on a large board.
     if(!ranked){candidates.push(candidate);continue}
-    let at=candidates.length
-    while(at&&compare(candidate,candidates[at-1])<0)at--
+    // Upper bound keeps earlier equally ranked rides first. Most candidates
+    // on a busy corridor can be ruled out with one comparison.
+    if(candidates.length===20&&compare(candidate,candidates[19])>=0)continue
+    let at=0,high=candidates.length
+    while(at<high){
+      const mid=(at+high)>>>1
+      if(compare(candidate,candidates[mid])<0)high=mid
+      else at=mid+1
+    }
     if(at<20)candidates.splice(at,0,candidate)
     if(candidates.length>20)candidates.pop()
   }

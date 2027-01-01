@@ -128,3 +128,65 @@ test("Scoped response reduces SQLite transfer on a private-heavy synthetic board
   t.diagnostic("Serialized rows in bytes, full " + before + ", scoped " + after);
   assert.ok(after < before / 10);
 });
+
+import {searchView,readView,boardRepository} from "../app/api/board/d1-board.ts"
+import {privateBoard} from "../app/private-board.js"
+
+function batchAdapter(db){
+  return {
+    prepare(sql){
+      return {bind(...args){
+        const params=Object.fromEntries(args.map((v,i)=>["?"+(i+1),v]))
+        return ()=>{
+          if(sql.includes("WITH"))db.plan=db.sql.prepare("EXPLAIN QUERY PLAN "+sql).all(params).map(x=>x.detail)
+          db.rows=db.sql.prepare(sql).all(params)
+          return {results:db.rows}
+        }
+      }}
+    },
+    batch:items=>items.map(run=>run())
+  }
+}
+test("Scheduled search keeps scoped projection and reduces transfer before ranking",async t=>{
+  const s=fixture()
+  const date=day(2)
+  const base={...s.rides[0],date,start:"A",end:"B",kind:"offer",vehicle:"Bike",durationMinutes:40,cost:0}
+  s.rides=Array.from({length:600},(_,i)=>({...base,id:"r"+i,time:String(i%12).padStart(2,"0")+":00"}))
+  for(const time of ["09:29","09:30","10:30","10:31"])s.rides.push({...base,id:time,time})
+  s.rides.push({...base,id:"previous",start:"hidden",via:"A",viaMinutes:20,time:"23:50",date:day(1)},
+    {...base,id:"own",owner:"c",time:"19:00"},
+    {...base,id:"joined",guest:"c",peer:{gid:"g"},time:"18:30",status:"Confirmed"},
+    {...base,id:"other",owner:"d",p:{gid:"h"}},
+    {...base,id:"full",occupied:[[0,1]]})
+  const db=database(t,s)
+  db.sql.prepare("INSERT INTO community_records VALUES (?,?)").run("trust/check",JSON.stringify({
+    id:"check",kind:"driver",user:"a",status:"Approved",vehicle:"Bike",expires:Date.now()+864000000}))
+  const api=batchAdapter(db)
+  const viewer={userId:"c",admin:false,safety:false}
+  const query={gid:"g",from:"A",to:"B",date,time:"10:00",kind:"offer"}
+  const compareSearch=async (v,q)=>{
+    const reference=await readView(db,v.userId,v.admin,v.safety,q.gid)
+    const before=db.rows.filter(r=>r.id.startsWith("rides/")).length
+    const scoped=await searchView(api,v,q.gid,q)
+    const projected=privateBoard(scoped,q,true)
+    assert.deepEqual(projected,privateBoard(reference,q,true))
+    return {projected,before,ids:db.rows.filter(r=>r.id.startsWith("rides/")).map(r=>r.id)}
+  }
+  const {before,ids,projected}=await compareSearch(viewer,query)
+  assert.equal(projected.rides.filter(r=>!r.mine&&!r.joined).length,20)
+  assert.ok(ids.length<before/8)
+  t.diagnostic("Ride rows "+before+" -> "+ids.length)
+  for(const name of ["wf_direct_window","wf_via_group"])assert.ok(db.plan.some(x=>x.includes(name)))
+  for(const id of ["09:30","10:30","previous","own","joined"])assert.ok(ids.includes("rides/"+id))
+  for(const id of ["09:29","10:31","other"])assert.ok(!ids.includes("rides/"+id))
+  const midnight=await compareSearch(viewer,{...query,time:"00:10"})
+  assert.ok(midnight.projected.rides.some(r=>r.id==="previous"&&r.start==="A"))
+  for(const userId of ["b","e","d","unknown"])await compareSearch({...viewer,userId},query)
+  await compareSearch({...viewer,admin:true,safety:true},query)
+  const mine=await boardRepository(db,viewer,true).view()
+  assert.deepEqual(privateBoard(mine,undefined,true),privateBoard(await readView(db,"c",false,false),undefined,true))
+  db.sql.exec("UPDATE community_records SET payload=json_set(payload,'$.status','Left') WHERE id='links/c'")
+  assert.equal((await compareSearch(viewer,query)).projected.rides.length,0)
+  db.sql.exec("DROP INDEX wf_direct_window; DROP INDEX wf_via_group")
+  await compareSearch({...viewer,userId:"b"},query)
+})

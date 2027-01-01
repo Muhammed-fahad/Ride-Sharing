@@ -17,7 +17,13 @@ const readSQL = "SELECT id,payload FROM community_records WHERE id NOT GLOB 'rec
 // ?1 = authenticated user, ?2 = trusted admin bit, ?3 = today's date in IST.
 // ?5 limits discovery only. Always include owned, joined and trusted-contact trips.
 // Keep the table's original order (including first-match duplicate links).
-const scopedSQL = (region=false)=>`WITH
+// Only narrow the discovery arm. Owned, joined and trusted contact trips
+// always pass through the other arms. A via stop can cross midnight.
+const direct = `json_extract(payload,'$.via') IS NULL AND json_extract(payload,'$.via2') IS NULL
+      AND coalesce(json_extract(payload,'$.time') GLOB '[0-2][0-9]:[0-5][0-9]'
+        AND json_extract(payload,'$.time')<'24:00'
+        AND date(json_extract(payload,'$.date')||'T00:00','+0 days')=json_extract(payload,'$.date'),0)`
+const scopedSQL = (region=false,scheduled=false)=>`WITH
   mine AS (SELECT payload FROM community_records WHERE id='users/'||?1),
   memberships AS (
     SELECT json_extract(value,'$.gid') AS gid FROM mine,
@@ -39,6 +45,16 @@ const scopedSQL = (region=false)=>`WITH
     SELECT 'rides/'||json_extract(payload,'$.rideId') FROM community_records WHERE id GLOB 'trust/*'
       AND json_extract(payload,'$.kind')='share' AND json_extract(payload,'$.target')=?1
   ),
+  discovery_rows AS (
+    SELECT rowid FROM community_records WHERE id GLOB 'rides/*'
+      AND json_extract(payload,'$.limit')=0 AND json_extract(payload,'$.p.gid') IN memberships
+      ${scheduled?`AND ${direct} AND json_extract(payload,'$.kind')=?8
+      AND json_extract(payload,'$.date')=?9 AND json_extract(payload,'$.time') BETWEEN ?10 AND ?11
+    UNION ALL SELECT rowid FROM community_records WHERE id GLOB 'rides/*'
+      AND json_extract(payload,'$.limit')=0 AND json_extract(payload,'$.p.gid') IN memberships
+      AND NOT (${direct})`:""}
+      ${region?geographicCandidates:''}
+  ),
   ride_rows AS (
     SELECT rowid FROM community_records WHERE id IN shared
     UNION ALL
@@ -46,9 +62,7 @@ const scopedSQL = (region=false)=>`WITH
       AND json_extract(payload,'$.owner')=?1
     UNION ALL SELECT rowid FROM community_records WHERE id GLOB 'rides/*'
       AND json_extract(payload,'$.guest')=?1
-    UNION ALL SELECT rowid FROM community_records WHERE id GLOB 'rides/*'
-      AND json_extract(payload,'$.limit')=0 AND json_extract(payload,'$.p.gid') IN memberships
-      ${region?geographicCandidates:''}
+    UNION ALL SELECT * FROM discovery_rows
     UNION ALL SELECT rowid FROM community_records WHERE id GLOB 'rides/*'
       AND json_extract(payload,'$.limit') IS NOT 0
   ),
@@ -102,23 +116,35 @@ function viewQuery(db:D1Database, userId:string, admin:boolean, safety:boolean, 
   return db.prepare(query).bind(userId, admin ? 1 : 0, day(), safety ? 1 : 0,discovery,...(box??[]));
 }
 
+const searchSQL=(scheduled:boolean)=>"SELECT id,payload FROM (SELECT id,payload FROM ("+scopedSQL(false,scheduled)+")"+legacySQL+
+  ") WHERE (SELECT json_extract(payload,'$.token') FROM community_records WHERE id=?6)=?7"
+const windowSQL=searchSQL(true),defaultSQL=searchSQL(false)
+
+function directWindow(q?:Record<string,unknown>){
+  if(!q||q.mode||typeof q.time!=="string"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(q.time)||
+    typeof q.date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(q.date)||
+    (q.kind!=="offer"&&q.kind!=="request"))return null
+  const minute=Number(q.time.slice(0,2))*60+Number(q.time.slice(3))
+  const clock=(m:number)=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")
+  return [q.kind,q.date,clock(Math.max(0,minute-30)),clock(Math.min(1439,minute+30))]
+}
 // Charge and read in the same transaction. The unique token prevents a
 // denied request from reusing the previous admission, including at rollover.
 // Only plain stop searches are eligible. The original projection still applies.
-export async function searchView(db:D1Database,{userId,admin,safety}:Viewer,group:string){
+export async function searchView(db:D1Database,{userId,admin,safety}:Viewer,group:string,query?:Record<string,unknown>){
+  const window=directWindow(query)
   const token=crypto.randomUUID()
   const {id,statement}=await quotaStatement(db,userId,"search",token)
-  const sql="SELECT id,payload FROM (SELECT id,payload FROM ("+scopedSQL()+")"+legacySQL+
-    ") WHERE (SELECT json_extract(payload,'$.token') FROM community_records WHERE id=?6)=?7"
-  const read=db.prepare(sql).bind(userId,admin?1:0,day(),safety?1:0,group,id,token)
+  const sql=window?windowSQL:defaultSQL
+  const read=db.prepare(sql).bind(userId,admin?1:0,day(),safety?1:0,group,id,token,...(window??[]))
   const [charge,rows]=await db.batch<Stored>([statement,read])
   if(charge.results.length!==1||charge.results[0].id!==id)return null
-  return view(hydrate(rows.results).state,userId,admin,safety)
+  return view(readProjection(rows.results),userId,admin,safety)
 }
 
 export async function readView(db:D1Database, userId:string, admin:boolean, safety:boolean, discovery:string|null=null,queryArea?:unknown) {
   const {results} = await viewQuery(db,userId,admin,safety,discovery,queryArea).all<Stored>();
-  return view(hydrate(results).state, userId, admin, safety);
+  return view(readProjection(results), userId, admin, safety);
 }
 
 const sets = ["rides", "links", "dir", "flags", "invites", "trust"] as const;
@@ -143,6 +169,17 @@ function hydrate(results:Stored[], receiptId?:string):Snapshot {
     receipt = JSON.parse(original.get(receiptId)!);
     original.delete(receiptId);
   }
+  const state=decodeRows(original)
+  return receipt ? { state, original, receipt } : { state, original };
+}
+// Read-only projections have no write set. Avoid indexing every row twice.
+// Legacy state must still win when there is no migration head.
+function readProjection(rows:Stored[]):State {
+  if(!rows.some(row=>row.id==="head"))
+    return JSON.parse(rows.find(row=>row.id==="legacy")?.payload||'{"users":{},"rides":[]}')
+  return decodeRows(rows.map(({id,payload})=>[id,payload] as [string,string]))
+}
+function decodeRows(entries:Iterable<[string,string]>):State {
   const state:State = {
     users: {},
     rides: [],
@@ -151,14 +188,14 @@ function hydrate(results:Stored[], receiptId?:string):Snapshot {
     flags: [],
     invites: [],
   };
-  for (const [id, body] of original) {
+  for (const [id, body] of entries) {
     if (id === "head") continue;
     const split = id.indexOf("/"),
       type = id.slice(0, split) as typeof sets[number] | "users";
     if (type === "users") state.users[id.slice(split + 1)] = JSON.parse(body);
     else if (sets.includes(type)) (state[type]??=[]).push(JSON.parse(body));
   }
-  return receipt ? { state, original, receipt } : { state, original };
+  return state
 }
 function revokedSegments(original:Map<string,string>,next:Map<string,string>) {
   const groups=new Set(), members=new Set(), removed=new Set()
@@ -345,17 +382,17 @@ export async function activeReceipt(db:D1Database,id:string,now=Date.now()){
 
 // Bind access once per request. Callers cannot substitute a different viewer
 // between a read and the guarded write or construct SQL at the use site.
-export function boardRepository(db:D1Database,{userId,admin,safety}:Viewer):BoardReader & BookingRepository {
+export function boardRepository(db:D1Database,{userId,admin,safety}:Viewer,personal=false):BoardReader & BookingRepository {
   return {
-    view:(group,area)=>readView(db,userId,admin,safety,group,area),
+    view:(group,area)=>readView(db,userId,admin,safety,group??(personal?"":null),area),
     activity:()=>alertIds(db,userId),
     recorded:id=>hasReceipt(db,id),
     receipt:id=>activeReceipt(db,id),
     load:(action,id,full)=>full?readState(db,id):readForAction(db,userId,action,id),
     async commit({snapshot,intent,action,fresh,validUntil,recipients,posts}){
       const {committed,records}=await writeBatch(db,snapshot,intent,action,
-        fresh?viewQuery(db,userId,admin,safety):undefined,validUntil,recipients,posts)
-      return {committed,state:committed&&records?.length?hydrate(records).state:undefined}
+        fresh?viewQuery(db,userId,admin,safety,personal?"":null):undefined,validUntil,recipients,posts)
+      return {committed,state:committed&&records?.length?readProjection(records):undefined}
     }
   }
 }

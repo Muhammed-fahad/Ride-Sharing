@@ -9,7 +9,7 @@ import {day} from "../app/model.js"
 import {build} from "esbuild"
 const bridge=process.argv.includes("--bridge")
 const bundle=await build({entryPoints:["tests/capacity-worker.js"],bundle:true,write:false,format:"esm",platform:"neutral",external:["node:*"]})
-async function stage(n){
+async function stage(n,sustained=false){
   const runtime=new Miniflare({modules:true,script:bundle.outputFiles[0].text,compatibilityDate:"2026-01-01",compatibilityFlags:["nodejs_compat"],d1Databases:["DB"]})
   try{
     const db=await runtime.getD1Database("DB")
@@ -43,9 +43,18 @@ async function stage(n){
     })
     while(rows.length)await db.batch(rows.splice(0,40))
     const samples={}, keys=members.map(()=>crypto.randomUUID())
-    async function request(i,op){
+    // The original 12-round workload always runs first. The follow-up
+    // rotates writers and replays exactly the same key, time and account.
+    const rounds=sustained?20:12
+    const expected=[]
+    async function request(i,op,round){
+      const time=sustained?(12+Math.floor(round/2))+":00":"21:00"
+      if(op==="post"){
+        keys[i]=crypto.randomUUID()
+        expected.push([members[i],time])
+      }
       const write=op==="post"||op==="replay"
-      const body=write?{...base,op:"post",activeId:group(i),time:"21:00"}:
+      const body=write?{...base,op:"post",activeId:group(i),time}:
         op==="activity"?{op:"read",activityOnly:true}:
         {op:"read",query:{gid:group(i),kind:"offer",date:base.date,time:"10:00",from:"A",to:"B"}}
       const req=new Request("https://example.test/api/board",{method:"POST",
@@ -63,9 +72,11 @@ async function stage(n){
       ;(samples[op]??=[]).push(performance.now()-start)
     }
     const summary={}
-    for(let round=0;round<12;round++){
-      const results=await Promise.allSettled(members.map((_,i)=>request(i,
-        round<2&&i%10===0?(round?"replay":"post"):(i+round)%4===0?"activity":"search")))
+    for(let round=0;round<rounds;round++){
+      const results=await Promise.allSettled(members.map((_,i)=>{
+        const writer=sustained?i%5===Math.floor(round/2)%5:round<2&&i%10===0
+        return request(i,writer?(round%2?"replay":"post"):(i+round)%4===0?"activity":"search",round)
+      }))
       const failures=results.filter(r=>r.status==="rejected")
       if(failures.length){console.log({n,round,failed:failures.length});throw failures[0].reason}
       for(const [op,values] of Object.entries(samples)){
@@ -73,15 +84,19 @@ async function stage(n){
         const p=q=>Math.ceil(values[Math.ceil(q*values.length)-1])
         summary[op]={count:values.length,p50:p(.5),p95:p(.95),max:p(1)}
         if(p(.95)>=(["post","replay"].includes(op)?1500:300)){
-          console.log(JSON.stringify({n,round,observations:Object.fromEntries(Object.entries(samples).map(([key,v])=>[key,v.map(Math.ceil)]))}))
+          console.log(JSON.stringify({n,round,sustained,observations:Object.fromEntries(Object.entries(samples).map(([key,v])=>[key,v.map(Math.ceil)]))}))
           throw Error(op+" exceeded latency gate")
         }
       }
     }
     const {state:final}=await readState(db)
-    assert.equal(final.rides.length,n*12+n/10)
-    for(let i=0;i<n;i+=10)assert.equal(final.rides.filter(r=>r.owner===members[i]&&r.time==="21:00").length,1)
-    console.log(JSON.stringify({local:true,bridge,n,rounds:12,summary}))
+    assert.equal(expected.length,sustained?n*2:n/10)
+    assert.equal(final.rides.length,n*12+expected.length)
+    for(const [owner,time] of expected)
+      assert.equal(final.rides.filter(r=>r.owner===owner&&r.time===time).length,1)
+    if(sustained)for(const op of ["search","activity","post","replay"])assert.ok(summary[op].count>=100)
+    console.log(JSON.stringify({local:true,bridge,n,rounds,sustained,summary}))
   }finally{await runtime.dispose()}
 }
 for(const n of [10,50,100])await stage(n)
+if(process.argv.includes("--sustained"))for(const n of [50,100])await stage(n,true)

@@ -29,7 +29,7 @@ try{
    return replies
  }}
  for(let n=0;n<23;n++)assert.equal(await allowSearch(db,viewer.userId),true)
- const pair=await Promise.all([1,2].map(()=>searchView(adapter,viewer,"g")))
+ const pair=await Promise.all([1,2].map(()=>searchView(adapter,viewer,"g",{kind:"offer",date:"2030-01-01",time:"10:00"})))
  assert.equal(pair.filter(Boolean).length,1)
  assert.equal(sizes.filter(n=>n===0).length,1)
  assert.equal(await allowSearch(db,viewer.userId),false)

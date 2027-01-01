@@ -9,7 +9,7 @@ import {day} from "../app/model.js"
 import {build} from "esbuild"
 const bridge=process.argv.includes("--bridge")
 const bundle=await build({entryPoints:["tests/capacity-worker.js"],bundle:true,write:false,format:"esm",platform:"neutral",external:["node:*"]})
-async function stage(n,sustained=false){
+async function stage(n,sustained=false,concurrency=n,seed=12){
   const runtime=new Miniflare({modules:true,script:bundle.outputFiles[0].text,compatibilityDate:"2026-01-01",compatibilityFlags:["nodejs_compat"],d1Databases:["DB"]})
   try{
     const db=await runtime.getD1Database("DB")
@@ -35,14 +35,14 @@ async function stage(n,sustained=false){
     members.forEach((user,i)=>{
       put("users/"+user,state.users[user])
       put("trust/d"+i,{kind:"driver",id:"d"+i,user,status:"Approved",vehicle:"Bike",expires:Date.now()+86400000*14})
-      for(let j=0;j<12;j++){
+      for(let j=0;j<seed;j++){
         const id="seed"+i+"x"+j
-        put("rides/"+id,{...base,owner:user,id,time:String(j).padStart(2,"0")+":00",
+        put("rides/"+id,{...base,owner:user,id,time:String(j+12-seed).padStart(2,"0")+":00",
           p:{...state.users[user].groups[0],name:user},revision:0})
       }
     })
     while(rows.length)await db.batch(rows.splice(0,40))
-    const samples={}, keys=members.map(()=>crypto.randomUUID())
+    const elapsed={},samples={}, keys=members.map(()=>crypto.randomUUID())
     // The original 12-round workload always runs first. The follow-up
     // rotates writers and replays exactly the same key, time and account.
     const rounds=sustained?20:12
@@ -70,33 +70,48 @@ async function stage(n,sustained=false){
         else assert.ok(data.rides.some(r=>!r.mine&&r.start==="A"&&r.end==="B"))
       }
       ;(samples[op]??=[]).push(performance.now()-start)
+      if(!bridge)(elapsed[op]??=[]).push(Number(res.headers.get("X-Fixture-Elapsed")))
     }
     const summary={}
     for(let round=0;round<rounds;round++){
-      const results=await Promise.allSettled(members.map((_,i)=>{
-        const writer=sustained?i%5===Math.floor(round/2)%5:round<2&&i%10===0
-        return request(i,writer?(round%2?"replay":"post"):(i+round)%4===0?"activity":"search",round)
-      }))
+      const results=[]
+      for(let offset=0;offset<n;offset+=concurrency){
+        const wave=members.slice(offset,offset+concurrency).map((_,slot)=>{
+          const i=offset+slot
+          const writer=sustained?i%5===Math.floor(round/2)%5:round<2&&i%10===0
+          return request(i,writer?(round%2?"replay":"post"):(i+round)%4===0?"activity":"search",round)
+        })
+        results.push(...await Promise.allSettled(wave))
+        if(results.some(r=>r.status==="rejected"))break
+      }
       const failures=results.filter(r=>r.status==="rejected")
       if(failures.length){console.log({n,round,failed:failures.length});throw failures[0].reason}
       for(const [op,values] of Object.entries(samples)){
         values.sort((a,b)=>a-b)
         const p=q=>Math.ceil(values[Math.ceil(q*values.length)-1])
         summary[op]={count:values.length,p50:p(.5),p95:p(.95),max:p(1)}
+        if(!bridge)summary[op].isolateP95=[...elapsed[op]].sort((a,b)=>a-b)[Math.ceil(values.length*.95)-1]
         if(p(.95)>=(["post","replay"].includes(op)?1500:300)){
-          console.log(JSON.stringify({n,round,sustained,observations:Object.fromEntries(Object.entries(samples).map(([key,v])=>[key,v.map(Math.ceil)]))}))
+          console.log(JSON.stringify({n,concurrency,seed,round,sustained,elapsed,observations:Object.fromEntries(Object.entries(samples).map(([key,v])=>[key,v.map(Math.ceil)]))}))
           throw Error(op+" exceeded latency gate")
         }
       }
     }
     const {state:final}=await readState(db)
     assert.equal(expected.length,sustained?n*2:n/10)
-    assert.equal(final.rides.length,n*12+expected.length)
+    assert.equal(final.rides.length,n*seed+expected.length)
     for(const [owner,time] of expected)
       assert.equal(final.rides.filter(r=>r.owner===owner&&r.time===time).length,1)
     if(sustained)for(const op of ["search","activity","post","replay"])assert.ok(summary[op].count>=100)
-    console.log(JSON.stringify({local:true,bridge,n,rounds,sustained,summary}))
+    console.log(JSON.stringify({local:true,bridge,n,concurrency,seed,rounds,sustained,summary}))
   }finally{await runtime.dispose()}
 }
-for(const n of [10,50,100])await stage(n)
-if(process.argv.includes("--sustained"))for(const n of [50,100])await stage(n,true)
+// The control changes only seeded volume or concurrency, never the release gate.
+if(process.argv.includes("--control")){
+  for(const seed of [6,12])await stage(50,true,10,seed)
+}else{
+  for(const n of [10,50,100]){
+    await stage(n)
+    if(n>=50&&process.argv.includes("--sustained"))await stage(n,true)
+  }
+}

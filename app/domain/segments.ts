@@ -41,6 +41,18 @@ function scheduled(r:Listing,q:Search){
   if(
       ![q.from,q.to,q.date,q.time].every(x=>typeof x==='string'&&key(x)&&x.length<=50) ||
       !/^\d{4}-\d\d-\d\d$/.test(q.date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(q.time)) return
+  // For canonical direct trips the pickup is the published departure.
+  // Noncanonical and multi-stop records retain timestamp normalization below.
+  if(!r.via&&!r.via2&&r.start&&r.end&&r.date===q.date&&
+    /^([01]\d|2[0-3]):[0-5]\d$/.test(r.time)&&Number.isInteger(r.durationMinutes??60)){
+    const a=key(r.start),b=key(r.end)
+    if(a===b||a!==key(q.from)||b!==key(q.to)||!seatsLeft(r,0,1))return
+    const pickup=departure(r)
+    if(!(Math.abs(pickup-departure(q))<=1800000))return
+    if(Number(q.date.slice(-2))<=28||new Date(pickup+19800000).toISOString().slice(0,10)===q.date)
+      return {i:0,j:1,start:r.start,end:r.end,date:q.date,time:r.time,durationMinutes:r.durationMinutes??60}
+    return
+  }
   const path=stops(r), names=path.map(key)
   const i=names.indexOf(key(q.from)), j=names.indexOf(key(q.to))
   if (i<0 || j<=i || !seatsLeft(r,i,j)) return

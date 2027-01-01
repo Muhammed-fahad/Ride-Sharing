@@ -4,6 +4,10 @@ export default {
   async fetch(request,env){
     const userId=request.headers.get("fixture")
     if(!/^fixture[0-9]+$/.test(userId))return new Response(null,{status:403})
-    return serveBoard(request,env.DB,{userId},false)
+    const start=Date.now()
+    const response=await serveBoard(request,env.DB,{userId},false)
+    // Includes the D1 wait. The isolate clock may not advance during CPU work.
+    response.headers.set("X-Fixture-Elapsed",String(Date.now()-start))
+    return response
   }
 }

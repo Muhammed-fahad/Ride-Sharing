@@ -142,7 +142,7 @@ export function view(s,u,admin=false,safety=admin){
  const trust=trustIndex(s,u,now)
  for(const stored of s.rides){
   let r=stored
-  const past=departure(r)<=now
+  const starts=departure(r),past=starts<=now
   if(r.archived||!eligible(s,r.owner,r.p.gid,index))continue
   if(!past&&holdExpired(r,now)){
    if(me&&(r.owner===u||r.guest===u)&&eligible(s,u,r.owner===u?r.p.gid:r.peer?.gid,index)){
@@ -156,12 +156,12 @@ export function view(s,u,admin=false,safety=admin){
   if(trust.excluded.has(mine?r.guest:r.owner))continue
   if(r.guest&&!eligible(s,r.guest,r.peer?.gid,index))continue
   if(!mine&&!joined&&(past||r.guest||!groups(me).some(g=>eligible(s,u,g.gid,index)&&allowed(r,g))))continue
-  const post={...r}
-  trust.decorate(post,r)
-  delete post.owner
-  delete post.guest
-  if(!((r.kind==="offer"?mine:joined)&&r.status==="Confirmed"&&!r.finishedAt&&!r.boardedAt&&
-    r.codeAttempts<maxAttempts&&now<pickupDeadline(r,departure(r))))delete post.pickupCode
+  // Omit private identifiers while copying. Avoid degrading every result
+  // to dictionary properties and reuse the parsed departure for trust checks.
+  const {owner,guest,pickupCode,...post}=r
+  trust.decorate(post,r,starts)
+  if(pickupCode!==undefined&&(r.kind==="offer"?mine:joined)&&r.status==="Confirmed"&&!r.finishedAt&&!r.boardedAt&&
+    r.codeAttempts<maxAttempts&&now<pickupDeadline(r,starts))post.pickupCode=pickupCode
   if(r.status==='Pending'){
    post.pendingUntil=deadline(r)
    if(past){
@@ -172,7 +172,12 @@ export function view(s,u,admin=false,safety=admin){
     delete post.to
    }
   }
-  rides.push({...post,durationMinutes:duration(r),mine,joined,past,revision:r.revision||0})
+  post.durationMinutes=duration(r)
+  post.mine=mine
+  post.joined=joined
+  post.past=past
+  post.revision=r.revision||0
+  rides.push(post)
  }
  return {...directoryView(s,u,admin,index),...trustView(s,u,safety,now),me,rides,incidents:incidentsView(s,u,safety)}
 }

@@ -30,7 +30,7 @@ const scopedSQL = (region=false,scheduled=false)=>`WITH
       json_each(mine.payload,'$.groups') WHERE type='object'
       AND (?5 IS NULL OR json_extract(value,'$.gid')=?5)
   ),
-  managed AS (
+  managed AS MATERIALIZED (
     SELECT json_extract(payload,'$.gid') AS gid FROM community_records
     WHERE id GLOB 'links/*' AND json_extract(payload,'$.user')=?1
       AND json_extract(payload,'$.status')='Confirmed'
@@ -38,10 +38,12 @@ const scopedSQL = (region=false,scheduled=false)=>`WITH
   ),
   review AS MATERIALIZED (
     SELECT payload FROM community_records WHERE id GLOB 'links/*'
-      AND (?2 OR json_extract(payload,'$.user')=?1
-           OR json_extract(payload,'$.gid') IN managed)
+      AND json_extract(payload,'$.user')=?1
+    UNION ALL SELECT payload FROM community_records WHERE (?2 OR EXISTS(SELECT 1 FROM managed))
+      AND id GLOB 'links/*' AND json_extract(payload,'$.user') IS NOT ?1
+      AND (?2 OR json_extract(payload,'$.gid') IN managed)
   ),
-  shared AS (
+  shared AS MATERIALIZED (
     SELECT 'rides/'||json_extract(payload,'$.rideId') FROM community_records WHERE id GLOB 'trust/*'
       AND json_extract(payload,'$.kind')='share' AND json_extract(payload,'$.target')=?1
   ),
@@ -66,7 +68,7 @@ const scopedSQL = (region=false,scheduled=false)=>`WITH
     UNION ALL SELECT rowid FROM community_records WHERE id GLOB 'rides/*'
       AND json_extract(payload,'$.limit') IS NOT 0
   ),
-  people AS (
+  people AS MATERIALIZED (
     SELECT 'users/'||json_extract(payload,'$.user') FROM review
     UNION ALL SELECT 'users/'||value FROM review,json_each(review.payload,'$.votes')
     UNION ALL SELECT 'users/'||json_extract(payload,'$.user') FROM community_records

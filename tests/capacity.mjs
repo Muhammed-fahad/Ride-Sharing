@@ -28,7 +28,7 @@ async function stage(n,sustained=false,concurrency=n,seed=12){
       durationMinutes:30,cost:0,date:day(2)}
     const rows=[]
     function put(id,value){
-      rows.push(db.prepare("INSERT INTO community_records(id,payload) VALUES(?,?)").bind(id,JSON.stringify(value)))
+      rows.push([id,JSON.stringify(value)])
     }
     put("head","initial")
     for(const type of ["links","dir"])for(const row of state[type])put(type+"/"+row.id,row)
@@ -41,7 +41,18 @@ async function stage(n,sustained=false,concurrency=n,seed=12){
           p:{...state.users[user].groups[0],name:user},revision:0})
       }
     })
-    while(rows.length)await db.batch(rows.splice(0,40))
+    // Keep setup outside the timed workload and avoid thousands of live D1
+    // proxy handles. Preserve row order and the exact serialized payloads.
+    const insert=db.prepare(`INSERT INTO community_records(id,payload)
+      SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]')
+      FROM json_each(?1) ORDER BY key`)
+    while(rows.length){
+      const chunk=rows.splice(0,40)
+      const result=await insert.bind(JSON.stringify(chunk)).run()
+      assert.equal(result.meta.changes,chunk.length)
+    }
+    assert.equal((await db.prepare("SELECT count(*) AS total FROM community_records").first()).total,
+      3+n*(3+seed))
     const elapsed={},samples={}, keys=members.map(()=>crypto.randomUUID())
     // The original 12-round workload always runs first. The follow-up
     // rotates writers and replays exactly the same key, time and account.

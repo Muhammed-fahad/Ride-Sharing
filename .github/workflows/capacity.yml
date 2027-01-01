@@ -1,0 +1,31 @@
+name: Wayfolk isolated capacity
+on:
+  push:
+    branches: [dev]
+    paths:
+      - '.github/workflows/capacity.yml'
+      - 'tests/capacity.mjs'
+      - 'tests/capacity-worker.js'
+      - 'app/api/board/d1-board.ts'
+      - 'drizzle/0019_search_window.sql'
+permissions:
+  contents: read
+concurrency:
+  group: wayfolk-dev-capacity
+  cancel-in-progress: true
+jobs:
+  local-capacity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node tests/capacity.mjs --sustained

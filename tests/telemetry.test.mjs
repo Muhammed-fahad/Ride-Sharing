@@ -179,3 +179,8 @@ test("A single tracker or payment server error warrants review without exposing 
   }
   assert.ok(!JSON.stringify(summary).includes(marker))
 })
+
+test("Server timing is restricted to numeric durations and fixed board stages",async()=>{
+ const response=await observe("board",span=>span("identity",()=>span("not-a-stage",()=>Response.json({}))))
+ assert.match(response.headers.get("Server-Timing"),/^worker;dur=\d+, identity;dur=\d+$/)
+})

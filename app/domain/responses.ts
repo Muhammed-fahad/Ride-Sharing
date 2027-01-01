@@ -84,7 +84,7 @@ const subscription=shape({enabled:bool},{expires:int,categories:int,quietStart:i
 const draft=shape({saved:bool},{draft:shape({from:text,to:text,date,time,kind},{pins})})
 const empty=shape({})
 const outputs:Record<string,Check>={
-  capabilities:shape({places:bool,tracking:bool},{voice:bool,phone:bool,pushKey:text}),
+  capabilities:shape({places:bool,tracking:bool},{voice:bool,phone:bool,passive:bool,pushKey:text}),
   favourites:routes,favouriteSave:routes,favouriteRemove:routes,
   feedbackRead:x=>feedback(x)||empty(x),feedbackClear:empty,feedbackSave:feedback,
   draftRead:draft,draftSave:draft,draftClear:draft,
@@ -97,6 +97,9 @@ const outputs:Record<string,Check>={
   pushPreferences:subscription,pushOn:subscription,pushOff:subscription,pushStatus:subscription,
   pair:shape({code:text}),deviceStatus:device,disconnect:device,begin:shape({session:text}),
   stop:shape({stopped:bool}),fix:shape({expires:int}),watch:shape({point:nullable(point)},{ttl:int,routeConsent:bool}),
+  walk:shape({minutes:int,distance:int}),
+  landmarks:shape({places:list(shape({name:text,label:text,point}),5)}),
+  nearbyPair:shape({code:text}),nearbyOff:shape({stopped:bool}),
   suggest:shape({places:list(shape({name:text,label:text,point}),5)}),
   route:shape({legs:list(list(point,15000,2),3,1),seconds:num,minutes:int,km:text},{firstLeg:shape({metres:num,seconds:num})})
 }
@@ -107,6 +110,9 @@ export function validMapReply(input:{op:string;posts?:boolean},data:unknown){
 
 export const validMobile:Check=x=>shape({devices:list(shape({current:bool,expires:int}),5)})(x)||shape({available:bool,verified:bool})(x)||shape({verified:bool})(x)||shape({sent:bool})(x)
 export function validTracker(op:string,x:unknown){
+  if(op==="nearbyClaim")return shape({token:text})(x)
+  if(op==="nearbyStop")return shape({stopped:bool})(x)
+  if(op==="nearbyFix")return shape({expires:int,alert:bool})(x)
   if(op==="claim")return shape({token:text})(x)
   if(op==="stop")return shape({stopped:bool})(x)
   return op==="fix"&&shape({expires:int})(x)

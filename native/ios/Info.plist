@@ -8,7 +8,7 @@
 <key>CFBundleShortVersionString</key><string>0.1</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>WayfolkHost</key><string>$(WAYFOLK_HOST)</string>
-<key>NSLocationWhenInUseUsageDescription</key><string>Share your rounded location with the confirmed passenger during this trip, including while locked.</string>
+<key>NSLocationWhenInUseUsageDescription</key><string>Use a rounded area for nearby alerts or share rounded GPS on a confirmed trip, including while locked.</string>
 <key>UIBackgroundModes</key><array><string>location</string></array>
 <key>UILaunchScreen</key><dict/>
 <key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>

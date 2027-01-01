@@ -78,3 +78,28 @@ test('Detour cap includes its boundary, hides unknown multi-stop offers, and tre
     assert.equal(find({search,maxDetourMinutes:0},[{...ride,detourMinutes:0}]).rides.length,1)
   }
 })
+
+import {segment,matcher} from "../app/domain/matching.js"
+test("Direct pickups preserve time boundaries, normalization and capacity",()=>{
+  const direct={...ride,via:null,via2:null,time:"10:00",durationMinutes:37}
+  const q={kind:"offer",gid:p.gid,date:when,time:"09:30",from:" AMBER   Gate ",to:"Cobalt Gate"}
+  const expected={i:0,j:1,start:ride.start,end:ride.end,date:when,time:"10:00",durationMinutes:37}
+  assert.deepEqual(segment(direct,q),expected)
+  assert.deepEqual(segment(direct,{...q,time:"10:30"}),expected)
+  for(const time of ["09:29","10:31"])assert.equal(segment(direct,{...q,time}),undefined)
+  assert.equal(segment({...direct,occupied:[[0,1]]},q),undefined)
+  assert.equal(segment({...direct,end:direct.start},{...q,to:q.from}),undefined)
+  const date="2031-02-29"
+  assert.equal(segment({...direct,date},{...q,date}),undefined)
+})
+
+test("Prepared matching stays local to the query and preserves intermediate and vehicle checks",()=>{
+  const first={kind:"offer",gid:p.gid,date:when,time:"23:57",from:"Amber",to:"Cobalt",vehicle:"Car"}
+  const second={...first,vehicle:"Bike"}
+  const car=matcher(first),bike=matcher(second)
+  assert.equal(car(ride).start,"Amber")
+  assert.equal(bike(ride),undefined)
+  assert.equal(car({...ride,p:{gid:"private"}}),undefined)
+  assert.deepEqual(car(ride),segment(ride,first))
+  assert.equal(matcher({...first,date:"2030-02-30"})(ride),undefined)
+})

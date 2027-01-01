@@ -93,3 +93,32 @@ test("one traced request cannot hide lost spans on the rest of a window", async(
   assert.equal(summary.correlated,1)
   assert.equal(assess(summary)[0].title,"Partial trace coverage")
 })
+
+test("Maintenance peaks survive repeated samples and reject private or malformed fields",async()=>{
+  const sample={event:"wayfolk.operations",delivered:4,late:2,quarantined:1,expiredPush:2,ledgerReview:1}
+  const cleanup=JSON.stringify({event:"wayfolk.cleanup",signal:"ok"})
+  const lines=[sample,sample,{...sample,user:"private"},{...sample,late:-1},{...sample,late:null}]
+  const summary=await report([cleanup,...lines.map(row=>JSON.stringify(row))])
+  assert.equal(summary.invalid,3)
+  assert.equal(summary.operations.samples,2)
+  assert.equal(summary.operations.late,2)
+  assert.ok(!JSON.stringify(summary).includes("private"))
+  const alerts=assess(summary)
+  for(const scope of ["queue","delivery","settlement"])assert.ok(alerts.some(a=>a.scope===scope))
+  assert.ok(assess(await report([cleanup])).some(a=>a.title==="Missing maintenance metrics"))
+})
+
+import {incidentRouter} from "../scripts/alerts.mjs"
+test("Escalation deduplicates, honors acknowledgement and reopens after recovery",async()=>{
+  const route=incidentRouter()
+  const outage=await report([])
+  const ok=await report(traffic("board",100))
+  assert.deepEqual(route(outage,0),[{scope:"telemetry",to:"primary"}])
+  assert.deepEqual(route(outage,299999),[])
+  assert.deepEqual(route(outage,300000),[{scope:"telemetry",to:"backup"}])
+  assert.deepEqual(route(outage,600000),[])
+  route(ok,610000)
+  assert.equal(route(outage,620000)[0].to,"primary")
+  assert.deepEqual(route(outage,630000,["telemetry"]),[])
+  assert.deepEqual(route(outage,930000),[])
+})

@@ -21,7 +21,7 @@ public final class TripService extends Service implements LocationListener {
     private LocationManager gps;
     private volatile boolean closed;
     private String token;
-    private boolean sending;
+    private boolean sending,nearby;
     private long last,started;
     @Override public IBinder onBind(Intent i){return null;}
 
@@ -29,24 +29,25 @@ public final class TripService extends Service implements LocationListener {
         if(intent==null||"stop".equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
         if(running)return START_NOT_STICKY;
         final String code=intent.getStringExtra("code");
+        nearby=code!=null&&code.length()==17&&code.startsWith("N");
         try{
             NotificationManager manager=getSystemService(NotificationManager.class);
             manager.createNotificationChannel(new NotificationChannel("trip","Trip sharing",NotificationManager.IMPORTANCE_LOW));
             PendingIntent stop=PendingIntent.getService(this,0,new Intent(this,TripService.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);
             Notification note=new Notification.Builder(this,"trip")
-                .setContentTitle("Wayfolk trip location active").setContentText("Sharing rounded GPS for one booking")
+                .setContentTitle(nearby?"Nearby alerts active":"Wayfolk trip location active").setContentText(nearby?"Checking rounded area while locked":"Sharing rounded GPS for one booking")
                 .setOngoing(true).setSmallIcon(android.R.drawable.ic_menu_mylocation)
                 .addAction(new Notification.Action.Builder(null,"Stop",stop).build()).build();
             startForeground(1,note);
             running=true;
-            message="Connecting to booking…";
+            message="Connecting…";
             gps=getSystemService(LocationManager.class);
             if(!manager.areNotificationsEnabled()||!gps.isProviderEnabled(LocationManager.GPS_PROVIDER))
                 throw new IllegalStateException();
             resetTimeout();
             network.execute(()->{
                 try{
-                    token=post(new JSONObject().put("op","claim").put("code",code)).getString("token");
+                    token=post(new JSONObject().put("op",nearby?"nearbyClaim":"claim").put("code",code)).getString("token");
                     main.post(()->{
                         if(closed)return;
                         try{
@@ -73,21 +74,30 @@ public final class TripService extends Service implements LocationListener {
         if(closed||sending||location.getElapsedRealtimeNanos()<started||now-last<10000||age<0||age>12000||!location.hasAccuracy()||location.getAccuracy()>250)return;
         last=now;
         sending=true;
-        double lat=Math.round(location.getLatitude()*1000)/1000.0;
-        double lng=Math.round(location.getLongitude()*1000)/1000.0;
+        double scale=nearby?100.0:1000.0;
+        double lat=Math.round(location.getLatitude()*scale)/scale;
+        double lng=Math.round(location.getLongitude()*scale)/scale;
         long sampled=location.getTime();
         float accuracy=location.getAccuracy();
         network.execute(()->{
             if(closed)return;
             try{
-                JSONObject reply=post(new JSONObject().put("op","fix").put("token",token).put("sampled",sampled)
+                JSONObject reply=post(new JSONObject().put("op",nearby?"nearbyFix":"fix").put("token",token).put("sampled",sampled)
                     .put("point",new org.json.JSONArray().put(lat).put(lng)).put("accuracy",accuracy));
                 long expiry=reply.getLong("expires");
                 if(expiry<=System.currentTimeMillis()||expiry>sampled+45000)throw new IOException();
                 main.post(()->{if(!closed){
                     validUntil=expiry;
                     sending=false;
-                    message="Location update accepted";
+                    message=nearby?"Checking nearby requests":"Location update accepted";
+                    if(nearby&&reply.optBoolean("alert")){
+                        NotificationManager manager=getSystemService(NotificationManager.class);
+                        if(!manager.areNotificationsEnabled()){end("Notifications disabled.");return;}
+                        manager.notify(2,new Notification.Builder(this,"trip")
+                            .setContentTitle("Wayfolk update").setContentText("Check Drive when parked.")
+                            .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+                            .setTimeoutAfter(Math.max(1,expiry-System.currentTimeMillis())).build());
+                    }
                     resetTimeout();
                 }});
             }catch(Exception e){main.post(()->end("Sharing stopped. Check the trip and reconnect."));}
@@ -101,10 +111,11 @@ public final class TripService extends Service implements LocationListener {
         closed=true;
         main.removeCallbacksAndMessages(null);
         try{if(gps!=null)gps.removeUpdates(this);}catch(SecurityException ignored){}
-        network.execute(()->{try{if(token!=null)post(new JSONObject().put("op","stop").put("token",token));}catch(Exception ignored){}});
+        network.execute(()->{try{if(token!=null)post(new JSONObject().put("op",nearby?"nearbyStop":"stop").put("token",token));}catch(Exception ignored){}});
         network.shutdown();
         if(running&&!message.startsWith("Sharing stopped")&&!message.startsWith("Could not"))message="Sharing off";
         running=false;
+        getSystemService(NotificationManager.class).cancel(2);
         stopForeground(STOP_FOREGROUND_REMOVE);
         super.onDestroy();
     }

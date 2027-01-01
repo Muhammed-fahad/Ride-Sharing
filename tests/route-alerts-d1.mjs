@@ -1,3 +1,4 @@
+import {pollNearby,pairNearby} from "../app/api/tracker/nearby.js"
 import vm from "node:vm"
 import {recoverMatches,routeAlert,notifyRoutes,postMatches} from "../app/api/board/route-alerts.js"
 import {soon} from "../app/schedule.js"
@@ -129,7 +130,7 @@ try {
  assert.deepEqual(await routeAlert(db,"owner",status),{active:false})
  const slot2=soon(now,20)
  const offer={...post,...slot2,start:"North station",end:"University"}
- const request={...offer,kind:"request",vehicle:"Either"}
+ const request={...offer,kind:"request",vehicle:"Either",allowNearby:true,pins:[[12.971,77.594],[12.99,77.6]]}
  await call("owner",offer)
  const before=sent.length
  const rq={...query,...slot2,kind:"request",from:offer.start,to:offer.end}
@@ -139,6 +140,28 @@ try {
  assert.equal(sent.length,before)
  await call("second",request,200,"8c67efb9-0c25-40eb-ae91-e5c350d858ba")
  await call("second",request,200,"8c67efb9-0c25-40eb-ae91-e5c350d858ba")
+ {
+   const t=Date.now()
+   const env={DB:db,WAYFOLK_PHONE_TRACKING:"enabled",WAYFOLK_PASSIVE_PHONE:"enabled"}
+   await db.prepare("INSERT OR REPLACE INTO trip_cleanup VALUES(1,?)").bind(t).run()
+   const opts={op:"nearbyPair",gid:"g",vehicle:"Car",radius:1}
+   assert.equal(await pairNearby(db,"outsider",opts,t),null)
+   const {code}=await pairNearby(db,"owner",opts,t)
+   const claim=()=>pollNearby(env,{op:"nearbyClaim",code},t)
+   const winners=(await Promise.all([claim(),claim()])).filter(Boolean)
+   assert.equal(winners.length,1)
+   const {token}=winners[0]
+   const fix=(ms,point=[12.97,77.59])=>pollNearby(env,{op:"nearbyFix",point,token,sampled:t+ms,accuracy:12},t+ms)
+   assert.deepEqual(await fix(0),{expires:t+45000,alert:true})
+   assert.equal(await fix(0),null)
+   assert.equal((await fix(12000)).alert,false)
+   assert.equal((await fix(24000,[13,78])).alert,false)
+   const stored=await db.prepare("SELECT payload FROM community_records WHERE id GLOB 'receipt/nearby-*'").first("payload")
+   assert(!stored.includes(token)&&!stored.includes(code)&&!stored.includes("12.97"))
+   await pairNearby(db,"owner",{op:"nearbyOff"},t+25000)
+   assert.equal(await fix(36000),null)
+   console.log("Nearby paired alert, deduplication, distance, single claim and withdrawal passed")
+ }
  assert.equal(sent.length,before+1,"posted offer and explicit watch give one push")
  assert.deepEqual((await routeAlert(db,"owner",status)).match,{kind:"request",gid:"g",start:offer.start,end:offer.end,...slot2})
  const notices=await postMatches(db,"owner")

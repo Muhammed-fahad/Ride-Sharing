@@ -1,5 +1,6 @@
 "use client"
 import React,{useEffect,useRef,useState} from "react"
+import {PickupAccess} from "./PickupAccess.jsx"
 import {translate} from "./journey.js"
 import {coarsePoint} from "./geo.js"
 import {mapsCall} from "./maps-client.js"
@@ -131,13 +132,13 @@ function Planner({points,fields=[],apply,request,centre,driver,watch,onPreview,i
     navigator.geolocation.getCurrentPosition(({coords,timestamp})=>{
       if(id!==generations.current.gps)return
       const age=Date.now()-timestamp
-      if(!coords||!Number.isFinite(coords.accuracy)||coords.accuracy<0||coords.accuracy>500||
+      if(!coords||!Number.isFinite(coords.accuracy)||coords.accuracy<0||coords.accuracy>100||
         !Number.isFinite(timestamp)||age<0||age>15000)return fail()
       let point
       try{point=coarsePoint(coords.latitude,coords.longitude)}catch{return fail()}
       choose({point,centreOnly:true})
       say("Centred nearby. Tap a public landmark to select a pin.")
-    },fail,{timeout:10000,maximumAge:0})
+    },fail,{timeout:10000,maximumAge:0,enableHighAccuracy:true})
   }
   async function preview(){
     const id=++generations.current.route
@@ -162,6 +163,8 @@ function Planner({points,fields=[],apply,request,centre,driver,watch,onPreview,i
       apply(active,pin);choose(null)
       pick(fields[Math.min(fields.length-1,fields.indexOf(active)+1)])
     }}>Use {labels[active].toLowerCase()} · {pin.name||pin.point.join(", ")}</button>}
+    {places&&points[0]&&!watch&&<PickupAccess key={JSON.stringify(points[0])} pickup={points[0]} request={request}
+      choose={editable?place=>{pick(fields[0]);choose(place)}:null}/>}
     {places&&points.length>=2&&points.every(Boolean)&&!watch&&<>
       <button type="button" className="wf-open" disabled={waiting} onClick={preview}>{waiting?"Calculating…":"Preview driving route"}</button>
       <small>Preview sends confirmed public pins to Geoapify. Car estimates exclude live traffic.</small>

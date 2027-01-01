@@ -51,3 +51,29 @@ test("Release approval, candidate binding and consistent aggregates are required
   assert.equal(result.status,2)
   assert.doesNotMatch(result.stdout+result.stderr,/private-identifier/)
 })
+
+import {reviewInfrastructure} from "../scripts/infrastructure-review.mjs"
+test("Infrastructure review rejects shared resources, stale evidence, missing switches and exhausted budgets",()=>{
+  const now=2000000
+  const inventory=Object.fromEntries(["dev","qa","test","production"].map(stage=>[stage,{
+    ...Object.fromEntries(["database","identity","secrets","telemetry","backup","queue","budget"].map(k=>[k,"ref-"+stage+"-"+k])),
+    syntheticOnly:stage!=="production",budgetPaise:100,spentPaise:65,reservedPaise:15,sampleAt:now,
+    backupAt:now-5000,rpoSeconds:60,rtoSeconds:120,restoreSeconds:90,
+    evidence:Object.fromEntries(["leastPrivilege","automaticBackup","restore","deletionReplay","rollback","regionalRecovery",
+      "primaryAlert","backupAlert","invitationsOff","bookingsOff","trackingOff","pushOff","paymentsOff"].map((k,i)=>[k,"EV-"+(2000+i)]))
+  }]))
+  const review=()=>reviewInfrastructure(inventory,now)
+  assert.equal(review().eligible,true)
+  assert.equal(review().warnings.length,4)
+  inventory.qa.database=inventory.dev.database
+  inventory.test.secrets="sensitive"
+  Object.assign(inventory.production,{spentPaise:85,sampleAt:0,backupAt:0,restoreSeconds:121})
+  inventory.dev.evidence.trackingOff=null
+  const result=review()
+  assert.equal(result.eligible,false)
+  assert.deepEqual(result.blockers,["dev/trackingOff","qa/database","test/secrets","production/stale-cost","production/cost",
+    "production/recovery-point","production/recovery-time"])
+  assert.ok(!JSON.stringify(result).includes("sensitive"))
+  delete inventory.production
+  assert.equal(review().eligible,false)
+})

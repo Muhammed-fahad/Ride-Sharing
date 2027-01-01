@@ -1,6 +1,8 @@
 import {Miniflare} from "../local-runtime.mjs"
 import {readdirSync,readFileSync} from "node:fs"
 import assert from "node:assert/strict"
+import {searchView} from "../../app/api/board/d1-board.ts"
+import {allowSearch} from "../../app/api/board/quota.js"
 import {runStep,report,readProbe} from "./checks.mjs"
 const mf=new Miniflare({modules:true,script:"export default {}",d1Databases:["QA_DB"]})
 try{
@@ -17,4 +19,19 @@ try{
  await assert.rejects(runStep({QA_DB:db},0),/sequence/)
  assert.deepEqual(await Promise.all([0,1,2,3].map(slot=>readProbe({QA_DB:db},slot))),Array(4).fill({ok:true}))
  await assert.rejects(readProbe({QA_DB:db},4),/index/)
+ // A batch must share the same counter as road searches. A denied read
+ // must return zero rows even inside the database adapter.
+ const viewer={userId:"quota-fixture",admin:false,safety:false}
+ const sizes=[]
+ const adapter={prepare:sql=>db.prepare(sql),batch:async queries=>{
+   const replies=await db.batch(queries)
+   sizes.push(replies[1].results.length)
+   return replies
+ }}
+ for(let n=0;n<23;n++)assert.equal(await allowSearch(db,viewer.userId),true)
+ const pair=await Promise.all([1,2].map(()=>searchView(adapter,viewer,"g",{kind:"offer",date:"2030-01-01",time:"10:00"})))
+ assert.equal(pair.filter(Boolean).length,1)
+ assert.equal(sizes.filter(n=>n===0).length,1)
+ assert.equal(await allowSearch(db,viewer.userId),false)
+ console.log("Batched search shared quota and returned no rows on denial")
 }finally{await mf.dispose()}

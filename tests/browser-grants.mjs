@@ -1,4 +1,4 @@
-import {Response as WorkerResponse} from "miniflare"
+import {Response as WorkerResponse,convertV4MiniflareOptions} from "miniflare"
 import assert from "node:assert/strict"
 import {Miniflare} from "./local-runtime.mjs"
 import {readFileSync,readdirSync} from "node:fs"
@@ -6,7 +6,7 @@ import {readFileSync,readdirSync} from "node:fs"
 const config=JSON.parse(readFileSync("dist/server/wrangler.json","utf8"))
 assert.ok(config.compatibility_flags.includes("fetch_redirect_error"))
 assert.deepEqual(config.triggers?.crons,["* * * * *"],"Missing one-minute cleanup trigger in built worker config")
-const mf=new Miniflare({
+const stable={
   modules:["index.js",...readdirSync("dist/server",{recursive:true}).filter(f=>f.endsWith(".js")&&f!=="index.js")].map(f=>({type:"ESModule",path:"dist/server/"+f})),
   compatibilityDate:config.compatibility_date,compatibilityFlags:config.compatibility_flags,d1Databases:["DB"],
   bindings:{WAYFOLK_PHONE_KEY:"x".repeat(32),WAYFOLK_VERIFY_URL:"https://provider.invalid",WAYFOLK_VERIFY_TOKEN:"synthetic"},
@@ -15,7 +15,8 @@ const mf=new Miniflare({
     const {op,code,challenge}=await req.json()
     return WorkerResponse.json({challenge,sent:op==="send",verified:op==="verify"&&code==="012345"})
   }
-})
+}
+const mf=new Miniflare(stable)
 try{
   const db=await mf.getD1Database("DB")
   for(const file of readdirSync("drizzle").sort().filter(f=>f.endsWith(".sql")))
@@ -38,6 +39,15 @@ try{
     assert.equal((await call(endpoint,op)).status,403)
     assert.equal((await call(endpoint,op,cookie)).status,200)
   }
+  // Replace the local deployment while retaining its original database binding.
+  const started=performance.now()
+  await mf.setOptions(convertV4MiniflareOptions({modules:true,d1Databases:["DB"],
+    script:"export default {fetch(){return new Response(null,{status:503})}}"}))
+  assert.equal((await call("board","read",cookie)).status,503)
+  await mf.setOptions(convertV4MiniflareOptions(stable))
+  assert.equal((await call("board","read",cookie)).status,200)
+  assert.equal((await call("board","read")).status,403)
+  console.log("Local Worker rollback restored protected access in",Math.ceil(performance.now()-started),"ms including fault injection")
   assert.equal((await call("mobile","revokeAll",cookie)).status,200)
   assert.equal((await call("board","read",cookie)).status,403)
   assert.equal((await call("maps","capabilities",cookie)).status,403)

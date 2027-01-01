@@ -1,3 +1,4 @@
+import {timedNotices} from "../board/timed.js"
 import {drain} from "../events.js"
 
 // One missed minute tick plus 30 seconds of scheduling jitter.
@@ -22,6 +23,7 @@ export async function expireOnAccess(db,now=Date.now()){
   await db.batch([
     db.prepare("DELETE FROM community_records WHERE id GLOB 'receipt/match-*' AND json_extract(payload,'$.until')<=?").bind(now),
     db.prepare("UPDATE trip_push SET pending=0,retry=0 WHERE pending>0 AND pending<=?").bind(now-300000),
+    db.prepare("DELETE FROM community_records WHERE id GLOB 'receipt/nearby-*' AND json_extract(payload,'$.until')<=?").bind(now),
     db.prepare("DELETE FROM trip_fix WHERE expires<=?").bind(now),
     db.prepare("DELETE FROM trip_call WHERE expires<=?").bind(now),
     db.prepare("DELETE FROM search_draft WHERE expires<=?").bind(now),
@@ -33,6 +35,6 @@ export async function expireOnAccess(db,now=Date.now()){
       AND json_extract(payload,'$.expires')<=?`).bind(now)
   ])
   // Process at most one leased batch locally. Never claim a scheduled tick.
-  await drain(db,now)
+  await Promise.all([drain(db,now),timedNotices(db,now)])
   return true
 }

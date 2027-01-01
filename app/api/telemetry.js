@@ -32,6 +32,7 @@ export async function observe(endpoint, handler) {
   let traceId;
   try { traceId=crypto.randomUUID(); } catch { /* Skip uncorrelated telemetry. */ }
   const started = readClock();
+  const timings=[]
   const stages = endpoint==="board" ? ["identity","verification","board","matching","query","command"] :
     endpoint==="mobile" ? ["identity","mobile"] : [];
   async function span(stage,run) {
@@ -43,7 +44,9 @@ export async function observe(endpoint, handler) {
       outcome="ok";
       return value;
     } finally {
-      emit({event:"wayfolk.span",traceId,stage,durationMs:elapsedMs(begin),signal:outcome});
+      const durationMs=elapsedMs(begin)
+      if(durationMs!==null)timings.push(stage+";dur="+durationMs)
+      emit({event:"wayfolk.span",traceId,stage,durationMs,signal:outcome});
     }
   }
   let response, signal;
@@ -60,6 +63,7 @@ export async function observe(endpoint, handler) {
   }
   const durationMs=elapsedMs(started);
   // These routes construct their own responses. Keep the body stream intact.
+  if(endpoint==="board"&&durationMs!==null)response.headers.set("Server-Timing",["worker;dur="+durationMs,...timings].join(", "))
   if(traceId)response.headers.set("X-Wayfolk-Trace", traceId);
   response.headers.set("Cache-Control", "no-store");
   emit({

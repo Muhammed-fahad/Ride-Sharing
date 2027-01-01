@@ -9,9 +9,9 @@ export default function SearchHeading({
                     <h1 lang={language}>{tr("Where to?")}</h1>
                   <div className="group-picker">
                     <Users size={19}/><b>{context}</b><ChevronDown size={16}/>
-                    <select aria-label={search?'Search communities':'Browse community'} value={groupId} onChange={e=>selectScope(e.target.value)}>
+                    <select aria-label={tr(search?'Search communities':'Browse community')} value={groupId} onChange={e=>selectScope(e.target.value)}>
                       {list.map(g=><option key={g.gid} value={g.gid}>{g.co} · {g.area}</option>)}
-                      <option value="directory">Find a community…</option>
+                      <option value="directory">{tr("Find a community…")}</option>
                     </select>
                   </div>
                 <div className="ride-tools">

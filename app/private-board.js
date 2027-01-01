@@ -1,4 +1,4 @@
-import {roadMatches,segment} from "./domain/matching.js"
+import {roadMatches,segment,matcher} from "./domain/matching.js"
 export {roadMatches,segment}
 import {comparePickup} from "./match-order.js"
 import {safetyAction,safetyOps,blocked,enforceReview} from "./trust.js"
@@ -21,6 +21,7 @@ export function privateBoard(board,q,hosted=false) {
     board.memberships.find(l=>l.mine&&l.gid===q?.gid)?.status==='Confirmed'&&
     board.directory.some(g=>g.id===q?.gid&&g.status==='Approved')
   const ranked=q?.mode==="nearby"||typeof q?.date==="string"&&typeof q.time==="string"&&!q.mode
+  const matchRide=matcher(q)
   const candidates=[]
   const compare=q?.mode==="nearby"?(a,b)=>a.areaKm-b.areaKm||departure(a)-departure(b)||String(a.id).localeCompare(String(b.id)):ranked?comparePickup(q):null
   for (const r of board.rides) {
@@ -41,7 +42,7 @@ export function privateBoard(board,q,hosted=false) {
     }
     if(hosted&&r.kind==="offer"&&!r.reviewed)continue
     if (!member||r.status||r.parentRide||responding.has(r.id)||(!ranked&&candidates.length>=20)) continue
-    const match=segment(r,q)
+    const match=matchRide(r)
     if (!match) continue
     const {id,kind,vehicle,cost,revision}=r
     const {start,end,date,time,durationMinutes}=match
@@ -56,8 +57,15 @@ export function privateBoard(board,q,hosted=false) {
       partial:start!==r.start||end!==r.end,detourMinutes:r.detourMinutes}
     // Retain only the best 20 eligible legs even on a large board.
     if(!ranked){candidates.push(candidate);continue}
-    let at=candidates.length
-    while(at&&compare(candidate,candidates[at-1])<0)at--
+    // Upper bound keeps earlier equally ranked rides first. Most candidates
+    // on a busy corridor can be ruled out with one comparison.
+    if(candidates.length===20&&compare(candidate,candidates[19])>=0)continue
+    let at=0,high=candidates.length
+    while(at<high){
+      const mid=(at+high)>>>1
+      if(compare(candidate,candidates[mid])<0)high=mid
+      else at=mid+1
+    }
     if(at<20)candidates.splice(at,0,candidate)
     if(candidates.length>20)candidates.pop()
   }

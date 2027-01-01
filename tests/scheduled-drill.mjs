@@ -106,6 +106,25 @@ try{
   assert.equal(await db.prepare("SELECT completed FROM trip_cleanup WHERE id=1").first("completed"),stale)
   assert.ok(await db.prepare("SELECT completed FROM trip_cleanup WHERE id=2").first("completed"))
   assert.equal(await cleanupReady(db),false)
+  // Exercise the packaged scheduler without a board request or live push.
+  await db.prepare("DELETE FROM community_records").run()
+  const local=new Date(Date.now()+19800000+240000).toISOString()
+  const trip={kind:"offer",owner:"d",guest:"p",status:"Confirmed",parentRide:"post",
+    start:"Gate",end:"Park",p:{gid:"g"},peer:{gid:"g"},date:local.slice(0,10),time:local.slice(11,16)}
+  const records={"users/d":{name:"D"},"users/p":{name:"P"},"dir/g":{id:"g",status:"Approved"},
+    "links/d":{id:"d",user:"d",gid:"g",status:"Confirmed"},"links/p":{id:"p",user:"p",gid:"g",status:"Confirmed"},
+    "rides/due":{...trip,id:"due"},"rides/arrived":{...trip,id:"arrived",arrivedAt:Date.now()},
+    "rides/closed":{...trip,id:"closed",archived:true},"rides/boarded":{...trip,id:"boarded",boardedAt:Date.now()}}
+  await db.prepare("INSERT INTO community_records VALUES('head','fixture')").run()
+  await db.batch(Object.entries(records).map(([id,data])=>db.prepare("INSERT INTO community_records VALUES(?,?)").bind(id,JSON.stringify(data))))
+  for(const offset of [60000,120000]){
+    assert.equal((await tickAt(Date.now()+offset)).outcome,"ok")
+    for(const id of ["users/d","users/p"]){
+      const row=await db.prepare("SELECT payload FROM community_records WHERE id=?").bind(id).first()
+      assert.deepEqual(JSON.parse(row.payload).activity.map(x=>x.bookingId),["due"])
+    }
+  }
+  console.log("Built scheduler reminded both participants once and skipped arrived, boarded and closed rides")
   await db.prepare("DROP TABLE trip_cleanup").run()
   assert.equal(await cleanupReady(db),false)
   console.log("Built worker cleanup passed twice. Expired fix deleted, unexpired fix preserved.")

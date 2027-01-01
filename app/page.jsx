@@ -9,7 +9,7 @@ import {driveQuote} from "./contribution.js"
 import {pendingBookings, dismissBooking} from "./recovery.js"
 import {searchOutcome} from "./dispatch-health.js"
 import TripAlerts, {useTabAlerts, usePostMatches, MatchAlerts} from "./TripAlerts.jsx"
-import Driver from "./Driver.jsx"
+import {useInputViewport,useSearchFeedback,useDriveSession} from "./useExperience.js"
 import Mobile,{BrowserAccess} from "./Mobile.jsx"
 import {translate} from "./journey.js"
 import {PlaceSearch} from "./StreetMap.jsx"
@@ -24,8 +24,8 @@ import {History, Preferences, ThemePicker, usePreferences} from "./Premium.jsx"
 import {ReplacementPreview, MyTrips} from "./Bookings.jsx"
 import {adjacentWindows, comparePickup} from "./match-order.js"
 import {discover} from "./feed.js"
-import Directory from "./Directory.jsx"
-import RideEditor from "./RideEditor.jsx"
+
+
 import React, {useState, useEffect, useRef} from "react"
 import {Bell, MessageSquarePlus, CarFront, Users, CalendarDays, X, ChevronDown, Route, MapPinned, RefreshCw} from "lucide-react"
 import {departure, day, hubs, places, groups, current, key} from "./model.js"
@@ -39,6 +39,12 @@ import SearchForm from "./SearchForm.jsx"
 import SearchFilters from "./SearchFilters.jsx"
 import SearchShortcuts from "./SearchShortcuts.jsx"
 import RideResults from "./RideResults.jsx"
+const Driver=React.lazy(()=>import("./Driver.jsx"))
+const Directory=React.lazy(()=>import("./Directory.jsx"))
+const RideEditor=React.lazy(()=>import("./RideEditor.jsx"))
+function Deferred({children,tr}){
+  return <React.Suspense fallback={<p className="wf-wait" role="status">{tr("Loading…")}</p>}>{children}</React.Suspense>
+}
 const time = (t) =>
   (+t.slice(0, 2) % 12 || 12) +
   t.slice(2) +
@@ -70,19 +76,7 @@ export default function Page() {
   const [autoReplace,setAutoReplace]=useState(false)
   const [replacement,setReplacement]=useState(null)
   const [notice,setNotice]=useState("")
-  const [drive,setDrive]=useState(false)
-  const [online,setAvailable]=useState(false)
-  const [checking,setChecking]=useState(false)
-  const firstRead=useRef(false)
   const channel=useRef(null)
-  function setOnline(value){
-    firstRead.current=value
-    setChecking(value)
-    setAvailable(value)
-    if(!value)setDriveQuery(null)
-    if(value)E("")
-  }
-  function exitDrive(){setOnline(false);setDrive(false)}
   const [prefs,updatePrefs]=usePreferences()
   const [language,setLanguage]=useState("en")
   const tr=label=>translate(language,label)
@@ -91,25 +85,9 @@ export default function Page() {
     try{localStorage.setItem("wayfolk-language",value)}catch{}
   }
   const pickupRef=useRef(null)
-  const [offline,setOffline]=useState(false)
-  const [invalidQuery,setInvalidQuery]=useState(null)
-  const [looking,setLooking]=useState(false)
-  const [slowSearch,setSlowSearch]=useState(false)
-  useEffect(()=>{
-    if(!looking){setSlowSearch(false);return}
-    const timer=setTimeout(()=>setSlowSearch(true),2500)
-    return ()=>clearTimeout(timer)
-  },[looking])
-  useEffect(()=>{
-    const sync=()=>setOffline(!navigator.onLine)
-    sync()
-    window.addEventListener("online",sync)
-    window.addEventListener("offline",sync)
-    return ()=>{
-      window.removeEventListener("online",sync)
-      window.removeEventListener("offline",sync)
-    }
-  },[])
+  useInputViewport()
+  const {offline,invalidQuery,setInvalidQuery,looking,setLooking,slowSearch,submitted,setSearch,
+    failedSearch,setFailedSearch,resumeSearch,setResumeSearch,beginSearch}=useSearchFeedback()
   const [entry,setEntry]=useState(true)
   const [live, L] = useState(false),
     [id, I] = useState("0"),
@@ -121,6 +99,8 @@ export default function Page() {
     [error, E] = useState(""),
     [busy, Y] = useState(false),
     [msg, N] = useState("");
+  const {drive,setDrive,online,setOnline,exitDrive,checking,setChecking,driveQuery,setDriveQuery,
+    driverDraft,setDriverDraft,firstRead}=useDriveSession(E)
   const {
     from,setFrom,to,setTo,when,W,pickupTime,setPickupTime,
     vehicle,V,kind,K,fullRoute,setFullRoute,price,setPrice,
@@ -162,13 +142,8 @@ export default function Page() {
       return next
     })
   }
-  const [driveQuery,setDriveQuery]=useState(null)
   const [exactFrom,setExactFrom]=useState(false),[exactTo,setExactTo]=useState(false)
   const dateRef=useRef(null)
-  const [submitted,setSearch]=useState(false)
-  const [failedSearch,setFailedSearch]=useState(null)
-  const [resumeSearch,setResumeSearch]=useState(null)
-  const [driverDraft,setDriverDraft]=useState(null)
   const [idx, G] = useState(0),
     [directory, showDir] = useState(false);
   const { me, rides } = data,
@@ -599,7 +574,7 @@ export default function Page() {
       {offline&&<p role="status">{tr("You’re offline. Reconnect to verify your number.")}</p>}
     </section>
   </main>
-  if(modal==='post')return <RideEditor initialQuote={quote} initialPins={pins} offline={offline&&live} request={live?channel.current:null} {...{recovery,kind,from,to,when,list,data,live,busy,error,act,suggestions,pickupTime,initialGroup:groupId}} close={()=>open('')}/>
+  if(modal==='post')return <Deferred tr={tr}><RideEditor language={language} initialQuote={quote} initialPins={pins} offline={offline&&live} request={live?channel.current:null} {...{recovery,kind,from,to,when,list,data,live,busy,error,act,suggestions,pickupTime,initialGroup:groupId}} close={()=>open('')}/></Deferred>
  return (
     <>
       <header inert={!!modal}>
@@ -639,14 +614,14 @@ export default function Page() {
             offline={offline&&live} details={details}/> }
         {!modal&&busy&&<div className="sync-state" role="status">Updating rides…</div>}
         {!modal && error && <div role="alert" className="retry-box">{error} <button disabled={busy} onClick={()=>act({op:"read"})}>{search||mine?"Refresh board":"Retry connection"}</button></div>}
-        {drive&&member&&!directory?<Driver request={channel.current} key={String(live)+id+member.gid}
+        {drive&&member&&!directory?<Deferred tr={tr}><Driver request={channel.current} key={String(live)+id+member.gid}
           alerts={alertGroups.has(groupId)} setAlerts={setGroupAlerts}
           {...{live,member,list,groupId,limit,context,details,online,setOnline,from,to,setDriveQuery,when,pickupTime}} rides={rides}
           draft={driverDraft?.gid===groupId?driverDraft:null} saveDraft={setDriverDraft} language={language}
-          refreshing={checking} problem={error} leave={()=>navigate("Explore")}/> : directory || !member ? (
+          refreshing={checking} problem={error} leave={()=>navigate("Explore")}/></Deferred> : directory || !member ? (
           <>
             {me && (
-              <Directory
+              <Deferred tr={tr}><Directory
                 language={language}
                 key={live ? "live" : id}
                 data={data}
@@ -654,7 +629,7 @@ export default function Page() {
                 choose={choose}
                 busy={busy}
                 live={live}
-              />
+              /></Deferred>
             )}
           </>
         ) : (
@@ -680,13 +655,13 @@ export default function Page() {
     language,tr,context,search,groupId,selectScope,list,post
               }}/>
                 <div className="wf-plan">
-                  <div lang={language} className="switcher" role="group" aria-label="Ride type">
+                  <div lang={language} className="switcher" role="group" aria-label={tr("Ride type")}>
                     <button aria-pressed={tab==="offer"} onClick={()=>T("offer")}>{tr("Available rides")}</button>
                     <button aria-pressed={tab==="request"} onClick={()=>T("request")}>{tr("Ride requests")}</button>
                   </div>
               <SearchForm {...{
     looking,when,pickupTime,setInvalidQuery,query,from,to,pickupRef,
-    busy,lock,prefs,setSearch,setLooking,setToolsOpen,act,language,
+    busy,lock,prefs,setSearch,setLooking,beginSearch,setToolsOpen,act,language,
     tr,saveActions,onlinePlaces,channel,F,setExactFrom,pins,exactTo,
     setExactTo,exactFrom,O,calendarDay,date,dateRef,W,setPickupTime,
     routeError,retrySearch,failedSearch,networkNotice,tab,filterOpen,setFilterOpen,dirty
@@ -705,7 +680,7 @@ export default function Page() {
     repeatTrip,calendarDay,pickupTime,time,quote,setEstimate
               }}/>
                 </section>
-                <div ref={resultsRef} className="wf-results" role="status" aria-atomic="true">
+                <div ref={resultsRef} className="wf-results" role="status" lang={language} aria-atomic="true">
                   {looking?tr(slowSearch?"Still searching. Your stops are saved on this screen.":"Checking availability…"):search&&<>
                     <b>{choices.length?tr("Choose a stop"):active.length+" "+tr(active.length===1?"match":"matches")}</b>
                     <button onClick={resetSearch}>{tr("Clear search")}</button>
@@ -802,7 +777,7 @@ export default function Page() {
             if (e.key === "Escape" && me && !busy) open("");
           }}
         >
-          <section ref={dialogRef} tabIndex={-1} className="dialog wf-sheet" role="dialog" aria-modal="true" aria-label={({ride:'Ride details',profile:'Your profile',board:'Choose a board',mobile:'Mobile verification',compose:'Post a ride',reschedule:'Choose a new departure'})[modal]}
+          <section ref={dialogRef} tabIndex={-1} className="dialog wf-sheet" role="dialog" aria-modal="true" aria-label={tr(({ride:'Ride details',profile:'Your profile',board:'Choose a board',mobile:'Mobile verification',compose:'Post a ride',reschedule:'Choose a new departure'})[modal])}
           onKeyDown={e=>{
             if(e.key!=='Tab')return
             const els=Array.from(e.currentTarget.querySelectorAll('input,select,button,summary,a[href],textarea,[tabindex]'))
@@ -815,7 +790,7 @@ export default function Page() {
               <span aria-hidden="true"/>
             <button
               className="close"
-              aria-label="Close" disabled={busy}
+              aria-label={tr("Close")} disabled={busy}
               onClick={() => (me ? open("") : setEntry(true))}
             >
               <X />
@@ -823,24 +798,24 @@ export default function Page() {
             </div>
             <div className="wf-sheet-body" key={modal}>
             {modal==="reschedule"&&<>
-              <h2>Choose a new departure</h2>
-              <p>{pickupTime&&when?"Your selected departure has passed.":"Choose a pickup time."} Your stops are still here.</p>
+              <h2>{tr("Choose a new departure")}</h2>
+              <p>{tr(pickupTime&&when?"Your selected departure has passed.":"Choose a pickup time.")} {tr("Your stops are still here.")}</p>
               {[15,30,60].map(minutes=><button type="button" className="choice" key={minutes}
                 onClick={()=>{leaveSoon(minutes);open("post")}}>
                 <CalendarDays size={18}/>{tr(minutes===60?"In 1 hour":"In "+minutes+" min")}
               </button>)}
-              <button type="button" className="outline" onClick={()=>{open("");navigate("Explore");requestAnimationFrame(()=>dateRef.current?.focus())}}>Edit date and time</button>
+              <button type="button" className="outline" onClick={()=>{open("");navigate("Explore");requestAnimationFrame(()=>dateRef.current?.focus())}}>{tr("Edit date and time")}</button>
             </>}
             {modal==='compose'&&<>
-              <h2>Post a ride</h2>
+              <h2>{tr("Post a ride")}</h2>
               <p className="wf-compose-group"><Users size={17}/>{context}</p>
-              <button className="choice" onClick={()=>post("offer")}><CarFront/><span>{tr("Offer a ride")}<small>Share a spare seat on your route.</small></span></button>
-              <button className="choice" onClick={()=>post("request")}><MessageSquarePlus/><span>{tr("Request a ride")}<small>Let your community know where you’re going.</small></span></button>
+              <button className="choice" onClick={()=>post("offer")}><CarFront/><span>{tr("Offer a ride")}<small>{tr("Share a spare seat on your route.")}</small></span></button>
+              <button className="choice" onClick={()=>post("request")}><MessageSquarePlus/><span>{tr("Request a ride")}<small>{tr("Let your community know where you’re going.")}</small></span></button>
             </>}
             {modal==="mobile"&&<Mobile language={language} busy={busy} enter={()=>act({op:"read"},"",true,"0",true)}/>}
             {modal === "board" && (
               <>
-                <h2>Choose a board</h2>
+                <h2>{tr("Choose a board")}</h2>
                 {!live&&<>                <p>
                   Sign in and verify your mobile number. Then create your profile and join a group to offer a seat or request a ride.
                 </p>

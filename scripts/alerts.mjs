@@ -12,6 +12,25 @@ export function assess(summary) {
 
   if(summary?.cleanup?.failed) add("critical", "cleanup", "Scheduled cleanup failed",
     "Pause sharing, check expiry and the database heartbeat, then rehearse withdrawal before resuming.")
+  if(summary?.providers?.deferred)add("warning","delivery","Push attempts deferred",
+    "Check provider backoff and pending leases. Keep in-app updates available.")
+  if(summary?.providers?.mapErrors)add("warning","provider","Map provider errors",
+    "Check quotas and routing availability. Preserve manual entry.")
+  if(summary?.providers?.verificationErrors)add("warning","provider","Verification provider errors",
+    "Check service health and quota. Keep identity checks enforced.")
+  if(summary?.cleanupOverdue)add("critical","cleanup","Cleanup heartbeat overdue",
+    "Confirm the scheduled database heartbeat before permitting tracking.")
+  const ops=summary?.operations
+  if(summary?.cleanup?.ok && !ops?.samples)add("warning","telemetry","Missing maintenance metrics",
+    "Check the database review and collector after cleanup.")
+  if(ops?.quarantined)add("critical","queue","Jobs exhausted retries",
+    "Check the consumer and deduplication records before any replay.")
+  if(ops?.late)add("warning","queue","Jobs waiting over five minutes",
+    "Inspect scheduler health and database contention.")
+  if(ops?.expiredPush)add("warning","delivery","Expired notification backlog",
+    "Check provider acceptance and delivery leases. Do not resend expired alerts.")
+  if(ops?.ledgerReview)add("critical","settlement","Settlement review needed",
+    "Keep payments disabled and reconcile the sandbox ledger.")
   const http = summary?.http
   const count = endpoint => http?.[endpoint]?.requests ?? 0
   const observed = endpoints.some(endpoint => count(endpoint) > 0)
@@ -79,4 +98,34 @@ export function assess(summary) {
   if (flags.includes("inspect_slow_render")) add("warning", "client", "Repeated slow renders",
     "Profile the initial screen on a representative device.")
   return findings.sort((a,b) => severity.indexOf(a.level) - severity.indexOf(b.level))
+}
+
+// One instance per monitoring stream. Return fixed routing decisions only.
+// The external responder system must persist, deliver and acknowledge them.
+export function incidentRouter(){
+  const open=new Map()
+  return function evaluate(summary,now,acknowledged=[]){
+    if(!Number.isSafeInteger(now)||now<0)throw Error("Invalid clock")
+    const current=new Set(assess(summary).filter(a=>a.level==="critical").map(a=>a.scope))
+    const routes=[]
+    for(const scope of new Set([...current,...open.keys()])){
+      const unknown=summary?.invalid||summary?.overflow||
+        (["queue","settlement"].includes(scope)&&!summary?.operations?.samples)||
+        (scope==="cleanup"&&!summary?.cleanup?.ok)||
+        (summary?.http?.[scope]&&summary.http[scope].requests<100)
+      if(!current.has(scope)&&!unknown){open.delete(scope);continue}
+      if(!open.has(scope)){
+        open.set(scope,{since:now})
+        routes.push({scope,to:"primary"})
+      }else{
+        const incident=open.get(scope)
+        if(acknowledged.includes(scope))incident.ack=true
+        if(!incident.ack&&!incident.paged&&now-incident.since>=300000){
+          incident.paged=true
+          routes.push({scope,to:"backup"})
+        }
+      }
+    }
+    return routes
+  }
 }

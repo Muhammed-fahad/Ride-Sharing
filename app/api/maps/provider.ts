@@ -16,6 +16,16 @@ export function plan(input:Lookup):Job{
     if(text.length>=3&&text.length<=80&&!/[\x00-\x1f]/.test(text))
       return {path:"geocode/autocomplete",params:{text,format:"json",limit:5,filter:"countrycode:in"}}
   }
+  if(input.op==="landmarks"&&input.points?.length===1&&Array.isArray(input.points)){
+    const [lat,lon]=stop(input.points[0])
+    return {path:"places",params:{categories:"public_transport,catering.cafe",filter:`circle:${lon},${lat},600`,bias:`proximity:${lon},${lat}`,limit:5}}
+  }
+  if(input.op==="walk"&&Array.isArray(input.points)&&input.points.length===2){
+    const points=input.points.map(stop)
+    const gap=metres(points[0],points[1])
+    if(gap<1||gap>10000)throw Error()
+    return {path:"routing",points,params:{waypoints:points.map(p=>p.join(",")).join("|"),mode:"walk",format:"geojson"}}
+  }
   if(input.op==="route"&&Array.isArray(input.points)&&input.points.length>=2&&input.points.length<=4){
     const points=input.points.map(stop)
     if(points.some((p,i)=>i&&metres(points[i-1],p)<1))throw Error()
@@ -27,7 +37,8 @@ export function normalize(job:Job,body:{results:Place[];features:Feature[]}){
   const stops=job.points
   if(!stops){
     const places=[]
-    for(const row of body.results.slice(0,5)){
+    const rows=job.path==="places"?body.features.map(f=>f.properties as unknown as Place):body.results
+    for(const row of rows.slice(0,5)){
       if (!row || !Number.isFinite(row.lat) || !Number.isFinite(row.lon) ||
           Math.abs(row.lat)>90 || Math.abs(row.lon)>180) continue
       const name=[row.name||row.address_line1,row.city].filter(Boolean).join(", ").slice(0,50)
@@ -42,9 +53,11 @@ export function normalize(job:Job,body:{results:Place[];features:Feature[]}){
   const legs=geometry.coordinates.map((leg,i)=>{
     if(leg.length<2||leg.length>15000)throw Error()
     const points=leg.map(([lon,lat])=>{coarsePoint(lat,lon);return [lat,lon]})
-    if(metres(points[0],stops[i])>500||metres(points.at(-1),stops[i+1])>500)throw Error()
+    const tolerance=job.params.mode==="walk"?80:500
+    if(metres(points[0],stops[i])>tolerance||metres(points.at(-1),stops[i+1])>tolerance)throw Error()
     return points
   })
+  if(job.params.mode==="walk")return {minutes:Math.ceil(time/60),distance:Math.ceil(distance)}
   const metrics=body.features[0].properties.legs
   const first=Array.isArray(metrics)&&metrics.length===legs.length&&metrics[0]
   const valid=first&&Number.isFinite(first.distance)&&first.distance>0&&first.distance<=distance&&
@@ -52,12 +65,12 @@ export function normalize(job:Job,body:{results:Place[];features:Feature[]}){
   return {legs,...(valid?{firstLeg:{metres:first.distance,seconds:first.time}}:{}),seconds:time,km:(distance/1000).toFixed(1),minutes:Math.ceil(time/60)}
 }
 export async function provider(job:Job,key:string,request=fetch){
-  const operation=job.points?"route":"suggest"
+  const operation=job.path==="places"?"landmarks":job.params.mode==="walk"?"walk":job.points?"route":"suggest"
   let outcome="network"
   const started=Date.now()
   try {
   const params=new URLSearchParams({...Object.fromEntries(Object.entries(job.params).map(([k,v])=>[k,String(v)])),apiKey:key.trim()})
-  const res=await request("https://api.geoapify.com/v1/"+job.path+"?"+params,{
+  const res=await request("https://api.geoapify.com/"+(job.path==="places"?"v2/":"v1/")+job.path+"?"+params,{
     redirect:"error",signal:AbortSignal.timeout(6000),cache:"no-store"})
   if(!res.ok){
     outcome=[401,403].includes(res.status)?"access_denied":res.status===429?"rate_limit":"upstream"

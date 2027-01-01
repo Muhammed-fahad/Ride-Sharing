@@ -6,7 +6,7 @@ import {SlidersHorizontal, MapPin, Search, ArrowLeftRight, CalendarDays, Chevron
 import {day, key} from "./model.js"
 export default function SearchForm({
     looking,when,pickupTime,setInvalidQuery,query,from,to,pickupRef,
-    busy,lock,prefs,setSearch,setLooking,setToolsOpen,act,language,
+    busy,lock,prefs,setSearch,setLooking,beginSearch,setToolsOpen,act,language,
     tr,saveActions,onlinePlaces,channel,F,setExactFrom,pins,exactTo,
     setExactTo,exactFrom,O,calendarDay,date,dateRef,W,setPickupTime,
     routeError,retrySearch,failedSearch,networkNotice,tab,filterOpen,setFilterOpen,dirty
@@ -28,8 +28,7 @@ export default function SearchForm({
                   }
                   if(busy||lock.current||looking)return
                   pulse(prefs.touch)
-                  setSearch(false)
-                  setLooking(true);setToolsOpen(false);setInvalidQuery(null)
+                  beginSearch();setToolsOpen(false)
                   act({op:"read",query}).then(ok=>{
                     if(ok)setSearch(query)
                   }).finally(()=>setLooking(false))
@@ -42,7 +41,13 @@ export default function SearchForm({
                     <label>
                       <span lang={language}>{tr("From")}</span>
                       <StopInput {...saveActions}
-                        ref={pickupRef}
+                        ref={pickupRef} language={language} enterKeyHint="next"
+                        onKeyDown={e=>{
+                          if(e.key==="Enter"&&!e.nativeEvent.isComposing&&!e.currentTarget.hasAttribute("aria-activedescendant")){
+                            e.preventDefault()
+                            e.currentTarget.form.querySelector(".loc:nth-child(3) input")?.focus()
+                          }
+                        }}
                         maxLength={50}
                         onlineRequest={onlinePlaces&&channel.current} onPlace={place=>{F(place.name,place.point);setExactFrom(false)}}
                         placeholder={tr("Pickup location")} value={from}
@@ -52,7 +57,7 @@ export default function SearchForm({
                     </label>
                   </div>
                   <button type="button"
-                    aria-label="Swap stops"
+                    aria-label={tr("Swap stops")}
                     className="swap"
                     onClick={() => {
                       F(to,pins.end);setExactFrom(exactTo);setExactTo(exactFrom);
@@ -68,7 +73,7 @@ export default function SearchForm({
                       <StopInput {...saveActions}
                         maxLength={50}
                         onlineRequest={onlinePlaces&&channel.current} onPlace={place=>{O(place.name,place.point);setExactTo(false)}}
-                        placeholder={tr("Destination")} value={to}
+                        language={language} enterKeyHint="search" placeholder={tr("Destination")} value={to}
                         onFocus={(e) => e.target.select()}
                         onChange={(e) =>{O(e.target.value);setExactTo(false)}}
                       />
@@ -78,23 +83,23 @@ export default function SearchForm({
                   <label className="when">
                     <CalendarDays size={21}/>
                     <span>{tr("Departure")}{(when===day()||when===day(1))?(" · "+calendarDay.slice(0,-5)):""}<b>{tr(date(when))} <ChevronDown size={15}/></b></span>
-                    <input required ref={dateRef} aria-label="Departure date" type="date" min={day()} value={when}
+                    <input required ref={dateRef} aria-label={tr("Departure date")} type="date" min={day()} value={when}
                       onClick={e=>{try{e.currentTarget.showPicker?.()}catch{}}}
                       onChange={e=>W(e.target.value||day())}/>
                   </label>
 
                   <label className="wf-time">{tr("Pickup (IST)")}
-                    <input aria-label="Pickup time (IST)" required type="time" value={pickupTime} onChange={e=>setPickupTime(e.target.value)}/>
+                    <input aria-label={tr("Pickup time (IST)")} required type="time" value={pickupTime} onChange={e=>setPickupTime(e.target.value)}/>
                   </label>
                   </div>
                 </form>
                   {routeError&&<p className="wf-validation" role="alert">{routeError}</p>}
-                  {retrySearch&&<p className="wf-validation" role="alert">{failedSearch.message}</p>}
+                  {retrySearch&&<p className="wf-validation" role="alert">{tr(failedSearch.message)}</p>}
                   <div className="wf-submit">
                     <button form="private-search" className="primary" lang={language} disabled={busy||looking||!!networkNotice}>
                       <Search size={19} aria-hidden="true"/>{looking?tr("Searching…"):tr(retrySearch?"Retry search":tab==="offer"?"Find rides":"Search")}
                     </button>
-                    <button aria-expanded={filterOpen} aria-controls="options" className="filter-toggle" onClick={()=>setFilterOpen(!filterOpen)}>
+                    <button aria-expanded={filterOpen} aria-controls={filterOpen?"options":undefined} className="filter-toggle" onClick={()=>setFilterOpen(!filterOpen)}>
                       <SlidersHorizontal size={17}/>{tr("Filters")}{dirty?" •":""}
                     </button>
                   </div>

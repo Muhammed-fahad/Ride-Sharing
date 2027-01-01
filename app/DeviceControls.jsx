@@ -91,7 +91,7 @@ export function PushControl({request,query,onReview}){
       const reg=await navigator.serviceWorker.ready
       const old=await reg.pushManager.getSubscription()
       if(enabled){
-        await mapsCall(request,{op:"pushOff"})
+        if(old)await mapsCall(request,{op:"pushOff",endpoint:old.endpoint})
         setEnabled(false);setTestAt(0);setExpires(0)
         if(old)await old.unsubscribe()
         say("Closed-app alerts off.")
@@ -116,7 +116,7 @@ export function PushControl({request,query,onReview}){
     {enabled&&preferences&&onReview&&<AlertPreferences request={request} initial={preferences} onSaved={configure}/>}
     {enabled&&!!testAt&&<button type="button" className="outline" disabled={busy} onClick={verifyNotice}>Check this device</button>}
     {enabled&&!!expires&&<small>Alerts expire {new Date(expires).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST.</small>}
-    <small>Enabling another device replaces this one. Alerts last up to 24 hours or until verification expires. Notifications contain no ride details. Use a personal phone.</small></>}
+    <small>Enabling another device moves alerts and active preferences to it. Pickup reminders start five minutes before departure. Alerts last up to 24 hours or until verification expires. Notifications contain no ride details. Use a personal phone.</small></>}
     <RouteWatch {...{request,query,onReview,enabled}}/>
     {notice&&<small role="status">{notice}</small>}
   </>

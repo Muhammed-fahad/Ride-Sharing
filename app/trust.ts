@@ -6,7 +6,7 @@ import {eligible} from "./directory.js"
 import {reserved} from "./capacity.js"
 
 const day=86400000
-const end=(r:Pick<Trip,"date"|"time"|"durationMinutes">)=>Date.parse(r.date+"T"+r.time+":00+05:30")+60000*(r.durationMinutes??60)
+const end=(r:Pick<Trip,"date"|"time"|"durationMinutes">,starts=Date.parse(r.date+"T"+r.time+":00+05:30"))=>starts+60000*(r.durationMinutes??60)
 const live=(s:Board,r:Trip|undefined,now:number):r is Trip=>!!r?.parentRide&&r.status==="Confirmed"&&!r.archived&&!r.finishedAt&&now<end(r)&&
   eligible(s,r.owner,r.p.gid)&&eligible(s,r.guest,r.p.gid)
 function requireOk(value:unknown,message="This action is unavailable."):asserts value{if(!value)throw Error(message)}
@@ -72,9 +72,9 @@ export function trustIndex(s:Board,u:string,now:number){
       if((scores.get(t.user)?.created??0)<(t.created??0))scores.set(t.user,t)
     }
   }
-  return {excluded,decorate(post:{plateEnd?:string;reviewed?:boolean;rated?:boolean;rating?:string},r:Trip){
+  return {excluded,decorate(post:{plateEnd?:string;reviewed?:boolean;rated?:boolean;rating?:string},r:Trip,starts?:number){
     const driver=r.kind==="offer"?r.owner:r.guest
-    if(driver&&(drivers.get(driver)?.get(r.vehicle)??0)>end(r))post.reviewed=true
+    if(driver&&(drivers.get(driver)?.get(r.vehicle)??0)>end(r,starts))post.reviewed=true
     if(post.reviewed&&r.parentRide&&r.status==="Confirmed"&&(r.owner===u||r.guest===u)&&!r.finishedAt){
       const suffix=plates.get(JSON.stringify([driver,r.vehicle]))
       if(suffix)post.plateEnd=suffix

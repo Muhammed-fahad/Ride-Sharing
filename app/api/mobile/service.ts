@@ -51,6 +51,7 @@ async function manage(db:D1Database,account:string,req:Request,now:number,revoke
   const statements=[
     "DELETE FROM trip_push WHERE account=?1",
     "DELETE FROM route_watch WHERE account=?1",
+    "DELETE FROM community_records WHERE id GLOB 'receipt/nearby-*' AND json_extract(payload,'$.user')=?1",
     "DELETE FROM trip_fix WHERE (driver=?1 OR rider=?1)",
     "DELETE FROM trip_call WHERE (caller=?1 OR ride IN (SELECT substr(id,7) FROM community_records WHERE id GLOB 'rides/*' AND ?1 IN (json_extract(payload,'$.owner'),json_extract(payload,'$.guest'))))"
   ].map(sql=>db.prepare(sql+guard).bind(account,now,key))

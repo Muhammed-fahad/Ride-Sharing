@@ -27,7 +27,7 @@ try{
   assert.equal(await db.prepare("SELECT version FROM board").first("version"),37)
   assert.equal(await db.prepare("SELECT route_consent FROM trip_fix WHERE ride='test'").first("route_consent"),0)
   assert.equal(await db.prepare("SELECT json_extract(payload,'$.status') s FROM community_records WHERE id='rides/test'").first("s"),"Pending")
-  for(const name of ["trip_cleanup","trip_push","trip_session","push_due","trip_push_endpoint_unique","test_settlement","test_settlement_event","test_settlement_summary","test_settlement_transition","wf_pending_owner","wf_pending_guest"])
+  for(const name of ["trip_cleanup","trip_push","trip_session","push_due","trip_push_endpoint_unique","test_settlement","test_settlement_event","test_settlement_summary","test_settlement_transition","wf_pending_owner","wf_pending_guest","wf_direct_window","wf_via_group"])
     assert.equal(await db.prepare("SELECT name FROM sqlite_master WHERE name=?").bind(name).first("name"),name)
   assert.equal(await cleanupReady(db),false)
   console.log("D1 incremental upgrade and failed-batch rollback passed. Legacy consent off, heartbeat required.")

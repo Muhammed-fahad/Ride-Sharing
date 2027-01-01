@@ -94,6 +94,27 @@ function expireHolds(s,now){
   release(r)
  }
 }
+export function applyTimedNotice(s,r,now,at){
+ const pickup=r.status==="Confirmed",pending=r.status==="Pending"
+ const users=[r.owner,r.guest].filter(id=>id&&s.users[id]&&
+   eligible(s,id,id===r.owner?r.p.gid:r.peer?.gid)&&
+   !s.trust?.some(t=>t.kind==="suspension"&&t.user===id)&&
+   !trustIndex(s,id,now).excluded.has(id===r.owner?r.guest:r.owner))
+ for(const id of users){
+   const p=s.users[id]
+   if(pending){
+     p.activity=departure(r)>now?expiryActivity(p,r,id===r.owner):
+       activity(p,r,"Response expired before approval.",'expiry/'+r.id+'/'+(r.revision||0),at)
+     closed(p,r,'Expired before approval')
+   }else{
+     const message=pickup?"Pickup is due within five minutes. Check My rides.":
+       r.kind==="offer"?"Your ride offer expired.":"Your ride request expired."
+     p.activity=activity(p,r,message,crypto.randomUUID(),at)
+   }
+ }
+ if(pending&&departure(r)>now)release(r)
+ return users
+}
 function reconcile(s){
  // Membership and listing changes must not leave a seat locked or expose a ride to a new audience.
  for(const r of s.rides){
@@ -121,7 +142,7 @@ export function view(s,u,admin=false,safety=admin){
  const trust=trustIndex(s,u,now)
  for(const stored of s.rides){
   let r=stored
-  const past=departure(r)<=now
+  const starts=departure(r),past=starts<=now
   if(r.archived||!eligible(s,r.owner,r.p.gid,index))continue
   if(!past&&holdExpired(r,now)){
    if(me&&(r.owner===u||r.guest===u)&&eligible(s,u,r.owner===u?r.p.gid:r.peer?.gid,index)){
@@ -135,12 +156,12 @@ export function view(s,u,admin=false,safety=admin){
   if(trust.excluded.has(mine?r.guest:r.owner))continue
   if(r.guest&&!eligible(s,r.guest,r.peer?.gid,index))continue
   if(!mine&&!joined&&(past||r.guest||!groups(me).some(g=>eligible(s,u,g.gid,index)&&allowed(r,g))))continue
-  const post={...r}
-  trust.decorate(post,r)
-  delete post.owner
-  delete post.guest
-  if(!((r.kind==="offer"?mine:joined)&&r.status==="Confirmed"&&!r.finishedAt&&!r.boardedAt&&
-    r.codeAttempts<maxAttempts&&now<pickupDeadline(r,departure(r))))delete post.pickupCode
+  // Omit private identifiers while copying. Avoid degrading every result
+  // to dictionary properties and reuse the parsed departure for trust checks.
+  const {owner,guest,pickupCode,...post}=r
+  trust.decorate(post,r,starts)
+  if(pickupCode!==undefined&&(r.kind==="offer"?mine:joined)&&r.status==="Confirmed"&&!r.finishedAt&&!r.boardedAt&&
+    r.codeAttempts<maxAttempts&&now<pickupDeadline(r,starts))post.pickupCode=pickupCode
   if(r.status==='Pending'){
    post.pendingUntil=deadline(r)
    if(past){
@@ -151,7 +172,12 @@ export function view(s,u,admin=false,safety=admin){
     delete post.to
    }
   }
-  rides.push({...post,durationMinutes:duration(r),mine,joined,past,revision:r.revision||0})
+  post.durationMinutes=duration(r)
+  post.mine=mine
+  post.joined=joined
+  post.past=past
+  post.revision=r.revision||0
+  rides.push(post)
  }
  return {...directoryView(s,u,admin,index),...trustView(s,u,safety,now),me,rides,incidents:incidentsView(s,u,safety)}
 }

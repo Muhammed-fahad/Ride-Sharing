@@ -96,3 +96,21 @@ test("Cleanup monitoring detects failure, silence and closure without trusting m
   feed.end()
   assert.match(await feed.render(),/Cleanup unverified/)
 })
+
+test("Provider warnings and missing native heartbeat escalate locally without exposing input",async()=>{
+  let now=0
+  const feed=windowFeed(()=>now)
+  for(const row of [
+    {event:"wayfolk.delivery",signal:"provider_deferred",count:1},
+    {event:"wayfolk.maps",operation:"route",outcome:"rate_limit",durationMs:12},
+    {event:"wayfolk.verify_provider",provider:"twilio",op:"send",status:503},
+    {event:"wayfolk.delivery",signal:"provider_deferred",count:1,phone:"secret"}
+  ])feed.push(JSON.stringify(row))
+  const html=await feed.render()
+  for(const warning of ["Push attempts deferred","Map provider errors","Verification provider errors"])assert.ok(html.includes(warning))
+  assert.ok(!html.includes("secret"))
+  now=150000
+  assert.ok((await feed.incidents()).some(a=>a.scope==="cleanup"&&a.to==="primary"))
+  now=450000
+  assert.ok((await feed.incidents()).some(a=>a.scope==="cleanup"&&a.to==="backup"))
+})

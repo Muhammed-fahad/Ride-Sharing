@@ -95,15 +95,27 @@ try{
   async function checkSearchAccess(){
     for(const [width,height] of [[320,568],[360,640],[375,667],[844,390],[390,844]]){
       await page.setViewportSize({width,height})
-      await page.evaluate(()=>window.scrollTo(0,0))
-      const result=await page.evaluate(()=>{
+      // Returning from Settings may resume the previous search and scroll
+      // to results on the next frame. Check the top-of-page layout only
+      // after that transition, viewport resize and font layout have settled.
+      await page.locator(".wf-submit .primary").waitFor({state:"attached"})
+      await page.waitForFunction(([w,h])=>innerWidth===w&&innerHeight===h,[width,height])
+      await page.locator(".wf-loading-rides").waitFor({state:"hidden"})
+      const result=await page.evaluate(async()=>{
+        const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+        await document.fonts.ready
+        await frame()
+        await frame()
+        window.scrollTo({top:0,left:0,behavior:"instant"})
+        await frame()
+        await frame()
         const button=document.querySelector(".wf-submit .primary")
         const box=button.getBoundingClientRect()
         const nav=document.querySelector(".wf-nav").getBoundingClientRect()
         return {visible:box.top>=0&&box.bottom<=nav.top&&button.contains(document.elementFromPoint(box.left+8,box.bottom-5)),
-          bottom:box.bottom,nav:nav.top,width:document.documentElement.scrollWidth,lang:document.querySelector("nav").lang}
+          scrollY,top:box.top,bottom:box.bottom,nav:nav.top,width:document.documentElement.scrollWidth,lang:document.querySelector("nav").lang}
       })
-      assert(result.width<=width&&result.visible,JSON.stringify(result))
+      assert(result.scrollY===0&&result.width<=width&&result.visible,JSON.stringify(result))
     }
   }
   await checkSearchAccess()

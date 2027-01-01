@@ -7,7 +7,10 @@ on:
       - 'tests/capacity.mjs'
       - 'tests/capacity-worker.js'
       - 'app/api/board/d1-board.ts'
-      - 'drizzle/0019_search_window.sql'
+      - 'app/model.js'
+      - 'app/directory.ts'
+      - 'app/trust.ts'
+      - 'drizzle/*.sql'
 permissions:
   contents: read
 concurrency:

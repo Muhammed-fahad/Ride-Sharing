@@ -141,6 +141,13 @@
       "when": 1798800000000,
       "tag": "0019_search_window",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1798848000000,
+      "tag": "0020_roster",
+      "breakpoints": true
     }
   ]
 }

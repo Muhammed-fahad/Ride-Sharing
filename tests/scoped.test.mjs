@@ -176,7 +176,7 @@ test("Scheduled search keeps scoped projection and reduces transfer before ranki
   assert.equal(projected.rides.filter(r=>!r.mine&&!r.joined).length,20)
   assert.ok(ids.length<before/8)
   t.diagnostic("Ride rows "+before+" -> "+ids.length)
-  for(const name of ["wf_direct_window","wf_via_group"])assert.ok(db.plan.some(x=>x.includes(name)))
+  for(const name of ["wf_direct_window","wf_via_group","wf_link_projection","wf_trust_projection"])assert.ok(db.plan.some(x=>x.includes(name)))
   for(const id of ["09:30","10:30","previous","own","joined"])assert.ok(ids.includes("rides/"+id))
   for(const id of ["09:29","10:31","other"])assert.ok(!ids.includes("rides/"+id))
   const midnight=await compareSearch(viewer,{...query,time:"00:10"})
@@ -187,7 +187,7 @@ test("Scheduled search keeps scoped projection and reduces transfer before ranki
   assert.deepEqual(privateBoard(mine,undefined,true),privateBoard(await readView(db,"c",false,false),undefined,true))
   db.sql.exec("UPDATE community_records SET payload=json_set(payload,'$.status','Left') WHERE id='links/c'")
   assert.equal((await compareSearch(viewer,query)).projected.rides.length,0)
-  db.sql.exec("DROP INDEX wf_direct_window; DROP INDEX wf_via_group")
+  db.sql.exec("DROP INDEX wf_direct_window; DROP INDEX wf_via_group; DROP INDEX wf_link_projection; DROP INDEX wf_trust_projection")
   await compareSearch({...viewer,userId:"b"},query)
 })
 

@@ -27,6 +27,7 @@ export function decode(line){
   const count=Object.keys(row).length
   if(line.split(":").length!==count+1)return
   const {event,signal,durationMs,traceId}=row
+  if(event==="wayfolk.delivery"&&signal==="deferred"&&count===2)return row
   if(event==="wayfolk.delivery")return count===3&&signal==="provider_deferred"&&Number.isInteger(row.count)&&row.count>0&&row.count<=18&&row
   if(event==="wayfolk.maps")return count===4&&["landmarks","walk","route","suggest"].includes(row.operation)&&
     ["ok","empty","network","access_denied","rate_limit","upstream","invalid_response"].includes(row.outcome)&&
@@ -34,7 +35,15 @@ export function decode(line){
   if(event==="wayfolk.verify_provider")return count===4&&row.provider==="twilio"&&["send","verify"].includes(row.op)&&
     Number.isInteger(row.status)&&row.status>=300&&row.status<=599&&row
   if(event==="wayfolk.operations")return count===6&&gauges.every(k=>Number.isSafeInteger(row[k])&&row[k]>=0)&&row
-  if(event==="wayfolk.cleanup")return count===2&&["ok","failed"].includes(signal)&&row
+  if(event==="wayfolk.cleanup"||event==="wayfolk.fallback"){
+    if(count===2&&["ok","failed"].includes(signal))return row
+    if(event==="wayfolk.cleanup"){
+      if(count===2&&signal==="invalid-time")return row
+      if(count===3&&signal==="gap"&&Number.isSafeInteger(row.gapMs))return row
+    }
+    return count===6&&signal==="ok"&&["slot","at","expiredFixes","expiredMessages"].every(
+      key=>Number.isSafeInteger(row[key])&&row[key]>=0)&&row
+  }
   if(event==="wayfolk.dispatch")return count===2&&outcomes.includes(signal)&&row
   if(event==="wayfolk.client")return count===2&&clientSignals.includes(signal)&&row
   if(typeof traceId!=="string"||!tracePattern.test(traceId)||
@@ -76,12 +85,15 @@ export async function report(lines){
   const traces=new Map()
   const providers={deferred:0,mapErrors:0,verificationErrors:0}
   const operations={samples:0,...counters(gauges)}
-  const cleanup=counters(["ok","failed"])
+  const cleanup=counters(["ok","failed","gap","invalid-time"]),fallback=counters(["ok","failed"])
+  let maintenanceDeferred=0
   const dispatch=counters(outcomes),client=counters(clientSignals)
   let invalid=0,duplicates=0,overflow=0,orphanSpans=0,correlated=0
   for await(const line of lines){
     const row=decode(line)
     if(!row){invalid++;continue}
+    if(row.event==="wayfolk.fallback"){fallback[row.signal]++;continue}
+    if(row.event==="wayfolk.delivery"&&row.signal==="deferred"){maintenanceDeferred++;continue}
     if(row.event==="wayfolk.delivery"){providers.deferred+=row.count;continue}
     if(row.event==="wayfolk.verify_provider"){providers.verificationErrors++;continue}
     if(row.event==="wayfolk.maps"){
@@ -135,7 +147,7 @@ export async function report(lines){
   if(dispatch.retry>=10)flags.push("inspect_repeated_retries")
   if(client.render_exception||client.unhandled_error||client.unhandled_rejection)flags.push("inspect_client_errors")
   if(client.slow_render>=10)flags.push("inspect_slow_render")
-  return {http,dispatch,client,cleanup,operations,providers,correlated,orphanSpans,invalid,duplicates,overflow,flags}
+  return {http,dispatch,client,cleanup,fallback,maintenanceDeferred,operations,providers,correlated,orphanSpans,invalid,duplicates,overflow,flags}
 }
 
 // Bound the input buffer even for an arbitrarily long line without a newline.

@@ -30,6 +30,8 @@ try{
     INSERT INTO mobile_verification(account,sessions) VALUES('removed','["stale"]');
     INSERT INTO community_records VALUES('rides/example','{"status":"Confirmed"}');
     INSERT INTO community_records VALUES('receipt/nearby-example','{"user":"driver","session":"expired","until":999999}');
+    INSERT INTO community_records VALUES('receipt/scheduled-maintenance','{"slot":999999,"until":999999}'),
+      ('receipt/expiry-maintenance','{}'),('receipt/recover-matches','{}'),('receipt/match-old','{}'),('receipt/search-old','{}');
     INSERT INTO community_records VALUES('trust/old','{"kind":"share"}'),('trust/code','{"kind":"contact"}');
     INSERT INTO test_settlement(booking,ref,amount,state,checkout,updated) VALUES('example','test',100,'ready','stale',1);
     UPDATE test_settlement SET state='checking',version=1;
@@ -58,7 +60,7 @@ try{
   assert.throws(()=>reconcile(restored,null),/Missing deletion evidence/)
   reconcile(restored,{complete:true,accounts:["removed"]})
   assert.equal(restored.prepare("SELECT data FROM board").get().data,"{}")
-  restored.exec("BEGIN IMMEDIATE; DELETE FROM event_outbox; DELETE FROM event_totals; DELETE FROM test_settlement_event; DELETE FROM test_settlement; DELETE FROM community_records WHERE id GLOB 'trust/*' AND json_extract(payload,'$.kind') IN ('share','contact','signal'); DELETE FROM community_records WHERE id GLOB 'receipt/nearby-*'; DELETE FROM favourite_route; DELETE FROM app_feedback; DELETE FROM search_draft; DELETE FROM trip_call; DELETE FROM trip_message; DELETE FROM route_watch; DELETE FROM trip_push; DELETE FROM trip_cleanup; DELETE FROM trip_fix; DELETE FROM mobile_verification; COMMIT")
+  restored.exec("BEGIN IMMEDIATE; DELETE FROM event_outbox; DELETE FROM event_totals; DELETE FROM test_settlement_event; DELETE FROM test_settlement; DELETE FROM community_records WHERE id GLOB 'trust/*' AND json_extract(payload,'$.kind') IN ('share','contact','signal'); DELETE FROM community_records WHERE id GLOB 'receipt/nearby-*' OR id GLOB 'receipt/match-*' OR id GLOB 'receipt/search-*' OR id IN ('receipt/scheduled-maintenance','receipt/expiry-maintenance','receipt/recover-matches'); DELETE FROM favourite_route; DELETE FROM app_feedback; DELETE FROM search_draft; DELETE FROM trip_call; DELETE FROM trip_message; DELETE FROM route_watch; DELETE FROM trip_push; DELETE FROM trip_cleanup; DELETE FROM trip_fix; DELETE FROM mobile_verification; COMMIT")
   assert.equal(restored.prepare("PRAGMA integrity_check").get().integrity_check,"ok")
   assert.equal(restored.prepare("SELECT version FROM board").get().version,7)
   const records=restored.prepare("SELECT * FROM community_records")

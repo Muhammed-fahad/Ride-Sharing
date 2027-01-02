@@ -37,11 +37,27 @@ try{
   await db.prepare("INSERT INTO trip_message VALUES('live','ride','driver','fixture',?,?)").bind(now,now+120000).run()
   assert.deepEqual(await counts(),[2,2,2,2,2,2,3])
   const tickAt=time=>worker.scheduled({cron:"* * * * *",scheduledTime:time})
+  for(const invalid of [now-180000,now+120000]){
+    await tickAt(invalid)
+    assert.equal(await cleanupReady(db),false)
+    assert.deepEqual(await counts(),[2,2,2,2,2,2,3])
+  }
+  for(const [account,expires,next] of [["expired",0,0],["sending",0,now+60000],["valid",now+60000,0]]){
+    await db.prepare("INSERT INTO mobile_verification(account,challenge,expires,next_send,verified_until,sessions,send_count,linked_hash) VALUES(?,'sample',?,?,?,'[1]',4,'linked')").bind(account,expires,next,expires).run()
+  }
+  await db.prepare("CREATE TRIGGER outage BEFORE INSERT ON trip_cleanup BEGIN SELECT RAISE(ABORT,'outage'); END").run()
+  try { await tickAt(scheduledTime) } catch { /* runtime can surface a failed invocation */ }
+  assert.equal(await cleanupReady(db),false)
+  assert.deepEqual(await counts(),[2,2,2,2,2,2,3])
+  assert.equal(await db.prepare("SELECT json_extract(payload,'$.until') n FROM community_records WHERE id='receipt/scheduled-maintenance'").first("n"),0)
+  await db.prepare("DROP TRIGGER outage").run()
   for(let i=0;i<2;i++){
     const time=scheduledTime+i*60000
     const [result,duplicate]=await Promise.all([tickAt(time),tickAt(time)])
     assert.equal(duplicate.outcome,"ok")
     if(!i){
+      const auth=await db.prepare("SELECT account,challenge,sessions,send_count,linked_hash FROM mobile_verification ORDER BY account").raw()
+      assert.deepEqual(auth,[["expired",null,"[]",4,"linked"],["sending","sample","[]",4,"linked"],["valid","sample","[1]",4,"linked"]])
       assert.deepEqual(await counts(),[1,1,1,1,1,1,1])
       for(const [table,key] of [["trip_call","ride"],["route_watch","account"],["trip_push","account"],["search_draft","account"],["trip_message","id"],["event_outbox","id"]]){
         assert.equal(await db.prepare("SELECT "+key+" FROM "+table).first(key),"live")
@@ -106,6 +122,9 @@ try{
   assert.equal(await db.prepare("SELECT completed FROM trip_cleanup WHERE id=1").first("completed"),stale)
   assert.ok(await db.prepare("SELECT completed FROM trip_cleanup WHERE id=2").first("completed"))
   assert.equal(await cleanupReady(db),false)
+  const fallbackSlot=await db.prepare("SELECT json_extract(payload,'$.slot') n FROM community_records WHERE id='receipt/scheduled-maintenance'").first("n")
+  await tickAt(fallbackSlot*60000)
+  assert.equal(await cleanupReady(db),true,"backup must not starve native recovery")
   // Exercise the packaged scheduler without a board request or live push.
   await db.prepare("DELETE FROM community_records").run()
   const local=new Date(Date.now()+19800000+240000).toISOString()
@@ -117,7 +136,7 @@ try{
     "rides/closed":{...trip,id:"closed",archived:true},"rides/boarded":{...trip,id:"boarded",boardedAt:Date.now()}}
   await db.prepare("INSERT INTO community_records VALUES('head','fixture')").run()
   await db.batch(Object.entries(records).map(([id,data])=>db.prepare("INSERT INTO community_records VALUES(?,?)").bind(id,JSON.stringify(data))))
-  for(const offset of [60000,120000]){
+  for(const offset of [-60000,0]){
     assert.equal((await tickAt(Date.now()+offset)).outcome,"ok")
     for(const id of ["users/d","users/p"]){
       const row=await db.prepare("SELECT payload FROM community_records WHERE id=?").bind(id).first()

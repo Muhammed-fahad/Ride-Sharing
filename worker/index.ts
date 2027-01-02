@@ -12,6 +12,12 @@ async function maintain(env: Cloudflare.Env, scheduledTime?: number) {
     const now = Date.now()
     const db = env.DB
     const native = scheduledTime !== undefined
+    // Delayed or invalid deliveries must never renew location readiness.
+    if (scheduledTime !== undefined && (!Number.isSafeInteger(scheduledTime) ||
+        scheduledTime > now + 5000 || now - scheduledTime >= 150000)) {
+      console.error(JSON.stringify({event:"wayfolk.cleanup",signal:"invalid-time"}))
+      return {state:"invalid-time"}
+    }
     const slot = Math.floor((scheduledTime ?? now) / 60000)
     const event = native ? "wayfolk.cleanup" : "wayfolk.fallback"
     const previous = await db.prepare("SELECT completed FROM trip_cleanup WHERE id=1").first<number>("completed")
@@ -22,10 +28,12 @@ async function maintain(env: Cloudflare.Env, scheduledTime?: number) {
     // An interrupted run cannot hold the next minute indefinitely.
     try {
       const claimed = await db.prepare(`INSERT INTO community_records(id,payload)
-        VALUES('receipt/scheduled-maintenance',json_object('slot',?1,'owner',?2,'until',?3+55000))
+        VALUES('receipt/scheduled-maintenance',json_object('slot',?1,'owner',?2,'until',?3+55000,'native',?4,'committed',0))
         ON CONFLICT(id) DO UPDATE SET payload=excluded.payload
-        WHERE json_extract(payload,'$.slot')<?1 AND json_extract(payload,'$.until')<=?3
-        RETURNING id`).bind(slot,owner,now).first()
+        WHERE json_extract(payload,'$.until')<=?3 AND (
+          json_extract(payload,'$.slot')<?1 OR
+          (json_extract(payload,'$.slot')=?1 AND (json_extract(payload,'$.committed')=0 OR (json_extract(payload,'$.native')=0 AND ?4=1))))
+        RETURNING id`).bind(slot,owner,now,native ? 1 : 0).first()
       if (!claimed) return {state:"duplicate"}
       if (native && gap !== null && (gap >= 150000 || gap < 0))
         console.error(JSON.stringify({event,signal:"gap",gapMs:gap}))
@@ -42,13 +50,20 @@ async function maintain(env: Cloudflare.Env, scheduledTime?: number) {
         db.prepare("DELETE FROM event_totals WHERE bucket < date(?/1000,'unixepoch','-30 days')").bind(now),
         db.prepare("DELETE FROM event_outbox WHERE attempts>=5 AND created<=?").bind(now-604800000),
         db.prepare("UPDATE trip_push SET pending=0,retry=0 WHERE pending>0 AND pending<=?").bind(now-300000),
+        // Do not clear active challenges, in-flight sends, account links or throttle windows.
+        db.prepare("UPDATE mobile_verification SET challenge=NULL,expires=0 WHERE challenge IS NOT NULL AND expires<=?1 AND next_send<=?1").bind(now),
+        db.prepare("UPDATE mobile_verification SET sessions='[]' WHERE verified_until<=? AND sessions<>'[]'").bind(now),
+        db.prepare("DELETE FROM community_records WHERE id GLOB 'receipt/search-*' AND json_extract(payload,'$.until')<=?").bind(now),
+        db.prepare(`UPDATE community_records SET payload=json_set(payload,'$.committed',1)
+          WHERE id='receipt/scheduled-maintenance' AND json_extract(payload,'$.owner')=?`).bind(owner),
         db.prepare(`INSERT INTO trip_cleanup(id,completed)
           SELECT ?3,?1 FROM community_records WHERE id='receipt/scheduled-maintenance'
           AND json_extract(payload,'$.owner')=?2
           ON CONFLICT(id) DO UPDATE SET completed=max(completed,excluded.completed)`).bind(now,owner,native ? 1 : 2),
       ])
       if (!batch.at(-1)?.meta.changes) throw new Error("Superseded maintenance")
-      console.info(JSON.stringify({event,signal:"ok"}))
+      console.info(JSON.stringify({event,signal:"ok",slot,at:now,
+        expiredFixes:batch[6].meta.changes,expiredMessages:batch[3].meta.changes}))
       let degraded = false
       try {
         const delivered = await drain(db,now)
@@ -72,6 +87,11 @@ async function maintain(env: Cloudflare.Env, scheduledTime?: number) {
         WHERE id='receipt/scheduled-maintenance' AND json_extract(payload,'$.owner')=?`).bind(owner).run()
       return {state:degraded?"deferred":"completed",completed:now,stats}
     } catch {
+      // Only undo our own uncommitted claim. A lost response after commit
+      // must not let a retry deliver the same minute twice.
+      await db.prepare(`UPDATE community_records SET payload=json_set(payload,'$.until',0) WHERE id='receipt/scheduled-maintenance'
+        AND json_extract(payload,'$.owner')=? AND json_extract(payload,'$.committed')=0`)
+        .bind(owner).run().catch(()=>{})
       console.error(JSON.stringify({event,signal:"failed"}))
       throw new Error("Trip maintenance failed")
     }

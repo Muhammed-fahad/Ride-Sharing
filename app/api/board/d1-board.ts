@@ -346,7 +346,7 @@ async function writeBatch(db:D1Database, {state,original,partial}:Snapshot, inte
     // one independently of the mutation (including on a lost head race).
     changes.push(
       db.prepare(
-        "DELETE FROM community_records WHERE id GLOB 'receipt/*' AND " +
+        "DELETE FROM community_records WHERE id GLOB 'receipt/*' AND id<>'receipt/scheduled-maintenance' AND " +
         guard + " AND json_extract(payload,'$.until') BETWEEN 0 AND ?",
       ).bind(token, now),
       db.prepare(

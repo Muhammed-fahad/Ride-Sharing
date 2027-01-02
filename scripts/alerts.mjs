@@ -10,6 +10,12 @@ export function assess(summary) {
     findings.push({level, scope, title, action})
   }
 
+  if(summary?.fallback?.failed)add("critical","cleanup","Backup maintenance failed",
+    "Check the backup timestamp separately from the native scheduler.")
+  if(summary?.cleanup?.gap||summary?.cleanup?.["invalid-time"])add("critical","cleanup","Scheduler timing fault",
+    "Check clock skew and consecutive native cleanup timestamps before enabling tracking.")
+  if(summary?.maintenanceDeferred)add("warning","delivery","Maintenance delivery deferred",
+    "Check queue age, delivery retries and the next cleanup result.")
   if(summary?.cleanup?.failed) add("critical", "cleanup", "Scheduled cleanup failed",
     "Pause sharing, check expiry and the database heartbeat, then rehearse withdrawal before resuming.")
   if(summary?.providers?.deferred)add("warning","delivery","Push attempts deferred",

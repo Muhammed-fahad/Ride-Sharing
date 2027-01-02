@@ -122,3 +122,43 @@ test("Escalation deduplicates, honors acknowledgement and reopens after recovery
   assert.deepEqual(route(outage,630000,["telemetry"]),[])
   assert.deepEqual(route(outage,930000),[])
 })
+
+test("Backup, clock faults and delivery deferrals cannot report native success",async()=>{
+  const counts={slot:20,at:1200000,expiredFixes:2,expiredMessages:0}
+  const event="wayfolk.cleanup"
+  const stream=[
+    {event:"wayfolk.fallback",signal:"ok",...counts},
+    {event:"wayfolk.fallback",signal:"failed"},
+    {event,signal:"invalid-time"},{event,signal:"gap",gapMs:155000},
+    {event:"wayfolk.delivery",signal:"deferred"},
+    {event,signal:"ok",...counts,account:"private"},
+    {event,signal:"ok",...counts,expiredFixes:-1}
+  ].map(row=>JSON.stringify(row))
+  const summary=await report(stream)
+  assert.equal(summary.invalid,2)
+  assert.equal(summary.cleanup.ok,0)
+  assert.equal(summary.fallback.ok,1)
+  assert.equal(summary.providers.deferred,0)
+  for(const title of ["Scheduler timing fault","Backup maintenance failed","Maintenance delivery deferred"])
+    assert.ok(assess(summary).some(a=>a.title===title))
+  assert.equal((await report([JSON.stringify({event,signal:"ok",...counts})])).cleanup.ok,1)
+})
+
+test("24-hour heartbeat evidence requires fresh ordered native ticks and excludes manual completions",async()=>{
+  const {reviewHeartbeat}=await import("../scripts/heartbeat-review.mjs")
+  const now=172800000
+  const tick=(at,event="wayfolk.cleanup")=>JSON.stringify({event,signal:"ok",at,slot:Math.floor(at/60000),expiredFixes:0,expiredMessages:0})
+  const day=Array.from({length:1441},(_,i)=>tick(now-86400000+60000*i))
+  assert.equal((await reviewHeartbeat(day,now)).continuous,true)
+  const backup=tick(now,"wayfolk.fallback")
+  const gaps=await reviewHeartbeat([...day.slice(0,-3),backup,day.at(-1)],now)
+  assert.deepEqual(gaps.faults,["heartbeat-gap"])
+  assert.equal(gaps.backups,1)
+  for(const rows of [[backup],day.slice(1),[...day,day.at(-1)],[...day,tick(now+1)],
+    [...day,'{"event":"wayfolk.delivery","signal":"deferred"}'],[...day,"private"]]){
+    const result=await reviewHeartbeat(rows,now)
+    assert.equal(result.continuous,false)
+    assert.ok(!JSON.stringify(result).includes("private"))
+  }
+  assert.equal((await reviewHeartbeat(day,now+150000)).continuous,false)
+})

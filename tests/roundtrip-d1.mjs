@@ -38,7 +38,10 @@ try{
    assert.ok((await call(guest,{op:'read',query})).some(x=>x.id===parent.id))
    const join={op:'join',id:parent.id,revision:0,activeId:'north',from,to,query}
    const key=crypto.randomUUID()
+   await db.prepare("INSERT OR REPLACE INTO community_records VALUES('receipt/scheduled-maintenance',json_object('slot',17,'until',0)),('receipt/obsolete',json_object('until',1))").run()
    await call(guest,join,key)
+   assert.equal(await db.prepare("SELECT count(*) n FROM community_records WHERE id='receipt/obsolete'").first("n"),0)
+   assert.equal(await db.prepare("SELECT json_extract(payload,'$.slot') n FROM community_records WHERE id='receipt/scheduled-maintenance'").first("n"),17)
    await new Promise(resolve=>setTimeout(resolve,1200))
    const repeated=await call(guest,join,key)
    const pending=repeated.filter(x=>x.time===time)

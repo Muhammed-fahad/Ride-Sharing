@@ -69,9 +69,24 @@ public final class TripService extends Service implements LocationListener {
     private void end(String reason){
         if(!closed){message=reason;stopSelf();}
     }
+    private boolean canShare(){
+        if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED)return false;
+        NotificationManager manager=getSystemService(NotificationManager.class);
+        NotificationChannel channel=manager.getNotificationChannel("trip");
+        return manager.areNotificationsEnabled() && channel!=null
+            && channel.getImportance()!=NotificationManager.IMPORTANCE_NONE;
+    }
     @Override public void onLocationChanged(Location location){
         long now=System.currentTimeMillis(),age=now-location.getTime();
-        if(closed||sending||location.getElapsedRealtimeNanos()<started||now-last<10000||age<0||age>12000||!location.hasAccuracy()||location.getAccuracy()>250)return;
+        if(closed)return;
+        if(!canShare()){end("Sharing stopped. Check location and notification access.");return;}
+        long elapsed=SystemClock.elapsedRealtimeNanos()-location.getElapsedRealtimeNanos();
+        if(sending||location.getElapsedRealtimeNanos()<started||elapsed<0||elapsed>12000000000L||
+            now-last<10000||age<0||age>12000||!location.hasAccuracy()||
+            !Float.isFinite(location.getAccuracy())||location.getAccuracy()<0||location.getAccuracy()>250||
+            !Double.isFinite(location.getLatitude())||Math.abs(location.getLatitude())>90||
+            !Double.isFinite(location.getLongitude())||Math.abs(location.getLongitude())>180)return;
         last=now;
         sending=true;
         double scale=nearby?100.0:1000.0;
@@ -82,6 +97,7 @@ public final class TripService extends Service implements LocationListener {
         network.execute(()->{
             if(closed)return;
             try{
+                if(!canShare()||System.currentTimeMillis()-sampled>12000)throw new IOException();
                 JSONObject reply=post(new JSONObject().put("op",nearby?"nearbyFix":"fix").put("token",token).put("sampled",sampled)
                     .put("point",new org.json.JSONArray().put(lat).put(lng)).put("accuracy",accuracy));
                 long expiry=reply.getLong("expires");

@@ -188,8 +188,8 @@ final class Trip: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
     }
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let fix = locations.last, (0...250).contains(fix.horizontalAccuracy) else { return }
-        let point = [fix.coordinate.latitude,fix.coordinate.longitude].map { ($0 * 1000).rounded() / 1000 }
+        guard let fix = locations.last, CLLocationCoordinate2DIsValid(fix.coordinate), (0...250).contains(fix.horizontalAccuracy) else { return }
+        let point = [fix.coordinate.latitude,fix.coordinate.longitude]
         let date = fix.timestamp
         let accuracy = fix.horizontalAccuracy
         Task { @MainActor [weak self] in
@@ -206,7 +206,20 @@ final class Trip: NSObject, ObservableObject, CLLocationManagerDelegate {
         Task {
             guard generation == attempt else { return }
             do {
-                let area = nearby ? point.map { ($0 * 100).rounded() / 100 } : point
+                if nearby {
+                    let settings = await UNUserNotificationCenter.current().notificationSettings()
+                    guard generation == attempt else { return }
+                    guard settings.authorizationStatus == .authorized, settings.alertSetting == .enabled else {
+                        stop("Sharing stopped. Enable notifications for nearby alerts.")
+                        return
+                    }
+                }
+                guard authorized else { stop("Location access changed."); return }
+                guard (0...12).contains(-date.timeIntervalSinceNow) else { sending = false; return }
+                // Round once at the requested precision. Rounding twice can
+                // move a nearby driver into an adjacent search area.
+                let scale = nearby ? 100.0 : 1000.0
+                let area = point.map { ($0 * scale).rounded() / scale }
                 let reply = try await post(["op":nearby ? "nearbyFix" : "fix","token":key,"point":area,"sampled":sampled,"accuracy":accuracy])
                 guard generation == attempt else { return }
                 guard let expiry = reply["expires"] as? NSNumber else { throw URLError(.badServerResponse) }

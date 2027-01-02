@@ -63,3 +63,19 @@ test("Permission withdrawal ends tracking immediately and ignores late samples",
   assert.match(reason,/denied/)
   assert.deepEqual(seen,[true])
 })
+
+// Source contracts supplement native builds and physical-device checks.
+test("Native companions gate uploads and round once at the selected precision",async()=>{
+  const {readFile}=await import("node:fs/promises")
+  const swift=await readFile("native/ios/Wayfolk.swift","utf8")
+  const java=await readFile("native/android/src/main/java/dev/wayfolk/trips/TripService.java","utf8")
+  const ios=swift.slice(swift.indexOf("didUpdateLocations locations:"),swift.indexOf("let reply = try await post([\"op\":nearby"))
+  assert.match(ios,/CLLocationCoordinate2DIsValid/)
+  assert.match(ios,/notificationSettings\(\)[\s\S]*guard generation == attempt[\s\S]*guard authorized/)
+  assert.match(ios,/let scale = nearby \? 100\.0 : 1000\.0/)
+  assert.equal(ios.match(/\.rounded\(\)/g)?.length,1)
+  assert.match(java,/checkSelfPermission\(android\.Manifest\.permission\.ACCESS_FINE_LOCATION\)/)
+  assert.match(java,/elapsed<0\|\|elapsed>12000000000L/)
+  assert.match(java,/!Float\.isFinite\(location\.getAccuracy\(\)\)/)
+  assert.match(java,/if\(!canShare\(\)\|\|System\.currentTimeMillis\(\)-sampled>12000\)throw new IOException\(\);\s+JSONObject reply=post/)
+})

@@ -1,3 +1,4 @@
+import {wave} from "./wave.mjs"
 import {Miniflare} from "../local-runtime.mjs"
 import {readdirSync,readFileSync} from "node:fs"
 import assert from "node:assert/strict"
@@ -21,6 +22,12 @@ try{
  await assert.rejects(readProbe({QA_DB:db},4),/index/)
  // A batch must share the same counter as road searches. A denied read
  // must return zero rows even inside the database adapter.
+ await assert.rejects(wave({QA_DB:db,DB:db}),/scope/)
+ for(let i=0;i<2;i++){
+   const result=await wave({QA_DB:db})
+   assert.deepEqual([result.posts,result.replays,result.visible,result.excluded],[1,1,4,1])
+ }
+ assert.deepEqual(await report(db).then(row=>row.results.length),labels.length)
  const viewer={userId:"quota-fixture",admin:false,safety:false}
  const sizes=[]
  const adapter={prepare:sql=>db.prepare(sql),batch:async queries=>{

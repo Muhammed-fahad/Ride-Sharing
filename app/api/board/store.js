@@ -36,7 +36,7 @@ export {alertIds, readView, readState, commitState} from "./repository.js"
 export async function serveBoard(req, db, user, admin, safety = admin, route, push, workDomains, span) {
   /** @type {Policy} */
   const policy = {projectRead:true,span,route,push,identity:{email:user?.email}}
-  try{policy.identity.domains=JSON.parse(workDomains??"")}catch{ /* manual membership review */ }
+  if(workDomains)try{policy.identity.domains=JSON.parse(workDomains)}catch{ /* manual membership review */ }
   const response = await handleBoard(req,db,user,admin,safety,policy)
   if (!response.ok || policy.projected) return response
   /** @type {import("../../domain/board.ts").View} */

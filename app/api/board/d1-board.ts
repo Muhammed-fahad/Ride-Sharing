@@ -32,7 +32,7 @@ const packet=(type:"links"|"trust"|"rides",select:string,packed:boolean)=>packed
   `SELECT min(position) AS position,'@${type}' AS id, '['||group_concat('['||position||','||payload||']')||']' AS payload
    FROM (${select})
    GROUP BY position >> 6, CASE WHEN length(CAST(payload AS BLOB))>16384 THEN position END`:select
-const scopedSQL = (region=false,scheduled=false)=>`WITH
+const scopedSQL = (region=false,scheduled=false,packed=scheduled)=>`WITH
   mine AS (SELECT payload FROM community_records WHERE id='users/'||?1),
   memberships AS (
     SELECT json_extract(value,'$.gid') AS gid FROM mine,
@@ -88,6 +88,10 @@ SELECT id,payload FROM (
   WHERE rowid IN ride_rows
   AND CASE
     WHEN json_extract(payload,'$.archived')=1 THEN 0
+    -- Every discovery arm already enforces membership for private rides.
+    -- Owner, guest and shared rows ignore that filter by design. Open,
+    -- current rides therefore need no further exclusions here.
+    WHEN json_extract(payload,'$.date')>=?3 AND json_extract(payload,'$.guest') IS NULL THEN 1
     WHEN id IN shared THEN 1
     WHEN json_extract(payload,'$.owner')=?1 OR json_extract(payload,'$.guest')=?1 THEN 1
     WHEN json_extract(payload,'$.status')='Confirmed' AND json_type(payload,'$.guest')='text' AND json_extract(payload,'$.guest')!='' THEN 0
@@ -95,9 +99,7 @@ SELECT id,payload FROM (
       AND date(json_extract(payload,'$.date'),'+0 days')=json_extract(payload,'$.date')
       AND json_extract(payload,'$.time') GLOB '[0-2][0-9]:[0-5][0-9]'
       AND json_extract(payload,'$.time')<'24:00' THEN 0
-    WHEN json_extract(payload,'$.limit')=0 AND json_type(payload,'$.p.gid')='text' AND json_extract(payload,'$.p.gid')!=''
-      THEN json_extract(payload,'$.p.gid') IN memberships
-    ELSE 1 END`,scheduled)}
+    ELSE 1 END`,packed)}
   UNION ALL SELECT rowid,id,CASE WHEN id='users/'||?1 THEN payload
     WHEN json_type(payload,'$.name') IS NULL THEN '{}'
     ELSE json_object('name',json_extract(payload,'$.name')) END
@@ -106,19 +108,24 @@ SELECT id,payload FROM (
     WHEN NOT ?2 AND json_extract(payload,'$.user')!=?1 AND json_extract(payload,'$.gid') NOT IN managed
     THEN json_object('user',json_extract(payload,'$.user'),'gid',json_extract(payload,'$.gid'),
                      'status',json_extract(payload,'$.status'))
-    ELSE payload END AS payload FROM community_records WHERE id GLOB 'links/*'`,scheduled)}
+    ELSE payload END AS payload FROM community_records WHERE id GLOB 'links/*'`,packed)}
   UNION ALL ${packet("trust",`SELECT rowid AS position,id,payload FROM community_records WHERE id GLOB 'trust/*'
     AND (json_extract(payload,'$.kind') IN ('driver','rating')
-      OR json_extract(payload,'$.user')=?1 OR json_extract(payload,'$.target')=?1)`,scheduled)}
+      OR json_extract(payload,'$.user')=?1 OR json_extract(payload,'$.target')=?1)`,packed)}
   UNION ALL SELECT rowid,id,payload FROM community_records WHERE id='head' OR id GLOB 'dir/*'
     OR (id GLOB 'flags/*' AND (json_extract(payload,'$.user')=?1 OR (CASE WHEN json_extract(payload,'$.kind')='ride' THEN ?4 ELSE ?2 END)))
     OR (id GLOB 'invites/*' AND (?2 OR json_extract(payload,'$.gid') IN managed))
 ) ORDER BY position`;
 
+// Personal refreshes (including the post transaction) transfer the same
+// record families as searches. Keep the normal discovery predicates and
+// parameter layout. Only the transport encoding changes.
+const personalSQL="SELECT id,payload FROM ("+scopedSQL(false,false,true)+")"+legacySQL
+
 // Scoped data cannot be committed. Return only the final authorized projection.
 function viewQuery(db:D1Database, userId:string, admin:boolean, safety:boolean, discovery:string|null=null,queryArea?:unknown) {
   const box=bounds(queryArea)
-  const query = "SELECT id,payload FROM (" + scopedSQL(!!box) + ")" + legacySQL;
+  const query = discovery===""&&!box ? personalSQL : "SELECT id,payload FROM (" + scopedSQL(!!box) + ")" + legacySQL;
   return db.prepare(query).bind(userId, admin ? 1 : 0, day(), safety ? 1 : 0,discovery,...(box??[]));
 }
 

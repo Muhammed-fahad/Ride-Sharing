@@ -21,5 +21,9 @@ try{
   assert.ok(after.retry.retry>after.retry.pending)
   assert.equal((await post("run")).state,"duplicate")
   assert.equal(await db.prepare("SELECT completed FROM trip_cleanup WHERE id=1").first(),null)
+  for(let i=0;i<2;i++){
+    const wave=await post("wave")
+    assert.deepEqual([wave.posts,wave.replays,wave.visible,wave.excluded],[1,1,4,1])
+  }
   console.log("QA maintenance isolation, deletion, provider outage and replay passed")
 }finally{await mf.dispose()}

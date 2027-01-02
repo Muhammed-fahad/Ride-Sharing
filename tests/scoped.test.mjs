@@ -190,6 +190,14 @@ test("Scheduled search keeps scoped projection and reduces transfer before ranki
   assert.ok(midnight.projected.rides.some(r=>r.id==="previous"&&r.start==="A"))
   for(const userId of ["b","e","d","unknown"])await compareSearch({...viewer,userId},query)
   await compareSearch({...viewer,admin:true,safety:true},query)
+  // Compare the personal packet projection with an uncompressed, empty
+  // discovery group. Shared, owned, guest and duplicate memberships survive.
+  for(const userId of ["a","b","c","unknown"]){
+    const plain=await readView(db,userId,false,false,"absent-group")
+    const packed=await readView(db,userId,false,false,"")
+    assert.deepEqual(packed,plain)
+    assert.ok(db.rows.some(row=>row.id==="@links"))
+  }
   const mine=await boardRepository(db,viewer,true).view()
   assert.deepEqual(privateBoard(mine,undefined,true),privateBoard(await readView(db,"c",false,false),undefined,true))
   db.sql.exec("UPDATE community_records SET payload=json_set(payload,'$.status','Left') WHERE id='links/c'")
